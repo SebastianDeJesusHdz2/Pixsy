@@ -1,4 +1,4 @@
-# Tesela · Versión 0.1.6
+# Tesela · Versión 0.2.0
 
 **Tesela** es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
 
@@ -24,6 +24,25 @@ A continuación se muestran capturas y animaciones exportadas directamente por l
 | 4 capas · 6 fotogramas · Orbe y runas orbitales | 3 capas · 6 fotogramas · Ciclo de ataque | Exportado con `generateSpritesheet` + Atlas `.json` |
 
 ---
+
+## Novedades Principales de la versión 0.2.0
+
+- **Barra Superior Limpia con Menús Desplegables (`Archivo ▾`, `Editar ▾`, `Imagen y Lienzo ▾`, `Efectos FX ▾`, `Vista y Paneles ▾`)**:
+  - Todas las opciones de archivo, edición, transformación de lienzo, filtros FX y paneles se agrupan en menús desplegables ordenados con atajos de teclado visibles, eliminando la saturación de botones sueltos y garantizando que la píldora de perfil siempre sea visible sin recortes.
+- **Configurador de Visibilidad de Módulos (`👁 Qué Ver` / `InterfaceVisibilityModal`)**:
+  - Permite decidir qué herramientas, barras, pods e indicadores se muestran en el editor y en la pantalla de inicio, con 3 modos instantáneos (`✨ Interfaz Limpia Recomendada`, `🧘 Modo Zen / Solo Lienzo` y `🎛 Mostrar Todos los Módulos`).
+- **Banner Hero v3 Despejado + Relleno Ambiental Desenfocado (*Ambient Blur Fill*)**:
+  - El recortador de Banner rellena automáticamente los bordes laterales con una versión desenfocada y oscurecida de la propia imagen cuando encuadras ilustraciones verticales o haces zoom hacia atrás, evitando barras vacías oscuras.
+  - Se eliminaron las cajas grandes sobre el banner para que tu imagen de portada luzca limpia; la franja de **"Continuar Lienzo Activo"** y las estadísticas se sitúan debajo del banner.
+- **Colección de Decoraciones para el Perfil del Artista y Vitrina de Obras Destacadas**:
+  - **7 Marcos Decorativos de Avatar**: *Clásico*, *👑 Corona Real*, *⚡ Halo Neón*, *💠 Ciber-Anillo*, *🌸 Aura Sakura*, *🔥 Magma Ígneo* y *🌈 Prismático RGB*.
+  - **6 Efectos Ambientales Animados para el Banner**: *Sin Efecto*, *✨ Destellos Estelares*, *🔥 Brasas de Magma*, *🌸 Pétalos Sakura*, *💧 Lluvia Digital Neón* y *❖ Polvo de Píxeles Dorados*.
+  - **12 Medallas Coleccionables Equipables**, **Nivel y Barra de Experiencia Creativa (`XP`)**, **Estado Creativo en Vivo (`Emoji + Estado`)**, **Ubicación del Estudio** y **Vitrina de Obras Destacadas (`⭐`)** con menú limpio `⋯` en cada tarjeta de la galería.
+- **Decoraciones Visuales de la Interfaz (`uiBorderDecoration` y `uiBackdropPattern`)**:
+  - Personaliza el acabado de los paneles (*Limpio*, *⚡ Resplandor Neón*, *👑 Fileteado Real Dorado*, *💎 Cristal Esmerilado*, *🕹 Biselado Arcade Retro*) y la textura de fondo (*Nebulosa*, *Micropuntos*, *Retícula*, *Scanlines CRT*, *Sólido*).
+- **Nuevas Herramientas de Lienzo y Estudio FX Expandido**:
+  - **Auto-Trim (`✂ Recortar Bordes Transparentes`)**, rotación **`90° CCW`** y **`180°`**, **Reemplazo Global de Color con Tolerancia**, **Cuantización a la Paleta Activa**, **Posterizado Retro (`2` a `8` niveles)**, **Brillo / Contraste** y **Ruido / Grano Pixelado**.
+  - **Reglas Graduadas X/Y en Píxeles**, **Guías de Composición (Regla de Tercios y Cruz Central)** y **Ventana Flotante de Imagen de Referencia** con control de opacidad.
 
 ## Novedades de la versión 0.1.6
 

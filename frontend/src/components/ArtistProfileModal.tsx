@@ -1,7 +1,61 @@
 import React, { useMemo, useState } from 'react';
 import { api } from '../api';
-import { ArtistProfile, RecentProjectItem, SpriteProject } from '../types';
+import {
+  ArtistProfile,
+  AvatarFrameEffect,
+  BannerParticleEffect,
+  RecentProjectItem,
+  SpriteProject
+} from '../types';
 import { ImageCropperModal } from './ImageCropperModal';
+
+export const AVATAR_FRAME_EFFECTS: Array<{
+  id: AvatarFrameEffect;
+  label: string;
+  desc: string;
+}> = [
+  { id: 'none', label: 'Clásico', desc: 'Marco limpio del color del banner' },
+  { id: 'golden-crown', label: '👑 Corona Real', desc: 'Aro de oro real con insignia de corona' },
+  { id: 'neon-pulse', label: '⚡ Halo Neón', desc: 'Resplandor cian y magenta eléctrico' },
+  { id: 'cyber-circuit', label: '💠 Ciber-Anillo', desc: 'Borde holográfico futurista' },
+  { id: 'sakura-bloom', label: '🌸 Aura Sakura', desc: 'Destello rosa cristalino' },
+  { id: 'fire-ember', label: '🔥 Magma Ígneo', desc: 'Anillo ardiente de brasas' },
+  { id: 'prismatic-rainbow', label: '🌈 Prismático RGB', desc: 'Gradiente cromático multicolor' }
+];
+
+export const BANNER_PARTICLE_EFFECTS: Array<{
+  id: BannerParticleEffect;
+  label: string;
+}> = [
+  { id: 'none', label: 'Sin Efecto Ambiental' },
+  { id: 'stars', label: '✨ Destellos Estelares' },
+  { id: 'embers', label: '🔥 Brasas de Magma' },
+  { id: 'sakura', label: '🌸 Pétalos Sakura' },
+  { id: 'cyber-rain', label: '💧 Lluvia Digital Neón' },
+  { id: 'pixel-dust', label: '❖ Polvo de Píxeles Dorados' }
+];
+
+export const COLLECTIBLE_PROFILE_BADGES: Array<{
+  id: string;
+  icon: string;
+  title: string;
+  color: string;
+}> = [
+  { id: 'pixel-master', icon: '👑', title: 'Maestro del Píxel', color: '#F59E0B' },
+  { id: 'sprite-forger', icon: '🔥', title: 'Forjador de Sprites', color: '#F43F5E' },
+  { id: 'animator-2d', icon: '🎬', title: 'Animador 2D', color: '#38BDF8' },
+  { id: 'rpg-architect', icon: '⚔', title: 'Arquitecto RPG', color: '#A855F7' },
+  { id: 'world-builder', icon: '🌌', title: 'Creador de Mundos', color: '#10B981' },
+  { id: 'crystal-palette', icon: '💎', title: 'Alquimista del Color', color: '#06B6D4' },
+  { id: 'retro-legend', icon: '🕹', title: 'Leyenda 16-Bits', color: '#EAB308' },
+  { id: 'speed-stroke', icon: '⚡', title: 'Trazo Pixel-Perfect', color: '#84CC16' },
+  { id: 'dragon-tamer', icon: '🐉', title: 'Domador de Jefes', color: '#F97316' },
+  { id: 'indie-vanguard', icon: '✨', title: 'Vanguardia Indie', color: '#EC4899' },
+  { id: 'night-owl', icon: '🌙', title: 'Artista Nocturno', color: '#6366F1' },
+  { id: 'tesela-founder', icon: '🏆', title: 'Coleccionista Tesela', color: '#FBBF24' }
+];
+
+export const STATUS_EMOJI_OPTIONS = ['🟢', '🔥', '🎨', '✨', '☕', '🎮', '🌙', '⚡', '🐉', '🌸'];
 
 export const PIXEL_AVATAR_PRESETS: Array<{
   id: string;
@@ -120,17 +174,20 @@ export const PixelAvatarBadge: React.FC<{
   size?: number;
 }> = ({ profile, size = 36 }) => {
   const shapeClass = `avatar-shape-${profile.avatarShape || 'circle'}`;
+  const fxClass = `avatar-fx-${profile.avatarFrameEffect || 'none'}`;
+  const showCrown = profile.avatarFrameEffect === 'golden-crown' && size >= 34;
 
   if (profile.avatarDataUrl) {
     return (
       <div
-        className={`artist-avatar-frame ${shapeClass}`}
+        className={`artist-avatar-frame ${shapeClass} ${fxClass}`}
         style={{
           width: size,
           height: size,
           borderColor: profile.bannerColor || 'var(--accent)'
         }}
       >
+        {showCrown && <span className="avatar-crown-ornament">👑</span>}
         <img
           src={profile.avatarDataUrl}
           alt={profile.displayName}
@@ -146,7 +203,7 @@ export const PixelAvatarBadge: React.FC<{
 
   return (
     <div
-      className={`artist-avatar-frame ${shapeClass}`}
+      className={`artist-avatar-frame ${shapeClass} ${fxClass}`}
       style={{
         width: size,
         height: size,
@@ -154,6 +211,7 @@ export const PixelAvatarBadge: React.FC<{
         borderColor: profile.bannerColor || preset.accent
       }}
     >
+      {showCrown && <span className="avatar-crown-ornament">👑</span>}
       <svg
         width={size - 4}
         height={size - 4}
@@ -173,6 +231,68 @@ export const PixelAvatarBadge: React.FC<{
           })
         )}
       </svg>
+    </div>
+  );
+};
+
+export function computeArtistXpInfo(recentProjects: RecentProjectItem[]) {
+  const worksCount = recentProjects.length;
+  const favsCount = recentProjects.filter((w) => w.favorite).length;
+  const totalFrames = recentProjects.reduce((acc, w) => acc + (w.frameCount || 1), 0);
+  const totalLayers = recentProjects.reduce((acc, w) => acc + (w.layerCount || 1), 0);
+  const totalXp = worksCount * 150 + totalFrames * 35 + totalLayers * 40 + favsCount * 90;
+  const level = Math.max(1, Math.floor(totalXp / 500) + 1);
+  const xpInCurrentLevel = totalXp % 500;
+  const progressPct = Math.min(100, Math.round((xpInCurrentLevel / 500) * 100));
+  const rankNames = [
+    'Aprendiz del Píxel',
+    'Artesano 8-Bits',
+    'Forjador de Sprites',
+    'Animador 16-Bits',
+    'Maestro del Mosaico',
+    'Arquitecto de Mundos',
+    'Gran Maestro Tesela'
+  ];
+  const autoRank = rankNames[Math.min(rankNames.length - 1, Math.floor((level - 1) / 2))];
+  return {
+    totalXp,
+    level,
+    xpInCurrentLevel,
+    progressPct,
+    autoRank
+  };
+}
+
+export const BannerAmbientParticles: React.FC<{
+  effect?: BannerParticleEffect;
+}> = ({ effect = 'none' }) => {
+  if (!effect || effect === 'none') return null;
+
+  const symbols: Record<Exclude<BannerParticleEffect, 'none'>, string[]> = {
+    stars: ['✦', '✧', '⋆', '✦', '✧', '⋆', '✦', '✧'],
+    embers: ['•', '▴', '•', '♦', '•', '▴', '•', '♦'],
+    sakura: ['❀', '✿', '🌸', '❀', '✿', '❀', '✿', '🌸'],
+    'cyber-rain': ['│', '┃', '┆', '│', '┃', '┆', '│', '┃'],
+    'pixel-dust': ['▪', '❖', '▪', '▫', '❖', '▪', '▫', '❖']
+  };
+
+  const list = symbols[effect] || symbols.stars;
+
+  return (
+    <div className={`banner-particles-layer fx-${effect}`} aria-hidden="true">
+      {list.map((sym, idx) => (
+        <span
+          key={idx}
+          className="banner-particle-node"
+          style={{
+            left: `${8 + idx * 12}%`,
+            animationDelay: `${(idx * 0.65).toFixed(2)}s`,
+            animationDuration: `${3.8 + (idx % 3) * 1.1}s`
+          }}
+        >
+          {sym}
+        </span>
+      ))}
     </div>
   );
 };
@@ -267,8 +387,9 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
 
         <div className="modal-body">
           {/* ARTIST HEADER BANNER */}
-          <div className="artist-banner-card" style={bannerInlineStyle}>
-            <div className="artist-banner-top">
+          <div className="artist-banner-card" style={{ ...bannerInlineStyle, position: 'relative', overflow: 'hidden' }}>
+            <BannerAmbientParticles effect={profile.bannerParticleEffect} />
+            <div className="artist-banner-top" style={{ position: 'relative', zIndex: 2 }}>
               <div style={{ position: 'relative' }}>
                 <PixelAvatarBadge profile={profile} size={68} />
                 {(profile.avatarSourceDataUrl || profile.avatarDataUrl) && (
@@ -298,10 +419,33 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                   >
                     {profile.title || 'Creador de Sprites'}
                   </span>
+                  {profile.statusText && (
+                    <span className="profile-status-pill">
+                      {profile.statusEmoji || '🟢'} {profile.statusText}
+                    </span>
+                  )}
                 </div>
                 <p className="artist-bio-text">
                   {profile.bio || 'Mi galería personal de pixel art y animaciones.'}
                 </p>
+
+                {profile.badges && profile.badges.length > 0 && (
+                  <div className="profile-equipped-badges-row" style={{ marginBottom: '6px' }}>
+                    {profile.badges.map((bid) => {
+                      const b = COLLECTIBLE_PROFILE_BADGES.find((x) => x.id === bid);
+                      if (!b) return null;
+                      return (
+                        <span
+                          key={b.id}
+                          className="equipped-medal-pill"
+                          style={{ borderColor: b.color }}
+                        >
+                          {b.icon} <strong>{b.title}</strong>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div className="artist-stats-pills">
                   <span className="stat-chip">

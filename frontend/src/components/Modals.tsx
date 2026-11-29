@@ -1,15 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api';
 import {
+  EditorVisibilityConfig,
+  HubVisibleSections,
   PalettePreset,
   SavedUserTheme,
   SpriteProject,
   SpritesheetExportOptions,
   SpritesheetLayout,
+  UiBackdropPattern,
+  UiBorderDecoration,
   UpdateStatus,
   WorkspacePreferences
 } from '../types';
-import { ALL_CANVAS_SIZE_PRESETS, CanvasSizePreset } from './StudioHubView';
+import {
+  ALL_CANVAS_SIZE_PRESETS,
+  CanvasSizePreset,
+  DEFAULT_EDITOR_VISIBILITY
+} from './StudioHubView';
 
 interface NewProjectModalProps {
   palettes: PalettePreset[];
@@ -741,22 +749,34 @@ export const ExportStudioModal: React.FC<ExportStudioModalProps> = ({
 
 interface FxStudioModalProps {
   primaryColor: string;
+  secondaryColor?: string;
   onClose: () => void;
   onApplyOutline: (color: string, corners: boolean, allFrames: boolean) => void;
   onApplyDropShadow: (ox: number, oy: number, color: string, opacity: number, allFrames: boolean) => void;
   onApplyHsb: (h: number, s: number, b: number, allFrames: boolean) => void;
   onApplyInvert: (allFrames: boolean) => void;
   onApplyGrayscale: (allFrames: boolean) => void;
+  onApplyPosterize?: (levels: number, allFrames: boolean) => void;
+  onApplyBrightnessContrast?: (brightness: number, contrast: number, allFrames: boolean) => void;
+  onApplyReplaceColor?: (fromHex: string, toHex: string, tolerance: number, allFrames: boolean) => void;
+  onApplyQuantizePalette?: (allFrames: boolean) => void;
+  onApplyPixelNoise?: (strength: number, monochrome: boolean, allFrames: boolean) => void;
 }
 
 export const FxStudioModal: React.FC<FxStudioModalProps> = ({
   primaryColor,
+  secondaryColor = '#38BDF8',
   onClose,
   onApplyOutline,
   onApplyDropShadow,
   onApplyHsb,
   onApplyInvert,
-  onApplyGrayscale
+  onApplyGrayscale,
+  onApplyPosterize,
+  onApplyBrightnessContrast,
+  onApplyReplaceColor,
+  onApplyQuantizePalette,
+  onApplyPixelNoise
 }) => {
   const [outlineColor, setOutlineColor] = useState(primaryColor || '#0B0D13');
   const [outlineCorners, setOutlineCorners] = useState(false);
@@ -767,28 +787,36 @@ export const FxStudioModal: React.FC<FxStudioModalProps> = ({
   const [hueShift, setHueShift] = useState(0);
   const [satDelta, setSatDelta] = useState(0);
   const [valDelta, setValDelta] = useState(0);
+  const [posterLevels, setPosterLevels] = useState(4);
+  const [brightDelta, setBrightDelta] = useState(0);
+  const [contrastDelta, setContrastDelta] = useState(15);
+  const [repFromHex, setRepFromHex] = useState(primaryColor || '#F05B4F');
+  const [repToHex, setRepToHex] = useState(secondaryColor || '#38BDF8');
+  const [repTolerance, setRepTolerance] = useState(12);
+  const [noiseStrength, setNoiseStrength] = useState(16);
+  const [noiseMono, setNoiseMono] = useState(true);
   const [allFrames, setAllFrames] = useState(false);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-card modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Laboratorio de Efectos Pixel Art (FX)</h3>
+          <h3>Laboratorio de Efectos y Filtros Pixel Art (FX v0.2.0)</h3>
           <button className="btn-icon" onClick={onClose}>✕</button>
         </div>
         <div className="modal-body">
-          <label className="checkbox-line" style={{ marginBottom: '12px' }}>
+          <label className="checkbox-line" style={{ marginBottom: '8px' }}>
             <input
               type="checkbox"
               checked={allFrames}
               onChange={(e) => setAllFrames(e.target.checked)}
             />
-            Aplicar a todos los fotogramas de la capa activa (en lugar de solo la celda actual)
+            <strong>Aplicar a todos los fotogramas de la capa activa</strong> (en lugar de solo la celda actual)
           </label>
 
-          <div className="fx-section">
-            <h4>1. Contorno Automático de 1 Píxel (Outline)</h4>
-            <div className="form-grid-2">
+          <div className="form-grid-2">
+            <div className="fx-section">
+              <h4>1. Contorno Automático de 1 Píxel (Outline)</h4>
               <div className="form-row">
                 <label>Color de Contorno</label>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -804,7 +832,7 @@ export const FxStudioModal: React.FC<FxStudioModalProps> = ({
                   />
                 </div>
               </div>
-              <div className="form-row" style={{ justifyContent: 'flex-end' }}>
+              <div className="form-row" style={{ marginTop: '8px' }}>
                 <label className="checkbox-line">
                   <input
                     type="checkbox"
@@ -815,6 +843,7 @@ export const FxStudioModal: React.FC<FxStudioModalProps> = ({
                 </label>
                 <button
                   className="btn-primary"
+                  style={{ marginTop: '6px' }}
                   onClick={() => {
                     onApplyOutline(outlineColor, outlineCorners, allFrames);
                     onClose();
@@ -824,11 +853,9 @@ export const FxStudioModal: React.FC<FxStudioModalProps> = ({
                 </button>
               </div>
             </div>
-          </div>
 
-          <div className="fx-section">
-            <h4>2. Sombra Paralela Pixelada (Drop Shadow)</h4>
-            <div className="form-grid-2">
+            <div className="fx-section">
+              <h4>2. Sombra Paralela Pixelada (Drop Shadow)</h4>
               <div className="form-row">
                 <label>Desplazamiento X / Y (px)</label>
                 <div style={{ display: 'flex', gap: '6px' }}>
@@ -848,7 +875,7 @@ export const FxStudioModal: React.FC<FxStudioModalProps> = ({
                   />
                 </div>
               </div>
-              <div className="form-row">
+              <div className="form-row" style={{ marginTop: '8px' }}>
                 <label>Color y Opacidad ({Math.round((shadowOpacity / 255) * 100)}%)</label>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <input
@@ -877,70 +904,230 @@ export const FxStudioModal: React.FC<FxStudioModalProps> = ({
             </div>
           </div>
 
-          <div className="fx-section">
-            <h4>3. Ajuste de Matiz, Saturación y Brillo (HSB)</h4>
-            <div className="form-row">
-              <label>Desplazamiento de Matiz (Hue): {hueShift}°</label>
-              <input
-                type="range"
-                min={-180}
-                max={180}
-                value={hueShift}
-                onChange={(e) => setHueShift(Number(e.target.value))}
-              />
-            </div>
-            <div className="form-grid-2">
+          <div className="form-grid-2">
+            <div className="fx-section">
+              <h4>3. Ajuste de Matiz, Saturación y Brillo (HSB)</h4>
               <div className="form-row">
-                <label>Saturación: {satDelta > 0 ? `+${satDelta}` : satDelta}%</label>
+                <label>Matiz (Hue): {hueShift}°</label>
                 <input
                   type="range"
-                  min={-100}
-                  max={100}
-                  value={satDelta}
-                  onChange={(e) => setSatDelta(Number(e.target.value))}
+                  min={-180}
+                  max={180}
+                  value={hueShift}
+                  onChange={(e) => setHueShift(Number(e.target.value))}
                 />
               </div>
-              <div className="form-row">
-                <label>Brillo / Valor: {valDelta > 0 ? `+${valDelta}` : valDelta}%</label>
-                <input
-                  type="range"
-                  min={-100}
-                  max={100}
-                  value={valDelta}
-                  onChange={(e) => setValDelta(Number(e.target.value))}
-                />
+              <div className="form-grid-2">
+                <div className="form-row">
+                  <label>Saturación: {satDelta > 0 ? `+${satDelta}` : satDelta}%</label>
+                  <input
+                    type="range"
+                    min={-100}
+                    max={100}
+                    value={satDelta}
+                    onChange={(e) => setSatDelta(Number(e.target.value))}
+                  />
+                </div>
+                <div className="form-row">
+                  <label>Valor: {valDelta > 0 ? `+${valDelta}` : valDelta}%</label>
+                  <input
+                    type="range"
+                    min={-100}
+                    max={100}
+                    value={valDelta}
+                    onChange={(e) => setValDelta(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
+                <button
+                  className="btn-primary"
+                  onClick={() => {
+                    onApplyHsb(hueShift, satDelta, valDelta, allFrames);
+                    onClose();
+                  }}
+                >
+                  Aplicar HSB
+                </button>
+                <button
+                  className="btn-secondary"
+                  onClick={() => {
+                    onApplyInvert(allFrames);
+                    onClose();
+                  }}
+                >
+                  Invertir
+                </button>
+                <button
+                  className="btn-secondary"
+                  onClick={() => {
+                    onApplyGrayscale(allFrames);
+                    onClose();
+                  }}
+                >
+                  Escala Grises
+                </button>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-              <button
-                className="btn-primary"
-                onClick={() => {
-                  onApplyHsb(hueShift, satDelta, valDelta, allFrames);
-                  onClose();
-                }}
-              >
-                Aplicar Ajuste HSB
-              </button>
-              <button
-                className="btn-secondary"
-                onClick={() => {
-                  onApplyInvert(allFrames);
-                  onClose();
-                }}
-              >
-                Invertir Colores
-              </button>
-              <button
-                className="btn-secondary"
-                onClick={() => {
-                  onApplyGrayscale(allFrames);
-                  onClose();
-                }}
-              >
-                Escala de Grises
-              </button>
+
+            <div className="fx-section">
+              <h4>4. Contraste, Posterización Retro y Grano Pixelado</h4>
+              <div className="form-grid-2">
+                <div className="form-row">
+                  <label>Brillo ({brightDelta}%)</label>
+                  <input
+                    type="range"
+                    min={-100}
+                    max={100}
+                    value={brightDelta}
+                    onChange={(e) => setBrightDelta(Number(e.target.value))}
+                  />
+                </div>
+                <div className="form-row">
+                  <label>Contraste ({contrastDelta}%)</label>
+                  <input
+                    type="range"
+                    min={-100}
+                    max={100}
+                    value={contrastDelta}
+                    onChange={(e) => setContrastDelta(Number(e.target.value))}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '6px', marginTop: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {onApplyBrightnessContrast && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => {
+                      onApplyBrightnessContrast(brightDelta, contrastDelta, allFrames);
+                      onClose();
+                    }}
+                  >
+                    Aplicar Brillo/Contraste
+                  </button>
+                )}
+                {onApplyPosterize && (
+                  <>
+                    <select
+                      value={posterLevels}
+                      onChange={(e) => setPosterLevels(Number(e.target.value))}
+                      style={{ width: '92px' }}
+                    >
+                      <option value={2}>2 Niveles</option>
+                      <option value={3}>3 Niveles</option>
+                      <option value={4}>4 Niveles</option>
+                      <option value={6}>6 Niveles</option>
+                      <option value={8}>8 Niveles</option>
+                    </select>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        onApplyPosterize(posterLevels, allFrames);
+                        onClose();
+                      }}
+                    >
+                      Posterizar
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {onApplyPixelNoise && (
+                <div style={{ display: 'flex', gap: '8px', marginTop: '8px', alignItems: 'center' }}>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                    Textura/Grano ({noiseStrength}):
+                  </span>
+                  <input
+                    type="range"
+                    min={4}
+                    max={60}
+                    value={noiseStrength}
+                    onChange={(e) => setNoiseStrength(Number(e.target.value))}
+                    style={{ flex: 1 }}
+                  />
+                  <label className="checkbox-line" style={{ fontSize: '11px' }}>
+                    <input
+                      type="checkbox"
+                      checked={noiseMono}
+                      onChange={(e) => setNoiseMono(e.target.checked)}
+                    />
+                    Mono
+                  </label>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => {
+                      onApplyPixelNoise(noiseStrength, noiseMono, allFrames);
+                      onClose();
+                    }}
+                  >
+                    Añadir Grano
+                  </button>
+                </div>
+              )}
             </div>
           </div>
+
+          {(onApplyReplaceColor || onApplyQuantizePalette) && (
+            <div className="fx-section">
+              <h4>5. Reemplazo Global de Color y Adaptación a Paleta</h4>
+              <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {onApplyReplaceColor && (
+                  <>
+                    <span style={{ fontSize: '11.5px' }}>Cambiar color:</span>
+                    <input
+                      type="color"
+                      value={repFromHex}
+                      onChange={(e) => setRepFromHex(e.target.value)}
+                    />
+                    <span>➔</span>
+                    <input
+                      type="color"
+                      value={repToHex}
+                      onChange={(e) => setRepToHex(e.target.value)}
+                    />
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      Tolerancia ({repTolerance}):
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={90}
+                      value={repTolerance}
+                      onChange={(e) => setRepTolerance(Number(e.target.value))}
+                      style={{ width: '90px' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => {
+                        onApplyReplaceColor(repFromHex, repToHex, repTolerance, allFrames);
+                        onClose();
+                      }}
+                    >
+                      Reemplazar Color
+                    </button>
+                  </>
+                )}
+
+                {onApplyQuantizePalette && (
+                  <button
+                    type="button"
+                    className="btn-accent"
+                    style={{ marginLeft: 'auto' }}
+                    onClick={() => {
+                      onApplyQuantizePalette(allFrames);
+                      onClose();
+                    }}
+                  >
+                    🎨 Ajustar Todos los Píxeles a la Paleta Actual
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
         <div className="modal-footer">
           <button className="btn-secondary" onClick={onClose}>Cerrar</button>
@@ -1627,6 +1814,426 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
         </div>
         <div className="modal-footer">
           <button className="btn-primary" onClick={onClose}>Guardar y Cerrar</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface InterfaceVisibilityModalProps {
+  preferences: WorkspacePreferences;
+  showLeftDock: boolean;
+  showRightDock: boolean;
+  bottomDockCollapsed: boolean;
+  onUpdatePreferences: (next: WorkspacePreferences) => void;
+  onToggleLeftDock: (show: boolean) => void;
+  onToggleRightDock: (show: boolean) => void;
+  onToggleBottomDock: (collapsed: boolean) => void;
+  onClose: () => void;
+}
+
+export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> = ({
+  preferences,
+  showLeftDock,
+  showRightDock,
+  bottomDockCollapsed,
+  onUpdatePreferences,
+  onToggleLeftDock,
+  onToggleRightDock,
+  onToggleBottomDock,
+  onClose
+}) => {
+  const editorVis: EditorVisibilityConfig = {
+    ...DEFAULT_EDITOR_VISIBILITY,
+    ...(preferences.editorVisibility || {})
+  };
+
+  const hubVis: HubVisibleSections = {
+    showHeroBanner: true,
+    showContinueCard: true,
+    showStatsRow: true,
+    showQuickFormatStrip: false,
+    ...(preferences.hubVisibleSections || {})
+  };
+
+  const updateEditorVis = (patch: Partial<EditorVisibilityConfig>) => {
+    onUpdatePreferences({
+      ...preferences,
+      editorVisibility: {
+        ...editorVis,
+        ...patch
+      }
+    });
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card modal-wide" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span>👁</span>
+            <h3>Configuración de Visibilidad de la Interfaz (Qué Ver y Qué Ocultar)</h3>
+          </div>
+          <button className="btn-icon" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="modal-body">
+          <div className="fx-section">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <div>
+                <h4 style={{ marginBottom: '2px' }}>Perfiles Rápidos de Limpieza Visual</h4>
+                <small style={{ color: 'var(--text-muted)' }}>
+                  Las funciones que ocultes de la barra siguen siempre accesibles en los menús desplegables superiores.
+                </small>
+              </div>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => {
+                    onToggleLeftDock(true);
+                    onToggleRightDock(true);
+                    onToggleBottomDock(false);
+                    updateEditorVis({
+                      showTopQuickActions: true,
+                      showSubtoolbar: true,
+                      showLayerQuickJump: true,
+                      showBrushControls: true,
+                      showInkAndDither: true,
+                      showSymmetryControls: false,
+                      showGridAndTiledControls: true,
+                      showPixelRulers: true,
+                      showCompositionGuides: false,
+                      showFloatingNavigator: false,
+                      showReferenceWindow: false,
+                      showBottomActionDock: true,
+                      showTelemetryPod: true,
+                      showSelectionPod: true,
+                      showNudgePod: false,
+                      showZoomPod: true
+                    });
+                  }}
+                >
+                  ✨ Interfaz Limpia (Recomendado)
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    onToggleLeftDock(false);
+                    onToggleRightDock(false);
+                    onToggleBottomDock(true);
+                    updateEditorVis({
+                      showTopQuickActions: false,
+                      showSubtoolbar: false,
+                      showPixelRulers: false,
+                      showCompositionGuides: false,
+                      showFloatingNavigator: false,
+                      showReferenceWindow: false,
+                      showBottomActionDock: false
+                    });
+                  }}
+                >
+                  🧘 Modo Zen (Solo Lienzo)
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    onToggleLeftDock(true);
+                    onToggleRightDock(true);
+                    onToggleBottomDock(false);
+                    updateEditorVis({
+                      showTopQuickActions: true,
+                      showSubtoolbar: true,
+                      showLayerQuickJump: true,
+                      showBrushControls: true,
+                      showInkAndDither: true,
+                      showSymmetryControls: true,
+                      showGridAndTiledControls: true,
+                      showPixelRulers: true,
+                      showCompositionGuides: true,
+                      showFloatingNavigator: true,
+                      showReferenceWindow: true,
+                      showBottomActionDock: true,
+                      showTelemetryPod: true,
+                      showSelectionPod: true,
+                      showNudgePod: true,
+                      showZoomPod: true
+                    });
+                  }}
+                >
+                  🎛 Mostrar Todos los Módulos
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="form-grid-2">
+            <div className="fx-section">
+              <h4>1. Módulos y Barras dentro del Editor de Lienzo</h4>
+              <div className="visibility-checkbox-grid">
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={showLeftDock}
+                    onChange={(e) => onToggleLeftDock(e.target.checked)}
+                  />
+                  Panel Izquierdo (Estudio de Color y Paleta)
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={showRightDock}
+                    onChange={(e) => onToggleRightDock(e.target.checked)}
+                  />
+                  Panel Derecho (Vista Previa Animada y Clips)
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={!bottomDockCollapsed}
+                    onChange={(e) => onToggleBottomDock(!e.target.checked)}
+                  />
+                  Panel Inferior Desplegado (Línea de Tiempo)
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showSubtoolbar}
+                    onChange={(e) => updateEditorVis({ showSubtoolbar: e.target.checked })}
+                  />
+                  Sub-barra contextual debajo del menú superior
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showLayerQuickJump}
+                    onChange={(e) => updateEditorVis({ showLayerQuickJump: e.target.checked })}
+                  />
+                  Selector rápido de capa en la sub-barra
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showBrushControls}
+                    onChange={(e) => updateEditorVis({ showBrushControls: e.target.checked })}
+                  />
+                  Controles de punta, tamaño y Pixel-Perfect
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showInkAndDither}
+                    onChange={(e) => updateEditorVis({ showInkAndDither: e.target.checked })}
+                  />
+                  Selectores de Modo de Tinta y Matriz de Trama
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showSymmetryControls}
+                    onChange={(e) => updateEditorVis({ showSymmetryControls: e.target.checked })}
+                  />
+                  Botones de Simetría (H / V / Radial) en sub-barra
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showGridAndTiledControls}
+                    onChange={(e) =>
+                      updateEditorVis({ showGridAndTiledControls: e.target.checked })
+                    }
+                  />
+                  Controles de Cuadrícula, Mosaico y Papel Cebolla
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={preferences.showToolLabels !== false}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        showToolLabels: e.target.checked
+                      })
+                    }
+                  />
+                  Nombres junto a los iconos de la barra de herramientas
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={preferences.showContextualTips !== false}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        showContextualTips: e.target.checked
+                      })
+                    }
+                  />
+                  Banner de consejos de la herramienta activa
+                </label>
+              </div>
+            </div>
+
+            <div className="fx-section">
+              <h4>2. Ayudas Visuales en el Lienzo, Barra Inferior y Decoración UI</h4>
+              <div className="visibility-checkbox-grid">
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showPixelRulers}
+                    onChange={(e) => updateEditorVis({ showPixelRulers: e.target.checked })}
+                  />
+                  <strong>Reglas Graduadas de Píxeles (X / Y) en el Lienzo</strong>
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showCompositionGuides}
+                    onChange={(e) =>
+                      updateEditorVis({ showCompositionGuides: e.target.checked })
+                    }
+                  />
+                  <strong>Guías de Composición (Regla de Tercios / Centro)</strong>
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showReferenceWindow}
+                    onChange={(e) => updateEditorVis({ showReferenceWindow: e.target.checked })}
+                  />
+                  <strong>Ventana Flotante de Imagen de Referencia</strong>
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showBottomActionDock}
+                    onChange={(e) => updateEditorVis({ showBottomActionDock: e.target.checked })}
+                  />
+                  Barra Inferior del Lienzo
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showTelemetryPod}
+                    onChange={(e) => updateEditorVis({ showTelemetryPod: e.target.checked })}
+                  />
+                  Coordenadas XY y muestra de color bajo el cursor
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showSelectionPod}
+                    onChange={(e) => updateEditorVis({ showSelectionPod: e.target.checked })}
+                  />
+                  Botones de Selección y Portapapeles en barra inferior
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showNudgePod}
+                    onChange={(e) => updateEditorVis({ showNudgePod: e.target.checked })}
+                  />
+                  Botones de Desplazamiento 1px en barra inferior
+                </label>
+              </div>
+
+              <div className="form-grid-2" style={{ marginTop: '10px' }}>
+                <div className="form-row">
+                  <label>Decoración de Bordes de Interfaz</label>
+                  <select
+                    value={preferences.uiBorderDecoration || 'clean'}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        uiBorderDecoration: e.target.value as UiBorderDecoration
+                      })
+                    }
+                  >
+                    <option value="clean">Limpio de Estudio</option>
+                    <option value="neon-glow">⚡ Resplandor Neón</option>
+                    <option value="gold-trim">👑 Fileteado Real Dorado</option>
+                    <option value="glass-crystal">💎 Cristal Esmerilado</option>
+                    <option value="pixel-corners">🕹 Biselado Arcade Retro</option>
+                  </select>
+                </div>
+
+                <div className="form-row">
+                  <label>Textura Ambiental de Fondo</label>
+                  <select
+                    value={preferences.uiBackdropPattern || 'nebula'}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        uiBackdropPattern: e.target.value as UiBackdropPattern
+                      })
+                    }
+                  >
+                    <option value="nebula">🌌 Brillo Nebulosa</option>
+                    <option value="dots">⠿ Matriz de Micropuntos</option>
+                    <option value="grid">▦ Retícula Técnica</option>
+                    <option value="scanlines">📺 Scanlines CRT</option>
+                    <option value="solid">⬛ Sólido Puro</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-row" style={{ marginTop: '8px' }}>
+                <label>Secciones en la Portada de Inicio</label>
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={hubVis.showHeroBanner}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          hubVisibleSections: { ...hubVis, showHeroBanner: e.target.checked }
+                        })
+                      }
+                    />
+                    Banner Hero
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={hubVis.showContinueCard}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          hubVisibleSections: { ...hubVis, showContinueCard: e.target.checked }
+                        })
+                      }
+                    />
+                    Continuar Lienzo
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={hubVis.showQuickFormatStrip}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          hubVisibleSections: {
+                            ...hubVis,
+                            showQuickFormatStrip: e.target.checked
+                          }
+                        })
+                      }
+                    />
+                    Tira Tamaños Rápidos
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="modal-footer">
+          <button type="button" className="btn-primary" onClick={onClose}>
+            ✓ Listo
+          </button>
         </div>
       </div>
     </div>

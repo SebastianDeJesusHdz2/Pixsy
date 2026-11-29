@@ -41,6 +41,9 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     initialAvatarShape
   );
   const [bannerOverlayDim, setBannerOverlayDim] = useState<number>(initialBannerOverlayDim);
+  const [ambientBlurFill, setAmbientBlurFill] = useState<boolean>(
+    initialCrop?.ambientBlurFill ?? true
+  );
 
   const stageCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -95,6 +98,18 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       ctx.save();
       ctx.imageSmoothingEnabled = !pixelated;
 
+      // Optional ambient blurred cover background so zooming out on a portrait image inside a wide banner never leaves empty dark bars on the sides
+      if (ambientBlurFill) {
+        ctx.save();
+        ctx.filter = 'blur(18px) brightness(0.48) saturate(1.25)';
+        const bgCoverScale =
+          Math.max(boxW / Math.max(1, img.width), boxH / Math.max(1, img.height)) * 1.15;
+        const bw = img.width * bgCoverScale;
+        const bh = img.height * bgCoverScale;
+        ctx.drawImage(img, boxCenterX - bw / 2, boxCenterY - bh / 2, bw, bh);
+        ctx.restore();
+      }
+
       // Base cover scale so at zoom=1 the image covers the crop box
       const baseScale = Math.max(boxW / Math.max(1, img.width), boxH / Math.max(1, img.height));
       const finalScale = baseScale * zoom;
@@ -115,7 +130,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
       ctx.restore();
     },
-    [zoom, offsetX, offsetY, pixelated, rotation, flipH]
+    [zoom, offsetX, offsetY, pixelated, rotation, flipH, ambientBlurFill]
   );
 
   // Render interactive stage canvas + live cropped preview canvas
@@ -279,7 +294,8 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
         pixelated,
         bgColor,
         rotation,
-        flipH
+        flipH,
+        ambientBlurFill
       },
       avatarShape: mode === 'avatar' ? avatarShape : undefined,
       bannerOverlayDim: mode === 'banner' ? bannerOverlayDim : undefined
@@ -562,18 +578,30 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                 )}
 
                 {mode === 'banner' && (
-                  <div className="form-row" style={{ marginTop: '10px' }}>
-                    <label>
-                      Oscurecimiento / Contraste para Texto sobre el Banner ({bannerOverlayDim}%)
-                    </label>
-                    <input
-                      type="range"
-                      min={0}
-                      max={85}
-                      value={bannerOverlayDim}
-                      onChange={(e) => setBannerOverlayDim(Number(e.target.value))}
-                    />
-                  </div>
+                  <>
+                    <div className="form-row" style={{ marginTop: '10px' }}>
+                      <label className="checkbox-line">
+                        <input
+                          type="checkbox"
+                          checked={ambientBlurFill}
+                          onChange={(e) => setAmbientBlurFill(e.target.checked)}
+                        />
+                        <strong>Relleno Ambiental Difuminado en Bordes</strong> (evita barras vacías a los lados si alejas una imagen vertical)
+                      </label>
+                    </div>
+                    <div className="form-row" style={{ marginTop: '8px' }}>
+                      <label>
+                        Oscurecimiento / Contraste para Texto sobre el Banner ({bannerOverlayDim}%)
+                      </label>
+                      <input
+                        type="range"
+                        min={0}
+                        max={85}
+                        value={bannerOverlayDim}
+                        onChange={(e) => setBannerOverlayDim(Number(e.target.value))}
+                      />
+                    </div>
+                  </>
                 )}
               </div>
 

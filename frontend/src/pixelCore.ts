@@ -1707,3 +1707,153 @@ export function createBlankProjectClient(
 export function createStarterProjectClient(): SpriteProject {
   return createBlankProjectClient('Guardián de Tesela', 32, 32);
 }
+
+/**
+ * Automatically finds the non-transparent bounding box across all frames and visible layers
+ * and crops away empty transparent margins.
+ */
+export function autoTrimProjectClient(project: SpriteProject): SpriteProject {
+  const { width, height, frames } = project;
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+
+  for (let fIdx = 0; fIdx < frames.length; fIdx++) {
+    const comp = compositeFrameClient(project, fIdx);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (comp[(y * width + x) * 4 + 3] > 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) {
+    return project;
+  }
+
+  return cropProjectToBoundsClient(project, {
+    x: minX,
+    y: minY,
+    w: maxX - minX + 1,
+    h: maxY - minY + 1
+  });
+}
+
+export function applyPosterizeClient(
+  bytes: Uint8ClampedArray,
+  levels = 4
+): Uint8ClampedArray {
+  const safeLevels = Math.max(2, Math.min(32, Math.round(levels)));
+  const step = 255 / (safeLevels - 1);
+  const out = new Uint8ClampedArray(bytes);
+  for (let i = 0; i < out.length; i += 4) {
+    if (out[i + 3] === 0) continue;
+    out[i] = clampByte(Math.round(Math.round(out[i] / step) * step));
+    out[i + 1] = clampByte(Math.round(Math.round(out[i + 1] / step) * step));
+    out[i + 2] = clampByte(Math.round(Math.round(out[i + 2] / step) * step));
+  }
+  return out;
+}
+
+export function applyBrightnessContrastClient(
+  bytes: Uint8ClampedArray,
+  brightness = 0,
+  contrast = 0
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(bytes);
+  const bDelta = (brightness / 100) * 255;
+  const cFactor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+  for (let i = 0; i < out.length; i += 4) {
+    if (out[i + 3] === 0) continue;
+    out[i] = clampByte(cFactor * (out[i] + bDelta - 128) + 128);
+    out[i + 1] = clampByte(cFactor * (out[i + 1] + bDelta - 128) + 128);
+    out[i + 2] = clampByte(cFactor * (out[i + 2] + bDelta - 128) + 128);
+  }
+  return out;
+}
+
+export function replaceColorBufferClient(
+  bytes: Uint8ClampedArray,
+  fromHex: string,
+  toHex: string,
+  tolerance = 8
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(bytes);
+  const src = hexToRgba(fromHex);
+  const dst = hexToRgba(toHex);
+  for (let i = 0; i < out.length; i += 4) {
+    if (out[i + 3] === 0) continue;
+    if (
+      Math.abs(out[i] - src.r) <= tolerance &&
+      Math.abs(out[i + 1] - src.g) <= tolerance &&
+      Math.abs(out[i + 2] - src.b) <= tolerance
+    ) {
+      out[i] = dst.r;
+      out[i + 1] = dst.g;
+      out[i + 2] = dst.b;
+    }
+  }
+  return out;
+}
+
+export function quantizeToPaletteClient(
+  bytes: Uint8ClampedArray,
+  palette: string[]
+): Uint8ClampedArray {
+  if (!palette || palette.length === 0) return new Uint8ClampedArray(bytes);
+  const palRgba = palette.map((hex) => hexToRgba(hex));
+  const out = new Uint8ClampedArray(bytes);
+
+  for (let i = 0; i < out.length; i += 4) {
+    if (out[i + 3] === 0) continue;
+    const r = out[i];
+    const g = out[i + 1];
+    const b = out[i + 2];
+    let bestDist = Infinity;
+    let bestColor = palRgba[0];
+
+    for (const c of palRgba) {
+      const dr = r - c.r;
+      const dg = g - c.g;
+      const db = b - c.b;
+      const dist = dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestColor = c;
+      }
+    }
+    out[i] = bestColor.r;
+    out[i + 1] = bestColor.g;
+    out[i + 2] = bestColor.b;
+  }
+  return out;
+}
+
+export function applyPixelNoiseClient(
+  bytes: Uint8ClampedArray,
+  strength = 18,
+  monochrome = true
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(bytes);
+  for (let i = 0; i < out.length; i += 4) {
+    if (out[i + 3] === 0) continue;
+    if (monochrome) {
+      const delta = Math.round((Math.random() * 2 - 1) * strength);
+      out[i] = clampByte(out[i] + delta);
+      out[i + 1] = clampByte(out[i + 1] + delta);
+      out[i + 2] = clampByte(out[i + 2] + delta);
+    } else {
+      out[i] = clampByte(out[i] + Math.round((Math.random() * 2 - 1) * strength));
+      out[i + 1] = clampByte(out[i + 1] + Math.round((Math.random() * 2 - 1) * strength));
+      out[i + 2] = clampByte(out[i + 2] + Math.round((Math.random() * 2 - 1) * strength));
+    }
+  }
+  return out;
+}
+

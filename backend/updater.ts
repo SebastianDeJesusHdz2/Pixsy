@@ -24,7 +24,7 @@ function fetchJson<T = Record<string, unknown>>(url: string): Promise<T> {
       url,
       {
         headers: {
-          'User-Agent': 'Tesela-Desktop-Updater/0.1.6',
+          'User-Agent': 'Tesela-Desktop-Updater/0.2.0',
           Accept: 'application/vnd.github+json'
         },
         timeout: 7000

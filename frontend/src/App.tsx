@@ -6,19 +6,24 @@ import { ActionSvg, BrushShapeSvg, ToolSvgIcon } from './components/Icons';
 import {
   ExportStudioModal,
   FxStudioModal,
+  InterfaceVisibilityModal,
   NewProjectModal,
   PreferencesModal,
   ResizeSpriteModal
 } from './components/Modals';
 import { QuickGuideModal } from './components/QuickGuideModal';
-import { StudioHubView } from './components/StudioHubView';
+import { DEFAULT_EDITOR_VISIBILITY, StudioHubView } from './components/StudioHubView';
 import {
   BUILT_IN_PALETTES,
+  applyBrightnessContrastClient,
   applyDropShadowClient,
   applyGrayscaleClient,
   applyHsbClient,
   applyInvertClient,
   applyOutlineClient,
+  applyPixelNoiseClient,
+  applyPosterizeClient,
+  autoTrimProjectClient,
   base64ToBytes,
   blendLayerOntoBuffer,
   bytesToBase64,
@@ -39,7 +44,9 @@ import {
   getEllipsePoints,
   getRectanglePoints,
   hexToRgba,
+  quantizeToPaletteClient,
   renderDitherGradientOnBuffer,
+  replaceColorBufferClient,
   resizeProjectCanvasClient,
   resolveCelClient,
   rgbaToHex,
@@ -54,6 +61,7 @@ import {
   BlendMode,
   BrushShape,
   DitherMode,
+  EditorVisibilityConfig,
   InkMode,
   PalettePreset,
   RecentProjectItem,
@@ -283,11 +291,17 @@ export const App: React.FC = () => {
   });
   const [recentProjects, setRecentProjects] = useState<RecentProjectItem[]>([]);
   const [dataDirectory, setDataDirectory] = useState<string>('');
-  const [appVersion, setAppVersion] = useState<string>('0.1.6');
+  const [appVersion, setAppVersion] = useState<string>('0.2.0');
   const [liveUpdateInfo, setLiveUpdateInfo] = useState<UpdateStatus | null>(null);
 
   // View Mode: Startup Works Hub ('hub') vs Pixel Editor ('editor')
   const [viewMode, setViewMode] = useState<'hub' | 'editor'>('hub');
+  const [openTopMenu, setOpenTopMenu] = useState<
+    'file' | 'edit' | 'image' | 'fx' | 'view' | null
+  >(null);
+  const [showVisibilityModal, setShowVisibilityModal] = useState<boolean>(false);
+  const [referenceImageDataUrl, setReferenceImageDataUrl] = useState<string>('');
+  const [referenceOpacity, setReferenceOpacity] = useState<number>(90);
 
   // Autosave tracking
   const [dirtyRevision, setDirtyRevision] = useState<number>(0);
@@ -461,7 +475,7 @@ export const App: React.FC = () => {
         if (prefs.bottomDockCollapsed !== undefined) setBottomDockCollapsed(prefs.bottomDockCollapsed);
       }
       setDataDirectory(res.dataDirectory || '');
-      setAppVersion(res.version || '0.1.6');
+      setAppVersion(res.version || '0.2.0');
     });
 
     // Background GitHub Update check
@@ -1076,6 +1090,64 @@ export const App: React.FC = () => {
       ctx.restore();
     }
 
+    // Rule-of-Thirds & Center Cross Composition Guides (when enabled in Visibility Settings)
+    if (preferences.editorVisibility?.showCompositionGuides) {
+      const cw = width * zoom;
+      const ch = height * zoom;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      // Thirds
+      ctx.moveTo(centerOffsetX + cw / 3, centerOffsetY);
+      ctx.lineTo(centerOffsetX + cw / 3, centerOffsetY + ch);
+      ctx.moveTo(centerOffsetX + (cw * 2) / 3, centerOffsetY);
+      ctx.lineTo(centerOffsetX + (cw * 2) / 3, centerOffsetY + ch);
+      ctx.moveTo(centerOffsetX, centerOffsetY + ch / 3);
+      ctx.lineTo(centerOffsetX + cw, centerOffsetY + ch / 3);
+      ctx.moveTo(centerOffsetX, centerOffsetY + (ch * 2) / 3);
+      ctx.lineTo(centerOffsetX + cw, centerOffsetY + (ch * 2) / 3);
+      ctx.stroke();
+
+      // Subtle Center Cross
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(centerOffsetX + cw / 2, centerOffsetY);
+      ctx.lineTo(centerOffsetX + cw / 2, centerOffsetY + ch);
+      ctx.moveTo(centerOffsetX, centerOffsetY + ch / 2);
+      ctx.lineTo(centerOffsetX + cw, centerOffsetY + ch / 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Graduated Pixel Rulers along top and left edges (when enabled in Visibility Settings)
+    if (preferences.editorVisibility?.showPixelRulers !== false && zoom >= 4) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(11, 13, 19, 0.72)';
+      ctx.fillRect(0, 0, displayW, 14);
+      ctx.fillRect(0, 14, 18, displayH - 14);
+      ctx.fillStyle = 'rgba(237, 242, 255, 0.7)';
+      ctx.font = '9px Consolas, monospace';
+      const step = width <= 32 ? 4 : width <= 64 ? 8 : 16;
+      for (let x = 0; x <= width; x += step) {
+        const px = centerOffsetX + x * zoom;
+        ctx.fillRect(px, 10, 1, 4);
+        if (x > 0) ctx.fillText(String(x), px + 2, 9);
+      }
+      for (let y = 0; y <= height; y += step) {
+        const py = centerOffsetY + y * zoom;
+        ctx.fillRect(14, py, 4, 1);
+        if (y > 0) ctx.fillText(String(y), 1, py + 8);
+      }
+      if (hoverPixel) {
+        ctx.fillStyle = preferences.accentColor || '#F59E0B';
+        ctx.fillRect(centerOffsetX + hoverPixel.x * zoom, 0, Math.max(2, zoom), 3);
+        ctx.fillRect(0, centerOffsetY + hoverPixel.y * zoom, 3, Math.max(2, zoom));
+      }
+      ctx.restore();
+    }
+
     if (symmetry.horizontal || symmetry.vertical || symmetry.radial) {
       ctx.save();
       ctx.setLineDash([5, 4]);
@@ -1182,6 +1254,7 @@ export const App: React.FC = () => {
     preferences.accentColor,
     preferences.showCrosshair,
     preferences.gridColorOverride,
+    preferences.editorVisibility,
     viewMode
   ]);
 
@@ -2445,12 +2518,59 @@ export const App: React.FC = () => {
     ]
   );
 
+  const editorVis: EditorVisibilityConfig = useMemo(
+    () => ({
+      ...DEFAULT_EDITOR_VISIBILITY,
+      ...(preferences.editorVisibility || {})
+    }),
+    [preferences.editorVisibility]
+  );
+
+  const toggleEditorVisField = useCallback(
+    (key: keyof EditorVisibilityConfig) => {
+      setPreferences((prev) => {
+        const cur: EditorVisibilityConfig = {
+          ...DEFAULT_EDITOR_VISIBILITY,
+          ...(prev.editorVisibility || {})
+        };
+        return {
+          ...prev,
+          editorVisibility: {
+            ...cur,
+            [key]: !cur[key]
+          }
+        };
+      });
+    },
+    []
+  );
+
+  const handleToggleZenMode = useCallback(() => {
+    const isCurrentlyZen = !showLeftDock && !showRightDock && bottomDockCollapsed;
+    if (isCurrentlyZen) {
+      setShowLeftDock(true);
+      setShowRightDock(true);
+      setBottomDockCollapsed(false);
+      setStatusMessage('Paneles restaurados.');
+    } else {
+      setShowLeftDock(false);
+      setShowRightDock(false);
+      setBottomDockCollapsed(true);
+      setStatusMessage('Modo Enfoque / Zen activado (solo lienzo).');
+    }
+  }, [showLeftDock, showRightDock, bottomDockCollapsed]);
+
   return (
     <div
-      className={`studio-shell theme-${preferences.theme}`}
+      className={`studio-shell theme-${preferences.theme} ui-border-${
+        preferences.uiBorderDecoration || 'clean'
+      } ui-backdrop-${preferences.uiBackdropPattern || 'nebula'}`}
       style={customThemeStyle}
+      onClick={() => {
+        if (openTopMenu) setOpenTopMenu(null);
+      }}
     >
-      {/* 1. TOP MENU & COMMAND BAR + HUB TOGGLE + AUTOSAVE BADGE + ARTIST PROFILE PILL */}
+      {/* 1. CLEAN MODERN TOP MENU BAR WITH DROPDOWNS & VISIBILITY CONFIGURATOR */}
       <header className="studio-topbar">
         <div className="brand-pill">
           <span className="brand-tesela-icon">❖</span>
@@ -2459,11 +2579,13 @@ export const App: React.FC = () => {
         </div>
 
         <div className="topbar-actions">
-          <div className="btn-cluster">
+          {/* LEFT CLUSTER: VIEW SWITCHER + CLEAN DROPDOWN MENUS */}
+          <div className="btn-cluster" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               className={`top-btn top-btn-hub-switch ${viewMode === 'hub' ? 'active-hub' : ''}`}
               onClick={async () => {
+                setOpenTopMenu(null);
                 if (viewMode === 'editor') {
                   await flushAutosaveNow();
                   setViewMode('hub');
@@ -2474,67 +2596,551 @@ export const App: React.FC = () => {
               title={
                 viewMode === 'hub'
                   ? 'Ir al Editor de Píxeles con el trabajo activo'
-                  : 'Volver al Centro de Trabajos y Estudio del Artista (guarda automáticamente)'
+                  : 'Volver al Menú de Inicio y Mis Obras (guarda automáticamente)'
               }
             >
-              <span>{viewMode === 'hub' ? '🎨 Ir al Editor' : '🏠 Mis Trabajos'}</span>
+              <span>{viewMode === 'hub' ? '🎨 Ir al Editor' : '🏠 Inicio'}</span>
             </button>
 
-            <button className="top-btn" onClick={() => setShowNewModal(true)} title="Nuevo Sprite o Pixel Art (Ctrl+N)">
-              <ActionSvg name="newFile" size={14} />
-              <span>Nuevo</span>
-            </button>
-            <button
-              className="top-btn"
-              onClick={handleOpenFromDiskDialog}
-              title="Abrir archivo .tesela"
-            >
-              <ActionSvg name="open" size={14} />
-              <span>Abrir</span>
-            </button>
-            <button
-              className="top-btn"
-              onClick={handleImportPngDialog}
-              title="Importar imagen PNG como Sprite"
-            >
-              <ActionSvg name="importImg" size={14} />
-              <span>Importar</span>
-            </button>
-            <button
-              className="top-btn"
-              onClick={async () => {
-                const res = await api.saveProjectDialog(project, false);
-                if (res.saved && res.project) {
-                  lastSavedRevisionRef.current = dirtyRevision;
-                  updateActiveProject(() => res.project!);
-                  if (res.recentProjects) setRecentProjects(res.recentProjects);
-                  setStatusMessage(`Guardado en: ${res.filePath}`);
-                }
-              }}
-              title="Guardar proyecto .tesela en disco (Ctrl+S)"
-            >
-              <ActionSvg name="save" size={14} />
-              <span>Guardar</span>
-            </button>
-            <button
-              className="top-btn"
-              onClick={() => handleSaveCurrentToGallery(true)}
-              title="Guardar este trabajo directamente en tu Galería de Favoritos"
-            >
-              <span style={{ color: '#F43F5E' }}>♥</span>
-              <span>A Favoritos</span>
-            </button>
-            <button
-              className="top-btn top-btn-accent"
-              onClick={() => setShowExportModal(true)}
-              title="Exportar PNG, GIF89a Animado o Spritesheet + JSON (Ctrl+E)"
-            >
-              <ActionSvg name="export" size={14} />
-              <span>Exportar</span>
-            </button>
+            {/* DROPDOWN 1: ARCHIVO */}
+            <div className="top-dropdown-wrap">
+              <button
+                type="button"
+                className={`top-btn ${openTopMenu === 'file' ? 'menu-open' : ''}`}
+                onClick={() => setOpenTopMenu(openTopMenu === 'file' ? null : 'file')}
+              >
+                <ActionSvg name="newFile" size={13} />
+                <span>Archivo ▾</span>
+              </button>
+              {openTopMenu === 'file' && (
+                <div className="top-dropdown-menu">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenTopMenu(null);
+                      setShowNewModal(true);
+                    }}
+                  >
+                    <span>✨ Nuevo Lienzo...</span>
+                    <kbd>Ctrl+N</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenTopMenu(null);
+                      handleOpenFromDiskDialog();
+                    }}
+                  >
+                    <span>📂 Abrir Proyecto .tesela...</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenTopMenu(null);
+                      handleImportPngDialog();
+                    }}
+                  >
+                    <span>🖼 Importar Imagen PNG...</span>
+                  </button>
+                  <div className="dropdown-sep" />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setOpenTopMenu(null);
+                      const res = await api.saveProjectDialog(project, false);
+                      if (res.saved && res.project) {
+                        lastSavedRevisionRef.current = dirtyRevision;
+                        updateActiveProject(() => res.project!);
+                        if (res.recentProjects) setRecentProjects(res.recentProjects);
+                        setStatusMessage(`Guardado en: ${res.filePath}`);
+                      }
+                    }}
+                  >
+                    <span>💾 Guardar Proyecto (.tesela)</span>
+                    <kbd>Ctrl+S</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenTopMenu(null);
+                      handleSaveCurrentToGallery(true);
+                    }}
+                  >
+                    <span>♥ Guardar en Mis Favoritos</span>
+                  </button>
+                  <div className="dropdown-sep" />
+                  <button
+                    type="button"
+                    className="accent-menu-item"
+                    onClick={() => {
+                      setOpenTopMenu(null);
+                      setShowExportModal(true);
+                    }}
+                  >
+                    <span>📤 Exportar PNG / GIF89a / Spritesheet...</span>
+                    <kbd>Ctrl+E</kbd>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {viewMode === 'editor' && (
+              <>
+                {/* DROPDOWN 2: EDITAR & SELECCION */}
+                <div className="top-dropdown-wrap">
+                  <button
+                    type="button"
+                    className={`top-btn ${openTopMenu === 'edit' ? 'menu-open' : ''}`}
+                    onClick={() => setOpenTopMenu(openTopMenu === 'edit' ? null : 'edit')}
+                  >
+                    <span>Editar ▾</span>
+                  </button>
+                  {openTopMenu === 'edit' && (
+                    <div className="top-dropdown-menu">
+                      <button
+                        type="button"
+                        disabled={!(undoMap[project.id]?.length > 0)}
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          handleUndo();
+                        }}
+                      >
+                        <span>↩ Deshacer</span>
+                        <kbd>Ctrl+Z</kbd>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!(redoMap[project.id]?.length > 0)}
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          handleRedo();
+                        }}
+                      >
+                        <span>↪ Rehacer</span>
+                        <kbd>Ctrl+Y</kbd>
+                      </button>
+                      <div className="dropdown-sep" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          setSelectionBounds({ x: 0, y: 0, w: project.width, h: project.height });
+                          setStatusMessage('Todo el lienzo seleccionado.');
+                        }}
+                      >
+                        <span>▢ Seleccionar Todo</span>
+                        <kbd>Ctrl+A</kbd>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!selectionBounds}
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          setSelectionBounds(null);
+                        }}
+                      >
+                        <span>✕ Deseleccionar</span>
+                        <kbd>Esc</kbd>
+                      </button>
+                      <div className="dropdown-sep" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          handleCopySelection();
+                        }}
+                      >
+                        <span>📋 Copiar</span>
+                        <kbd>Ctrl+C</kbd>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          handleCutSelection();
+                        }}
+                      >
+                        <span>✂ Cortar</span>
+                        <kbd>Ctrl+X</kbd>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!clipboard}
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          handlePasteSelection();
+                        }}
+                      >
+                        <span>📥 Pegar</span>
+                        <kbd>Ctrl+V</kbd>
+                      </button>
+                      <div className="dropdown-sep" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          handleFillSelectionWithPrimary();
+                        }}
+                      >
+                        <span>🪣 Rellenar con Color Primario</span>
+                        <kbd>F</kbd>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          handleClearSelectionOrCel();
+                        }}
+                      >
+                        <span>🗑 Limpiar Celda o Selección</span>
+                        <kbd>Supr</kbd>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* DROPDOWN 3: IMAGEN Y LIENZO (Clean dropdown for all image & transform actions!) */}
+                <div className="top-dropdown-wrap">
+                  <button
+                    type="button"
+                    className={`top-btn ${openTopMenu === 'image' ? 'menu-open' : ''}`}
+                    onClick={() => setOpenTopMenu(openTopMenu === 'image' ? null : 'image')}
+                  >
+                    <ActionSvg name="canvas" size={13} />
+                    <span>Imagen y Lienzo ({project.width}×{project.height}) ▾</span>
+                  </button>
+                  {openTopMenu === 'image' && (
+                    <div className="top-dropdown-menu">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          setShowResizeModal(true);
+                        }}
+                      >
+                        <span>📐 Dimensiones del Sprite y Lienzo...</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          updateActiveProject((prev) => autoTrimProjectClient(prev), true);
+                          setStatusMessage('Bordes transparentes recortados automáticamente (Auto-Trim).');
+                        }}
+                      >
+                        <span>✂ Recortar Bordes Transparentes (Auto-Trim)</span>
+                      </button>
+                      {selectionBounds && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenTopMenu(null);
+                            updateActiveProject(
+                              (prev) => cropProjectToBoundsClient(prev, selectionBounds),
+                              true
+                            );
+                            setSelectionBounds(null);
+                            setStatusMessage('Lienzo recortado a la selección.');
+                          }}
+                        >
+                          <span>◩ Recortar Lienzo a la Selección Activa</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel(centerBufferContentClient);
+                          setStatusMessage('Contenido centrado en el lienzo.');
+                        }}
+                      >
+                        <span>🎯 Centrar Contenido en el Lienzo</span>
+                      </button>
+                      <div className="dropdown-sep" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b, w, h) =>
+                            flipBufferHorizontalClient(b, w, h, selectionBounds)
+                          );
+                        }}
+                      >
+                        <span>⇄ Voltear Horizontalmente (Espejo H)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b, w, h) =>
+                            flipBufferVerticalClient(b, w, h, selectionBounds)
+                          );
+                        }}
+                      >
+                        <span>⇅ Voltear Verticalmente (Espejo V)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b, w, h) => rotateBuffer90Client(b, w, h, true));
+                        }}
+                      >
+                        <span>↻ Rotar 90° en Sentido Horario</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b, w, h) => rotateBuffer90Client(b, w, h, false));
+                        }}
+                      >
+                        <span>↺ Rotar 90° en Sentido Antihorario</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b, w, h) =>
+                            rotateBuffer90Client(rotateBuffer90Client(b, w, h, true), w, h, true)
+                          );
+                        }}
+                      >
+                        <span>🔄 Rotar 180°</span>
+                      </button>
+                      <div className="dropdown-sep" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          handleFlattenVisibleLayers();
+                        }}
+                      >
+                        <span> Layers: Aplanar Todas las Capas Visibles</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* DROPDOWN 4: EFECTOS (FX) */}
+                <div className="top-dropdown-wrap">
+                  <button
+                    type="button"
+                    className={`top-btn ${openTopMenu === 'fx' ? 'menu-open' : ''}`}
+                    onClick={() => setOpenTopMenu(openTopMenu === 'fx' ? null : 'fx')}
+                  >
+                    <ActionSvg name="fx" size={13} />
+                    <span>Efectos FX ▾</span>
+                  </button>
+                  {openTopMenu === 'fx' && (
+                    <div className="top-dropdown-menu">
+                      <button
+                        type="button"
+                        className="accent-menu-item"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          setShowFxModal(true);
+                        }}
+                      >
+                        <span>✨ Abrir Laboratorio Completo de Efectos (FX)...</span>
+                      </button>
+                      <div className="dropdown-sep" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b, w, h) =>
+                            applyOutlineClient(b, w, h, primaryColor || '#0B0D13', false)
+                          );
+                          setStatusMessage('Contorno rápido de 1px generado con tu Color Primario.');
+                        }}
+                      >
+                        <span>▢ Contorno Rápido 1px (con Color Primario)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b, w, h) =>
+                            applyDropShadowClient(b, w, h, 1, 1, '#0B0D13', 180)
+                          );
+                          setStatusMessage('Sombra paralela rápida 1px aplicada.');
+                        }}
+                      >
+                        <span>◐ Sombra Paralela Rápida (1px)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b) =>
+                            replaceColorBufferClient(b, primaryColor, secondaryColor, 14)
+                          );
+                          setStatusMessage(
+                            `Color ${primaryColor} reemplazado por ${secondaryColor} en la celda.`
+                          );
+                        }}
+                      >
+                        <span>⇄ Reemplazar Color 1° por Color 2°</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b) => quantizeToPaletteClient(b, project.palette));
+                          setStatusMessage('Colores del sprite adaptados a la paleta activa.');
+                        }}
+                      >
+                        <span>🎨 Adaptar Píxeles a la Paleta Actual</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b) => applyPosterizeClient(b, 4));
+                          setStatusMessage('Posterización retro (4 niveles) aplicada.');
+                        }}
+                      >
+                        <span>▤ Posterizar Retro (4 Niveles)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b) => applyPixelNoiseClient(b, 16, true));
+                          setStatusMessage('Textura de grano pixelado aplicada.');
+                        }}
+                      >
+                        <span>⠿ Añadir Textura / Grano Pixelado</span>
+                      </button>
+                      <div className="dropdown-sep" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b) => applyInvertClient(b));
+                        }}
+                      >
+                        <span>◑ Invertir Colores</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          transformActiveCel((b) => applyGrayscaleClient(b));
+                        }}
+                      >
+                        <span>▦ Escala de Grises</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* DROPDOWN 5: VISTA Y PANELES */}
+            <div className="top-dropdown-wrap">
+              <button
+                type="button"
+                className={`top-btn ${openTopMenu === 'view' ? 'menu-open' : ''}`}
+                onClick={() => setOpenTopMenu(openTopMenu === 'view' ? null : 'view')}
+              >
+                <span>Vista y Paneles ▾</span>
+              </button>
+              {openTopMenu === 'view' && (
+                <div className="top-dropdown-menu">
+                  <button
+                    type="button"
+                    className="accent-menu-item"
+                    onClick={() => {
+                      setOpenTopMenu(null);
+                      setShowVisibilityModal(true);
+                    }}
+                  >
+                    <span>👁 Configurar Qué Ver y Qué Ocultar en la Interfaz...</span>
+                  </button>
+                  {viewMode === 'editor' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenTopMenu(null);
+                          handleToggleZenMode();
+                        }}
+                      >
+                        <span>🧘 Alternar Modo Enfoque / Zen (Solo Lienzo)</span>
+                      </button>
+                      <div className="dropdown-sep" />
+                      <button
+                        type="button"
+                        onClick={() => toggleEditorVisField('showPixelRulers')}
+                      >
+                        <span>
+                          {editorVis.showPixelRulers ? '✓ ' : '   '}Reglas Graduadas de Píxeles (X/Y)
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleEditorVisField('showCompositionGuides')}
+                      >
+                        <span>
+                          {editorVis.showCompositionGuides ? '✓ ' : '   '}Guías de Composición (Tercios 3×3)
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleEditorVisField('showReferenceWindow')}
+                      >
+                        <span>
+                          {editorVis.showReferenceWindow ? '✓ ' : '   '}Ventana Flotante de Referencia
+                        </span>
+                      </button>
+                      <div className="dropdown-sep" />
+                      <button
+                        type="button"
+                        onClick={() => setShowLeftDock((s) => !s)}
+                      >
+                        <span>{showLeftDock ? '✓ ' : '   '}Panel Izquierdo (Color y Paleta)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowRightDock((s) => !s)}
+                      >
+                        <span>{showRightDock ? '✓ ' : '   '}Panel Derecho (Vista Previa y Clips)</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBottomDockCollapsed((c) => !c)}
+                      >
+                        <span>
+                          {!bottomDockCollapsed ? '✓ ' : '   '}Panel Inferior (Línea de Tiempo)
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleEditorVisField('showSubtoolbar')}
+                      >
+                        <span>
+                          {editorVis.showSubtoolbar ? '✓ ' : '   '}Sub-Barra Contextual Superior
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => toggleEditorVisField('showBottomActionDock')}
+                      >
+                        <span>
+                          {editorVis.showBottomActionDock ? '✓ ' : '   '}Barra Inferior del Lienzo
+                        </span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
-          {viewMode === 'editor' && (
+          {/* COMPACT ESSENTIAL QUICK ACTIONS IN EDITOR (Only if enabled in Visibility Settings) */}
+          {viewMode === 'editor' && editorVis.showTopQuickActions && (
             <div className="btn-cluster">
               <button
                 className="top-btn"
@@ -2553,55 +3159,23 @@ export const App: React.FC = () => {
                 <ActionSvg name="redo" size={14} />
               </button>
               <button
-                className="top-btn"
-                onClick={() =>
-                  transformActiveCel((b, w, h) => flipBufferHorizontalClient(b, w, h, selectionBounds))
-                }
-                title="Voltear Horizontalmente"
+                className="top-btn top-btn-accent"
+                onClick={() => setShowExportModal(true)}
+                title="Exportar PNG, GIF89a Animado o Spritesheet + JSON (Ctrl+E)"
               >
-                <ActionSvg name="flipH" size={14} />
-              </button>
-              <button
-                className="top-btn"
-                onClick={() =>
-                  transformActiveCel((b, w, h) => flipBufferVerticalClient(b, w, h, selectionBounds))
-                }
-                title="Voltear Verticalmente"
-              >
-                <ActionSvg name="flipV" size={14} />
-              </button>
-              <button
-                className="top-btn"
-                onClick={() => transformActiveCel((b, w, h) => rotateBuffer90Client(b, w, h, true))}
-                title="Rotar 90°"
-              >
-                <ActionSvg name="rotateCW" size={14} />
-              </button>
-              <button
-                className="top-btn"
-                onClick={() => setShowResizeModal(true)}
-                title="Cambiar tamaño de Sprite o Lienzo"
-              >
-                <ActionSvg name="canvas" size={14} />
-                <span>{project.width}×{project.height}</span>
-              </button>
-              <button
-                className="top-btn"
-                onClick={() => setShowFxModal(true)}
-                title="Efectos Pixel Art: Contorno 1px, Sombra Paralela, HSB"
-              >
-                <ActionSvg name="fx" size={14} />
-                <span>FX</span>
+                <ActionSvg name="export" size={14} />
+                <span>Exportar</span>
               </button>
             </div>
           )}
 
+          {/* RIGHT CLUSTER: AUTOSAVE, VISIBILITY CONFIGURATOR, SETTINGS & ARTIST PROFILE PILL */}
           <div className="btn-cluster">
             <button
               type="button"
               className={`autosave-pill-badge ${preferences.autosaveEnabled === false ? 'is-off' : ''}`}
               onClick={() => setShowPrefsModal(true)}
-              title="Estado de Autoguardado (Clic para configurar intervalo o activar/desactivar)"
+              title="Estado de Autoguardado (Clic para configurar)"
             >
               {autosaveStatusText}
             </button>
@@ -2628,6 +3202,15 @@ export const App: React.FC = () => {
             )}
 
             <button
+              type="button"
+              className="top-btn"
+              onClick={() => setShowVisibilityModal(true)}
+              title="Elegir qué barras, reglas y módulos quieres ver u ocultar para una interfaz más limpia"
+            >
+              <span>👁 Qué Ver</span>
+            </button>
+
+            <button
               className="top-btn top-btn-guide"
               onClick={() => setShowGuideModal(true)}
               title="Abrir Guía Rápida de Uso"
@@ -2640,7 +3223,7 @@ export const App: React.FC = () => {
               title="Personalizar Tema, Colores de Interfaz, Autoguardado y Actualizador GitHub"
             >
               <ActionSvg name="settings" size={14} />
-              <span>Opciones y Temas</span>
+              <span>Temas</span>
             </button>
 
             {/* COMPACT ARTIST PROFILE & FAVORITES PILL */}
@@ -2695,8 +3278,10 @@ export const App: React.FC = () => {
         />
       ) : (
         <>
-          {/* 2. CONTEXTUAL SUB-TOOLBAR */}
+          {/* 2. CONTEXTUAL SUB-TOOLBAR (CLEAN & CONFIGURABLE VISIBILITY) */}
+          {editorVis.showSubtoolbar && (
           <div className="studio-subtoolbar">
+        {editorVis.showLayerQuickJump && (
         <div className="subtool-group quick-jump-subtool">
           <span className="subtool-label">Capa:</span>
           <select
@@ -2728,7 +3313,9 @@ export const App: React.FC = () => {
             ↓
           </button>
         </div>
+        )}
 
+        {editorVis.showBrushControls && (
         <div className="subtool-group">
           <span className="subtool-label">Pincel:</span>
           {(['square', 'circle', 'diamond', 'cross'] as BrushShape[]).map((sh) => (
@@ -2758,7 +3345,9 @@ export const App: React.FC = () => {
             Pixel-Perfect
           </button>
         </div>
+        )}
 
+        {editorVis.showInkAndDither && (
         <div className="subtool-group">
           <span className="subtool-label">Tinta:</span>
           <select
@@ -2773,6 +3362,7 @@ export const App: React.FC = () => {
             <option value="jumble">Mezclador (Jumble)</option>
           </select>
         </div>
+        )}
 
         {(activeTool === 'bucket' || activeTool === 'magicWand') && (
           <div className="subtool-group highlight-subtool">
@@ -2808,6 +3398,7 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {editorVis.showInkAndDither && (
         <div className="subtool-group">
           <span className="subtool-label">Trama:</span>
           <select
@@ -2825,7 +3416,9 @@ export const App: React.FC = () => {
             <option value="diag75">Diagonal 75%</option>
           </select>
         </div>
+        )}
 
+        {editorVis.showSymmetryControls && (
         <div className="subtool-group">
           <span className="subtool-label">Simetría:</span>
           <button
@@ -2864,7 +3457,9 @@ export const App: React.FC = () => {
             <ActionSvg name="symRadial" size={13} />
           </button>
         </div>
+        )}
 
+        {editorVis.showGridAndTiledControls && (
         <div className="subtool-group">
           <button
             className={`subtool-chip ${project.grid.showPixelGrid ? 'active' : ''}`}
@@ -2906,7 +3501,20 @@ export const App: React.FC = () => {
             <ActionSvg name="onion" size={13} />
           </button>
         </div>
+        )}
+
+        <div className="subtool-group" style={{ marginLeft: 'auto', borderRight: 'none' }}>
+          <button
+            type="button"
+            className="subtool-chip"
+            onClick={() => setShowVisibilityModal(true)}
+            title="Activar o desactivar módulos visibles en el editor"
+          >
+            👁 Configurar Módulos
+          </button>
+        </div>
       </div>
+      )}
 
       {/* 3. MAIN WORKSPACE AREA */}
       <div className="studio-main">
@@ -3090,6 +3698,59 @@ export const App: React.FC = () => {
               setZoom((z) => Math.max(1, Math.min(48, z + delta)));
             }}
           >
+            {/* FLOATING REFERENCE IMAGE WINDOW (v0.2.0) */}
+            {editorVis.showReferenceWindow && (
+              <div className="floating-reference-window">
+                <div className="floating-ref-header">
+                  <strong>🖼 Referencia Visual</strong>
+                  <div className="floating-ref-controls">
+                    <input
+                      type="range"
+                      min={0.2}
+                      max={1}
+                      step={0.05}
+                      value={referenceOpacity}
+                      onChange={(e) => setReferenceOpacity(Number(e.target.value))}
+                      title="Opacidad de la ventana de referencia"
+                      style={{ width: '52px' }}
+                    />
+                    <button
+                      type="button"
+                      className="btn-icon-tiny"
+                      onClick={async () => {
+                        const res = await api.chooseCustomAvatarDialog();
+                        if (res.chosen && res.dataUrl) {
+                          setReferenceImageDataUrl(res.dataUrl);
+                        }
+                      }}
+                      title="Cargar imagen de referencia desde tu PC"
+                    >
+                      📂
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-icon-tiny"
+                      onClick={() => updateEditorVis({ showReferenceWindow: false })}
+                      title="Cerrar ventana de referencia"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+                <div className="floating-ref-body" style={{ opacity: referenceOpacity }}>
+                  {referenceImageDataUrl ? (
+                    <img src={referenceImageDataUrl} alt="Referencia" />
+                  ) : currentSpriteDataUrl ? (
+                    <img src={currentSpriteDataUrl} alt="Referencia del Sprite Actual" />
+                  ) : (
+                    <div className="floating-ref-empty">
+                      <span>Sin imagen cargada</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div
               className="canvas-pan-wrapper"
               style={{
@@ -3116,8 +3777,10 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* BOTTOM CANVAS ACTION DOCK */}
+          {/* BOTTOM CANVAS ACTION DOCK (CONFIGURABLE VISIBILITY) */}
+          {editorVis.showBottomActionDock && (
           <footer className="bottom-action-dock">
+            {editorVis.showTelemetryPod && (
             <div className="action-pod telemetry-pod">
               <span className="coords-pill">
                 XY: <strong>{hoverPixel ? `${hoverPixel.x}, ${hoverPixel.y}` : '—'}</strong>
@@ -3134,7 +3797,9 @@ export const App: React.FC = () => {
                 {project.width}×{project.height}px
               </span>
             </div>
+            )}
 
+            {editorVis.showSelectionPod && (
             <div className="action-pod">
               <span className="pod-title">Selección:</span>
               <button
@@ -3221,7 +3886,9 @@ export const App: React.FC = () => {
                 <span>Limpiar</span>
               </button>
             </div>
+            )}
 
+            {editorVis.showNudgePod && (
             <div className="action-pod">
               <span className="pod-title">1px:</span>
               <button
@@ -3264,7 +3931,9 @@ export const App: React.FC = () => {
                 <span>Centrar</span>
               </button>
             </div>
+            )}
 
+            {editorVis.showZoomPod && (
             <div className="action-pod zoom-pod">
               <button
                 type="button"
@@ -3297,7 +3966,9 @@ export const App: React.FC = () => {
                 Ajustar
               </button>
             </div>
+            )}
           </footer>
+          )}
         </main>
 
         {/* RIGHT DOCK: TABBED & RESIZABLE INSPECTOR (OR COLLAPSED EAR) */}
@@ -4424,6 +5095,7 @@ export const App: React.FC = () => {
       {showFxModal && (
         <FxStudioModal
           primaryColor={primaryColor}
+          secondaryColor={secondaryColor}
           onClose={() => setShowFxModal(false)}
           onApplyOutline={(color, corners, allFrames) => {
             transformActiveCel((b, w, h) => applyOutlineClient(b, w, h, color, corners), allFrames);
@@ -4448,6 +5120,34 @@ export const App: React.FC = () => {
             transformActiveCel((b) => applyGrayscaleClient(b), allFrames);
             setStatusMessage('Conversión a escala de grises aplicada.');
           }}
+          onApplyPosterize={(levels, allFrames) => {
+            transformActiveCel((b) => applyPosterizeClient(b, levels), allFrames);
+            setStatusMessage(`Posterizado retro (${levels} niveles por canal) aplicado.`);
+          }}
+          onApplyBrightnessContrast={(br, ct, allFrames) => {
+            transformActiveCel((b) => applyBrightnessContrastClient(b, br, ct), allFrames);
+            setStatusMessage('Brillo y contraste aplicados.');
+          }}
+          onApplyReplaceColor={(srcHex, dstHex, tol, allFrames) => {
+            transformActiveCel((b) => replaceColorBufferClient(b, srcHex, dstHex, tol), allFrames);
+            setStatusMessage(`Color ${srcHex} reemplazado por ${dstHex}.`);
+          }}
+          onApplyQuantizePalette={(allFrames) => {
+            transformActiveCel((b) => quantizeToPaletteClient(b, project.palette), allFrames);
+            setStatusMessage(`Colores cuantizados a la paleta activa (${project.palette.length} colores).`);
+          }}
+          onApplyPixelNoise={(amount, mono, allFrames) => {
+            transformActiveCel((b) => applyPixelNoiseClient(b, amount, mono), allFrames);
+            setStatusMessage('Ruido/grano pixelado aplicado.');
+          }}
+        />
+      )}
+
+      {showVisibilityModal && (
+        <InterfaceVisibilityModal
+          preferences={preferences}
+          onUpdatePreferences={(prefs) => setPreferences(prefs)}
+          onClose={() => setShowVisibilityModal(false)}
         />
       )}
 

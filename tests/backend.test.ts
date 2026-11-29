@@ -197,17 +197,47 @@ function runTests(): void {
     assert.strictEqual(importedProj.width, 24);
     assert.strictEqual(importedProj.height, 24);
 
-    // 11. Gallery & Favorites (v0.1.3)
+    // 11. Gallery, Favorites & v0.2.0 Profile Decorations + Visibility Config
     const galRes = store.saveProjectToGallery(blank, false);
     assert.ok(galRes.recentProjects.some((r) => r.id === blank.id));
     const toggledFavs = store.toggleFavoriteProject(blank.id);
     const favItem = toggledFavs.find((r) => r.id === blank.id);
     assert.strictEqual(favItem?.favorite, true, 'Debe marcar el proyecto con corazón de favorito');
+
+    if (ws.profile) {
+      ws.profile.avatarFrameEffect = 'golden-crown';
+      ws.profile.bannerParticleEffect = 'stars';
+      ws.profile.badges = ['pixel-architect', 'palette-alchemist'];
+    }
+    ws.preferences.uiBorderDecoration = 'gold-trim';
+    ws.preferences.uiBackdropPattern = 'nebula';
+    ws.preferences.editorVisibility = {
+      showTopQuickActions: true,
+      showSubtoolbar: true,
+      showLayerQuickJump: true,
+      showBrushControls: true,
+      showInkAndDither: false,
+      showSymmetryControls: true,
+      showGridAndTiledControls: true,
+      showPixelRulers: true,
+      showCompositionGuides: true,
+      showReferenceWindow: false,
+      showBottomActionDock: true,
+      showTelemetryPod: true,
+      showSelectionPod: true,
+      showNudgePod: true,
+      showZoomPod: true
+    };
+    const savedWs = store.saveWorkspace(ws);
+    assert.strictEqual(savedWs.profile?.avatarFrameEffect, 'golden-crown');
+    assert.strictEqual(savedWs.profile?.bannerParticleEffect, 'stars');
+    assert.strictEqual(savedWs.preferences.uiBorderDecoration, 'gold-trim');
+    assert.strictEqual(savedWs.preferences.editorVisibility?.showPixelRulers, true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
-  console.log('✔ Todas las pruebas del motor de píxeles, códecs binarios y persistencia de Tesela pasaron con éxito.');
+  console.log('✔ Todas las pruebas del motor de píxeles, códecs binarios y persistencia de Tesela v0.2.0 pasaron con éxito.');
 }
 
 runTests();

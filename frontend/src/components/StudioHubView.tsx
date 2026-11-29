@@ -2,16 +2,28 @@ import React, { useMemo, useState } from 'react';
 import { api } from '../api';
 import {
   ArtistProfile,
+  EditorVisibilityConfig,
   HubVisibleSections,
   PalettePreset,
   RecentProjectItem,
   SavedUserTheme,
   SpriteProject,
   StudioThemeId,
+  UiBackdropPattern,
+  UiBorderDecoration,
   UpdateStatus,
   WorkspacePreferences
 } from '../types';
-import { PIXEL_AVATAR_PRESETS, PixelAvatarBadge } from './ArtistProfileModal';
+import {
+  AVATAR_FRAME_EFFECTS,
+  BANNER_PARTICLE_EFFECTS,
+  BannerAmbientParticles,
+  COLLECTIBLE_PROFILE_BADGES,
+  PIXEL_AVATAR_PRESETS,
+  PixelAvatarBadge,
+  STATUS_EMOJI_OPTIONS,
+  computeArtistXpInfo
+} from './ArtistProfileModal';
 import { ActionSvg } from './Icons';
 import { ImageCropperModal } from './ImageCropperModal';
 
@@ -51,6 +63,25 @@ export const ALL_CANVAS_SIZE_PRESETS: CanvasSizePreset[] = [
   { category: 'pixelart', label: '256×256', subtitle: 'Lienzo Cuadrado Grande', w: 256, h: 256 },
   { category: 'pixelart', label: '512×512', subtitle: 'Mural Pixel Art Completo', w: 512, h: 512 }
 ];
+
+export const DEFAULT_EDITOR_VISIBILITY: EditorVisibilityConfig = {
+  showTopQuickActions: true,
+  showSubtoolbar: true,
+  showLayerQuickJump: true,
+  showBrushControls: true,
+  showInkAndDither: true,
+  showSymmetryControls: false,
+  showGridAndTiledControls: true,
+  showPixelRulers: true,
+  showCompositionGuides: false,
+  showFloatingNavigator: false,
+  showReferenceWindow: false,
+  showBottomActionDock: true,
+  showTelemetryPod: true,
+  showSelectionPod: true,
+  showNudgePod: false,
+  showZoomPod: true
+};
 
 const STUDIO_THEME_CARDS: Array<{
   id: StudioThemeId;
@@ -135,7 +166,6 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   onToggleFavorite,
   onDeleteWork,
   onOpenPreferencesModal,
-  onOpenGuideModal,
   onTriggerSelfUpdate
 }) => {
   const [hubTab, setHubTab] = useState<
@@ -147,6 +177,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [newTagInput, setNewTagInput] = useState<string>('');
   const [newThemeName, setNewThemeName] = useState<string>('Mi Tema Personal');
+  const [openCardMenuId, setOpenCardMenuId] = useState<string | null>(null);
 
   // Interactive Image Cropper modal state ('avatar' or 'banner')
   const [cropperModal, setCropperModal] = useState<{
@@ -167,12 +198,28 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   const [localUpdateCheck, setLocalUpdateCheck] = useState<UpdateStatus | null>(null);
   const effectiveUpdate = localUpdateCheck || liveUpdateInfo;
 
+  // By default, keep showQuickFormatStrip FALSE on the home screen so the home screen stays clean and uncluttered!
   const visibleSections: HubVisibleSections = {
     showHeroBanner: true,
     showContinueCard: true,
     showStatsRow: true,
-    showQuickFormatStrip: true,
+    showQuickFormatStrip: false,
     ...(preferences.hubVisibleSections || {})
+  };
+
+  const editorVis: EditorVisibilityConfig = {
+    ...DEFAULT_EDITOR_VISIBILITY,
+    ...(preferences.editorVisibility || {})
+  };
+
+  const updateEditorVis = (patch: Partial<EditorVisibilityConfig>) => {
+    onUpdatePreferences({
+      ...preferences,
+      editorVisibility: {
+        ...editorVis,
+        ...patch
+      }
+    });
   };
 
   const layoutStyle = preferences.hubLayoutStyle || 'sidebar';
@@ -193,6 +240,41 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
     () => recentProjects.reduce((acc, r) => acc + (r.layerCount || 1), 0),
     [recentProjects]
   );
+
+  const xpInfo = useMemo(() => computeArtistXpInfo(recentProjects), [recentProjects]);
+
+  const featuredWorks = useMemo(() => {
+    const ids = profile.featuredWorkIds || [];
+    if (ids.length === 0) return [];
+    return recentProjects.filter((w) => ids.includes(w.id));
+  }, [recentProjects, profile.featuredWorkIds]);
+
+  const toggleFeaturedWork = (workId: string) => {
+    const cur = profile.featuredWorkIds || [];
+    const next = cur.includes(workId)
+      ? cur.filter((id) => id !== workId)
+      : [...cur.slice(-2), workId];
+    onUpdateProfile({
+      ...profile,
+      featuredWorkIds: next
+    });
+  };
+
+  const toggleEquipBadge = (badgeId: string) => {
+    const cur = profile.badges || ['pixel-master', 'animator-2d'];
+    const next = cur.includes(badgeId)
+      ? cur.filter((b) => b !== badgeId)
+      : [...cur, badgeId];
+    onUpdateProfile({
+      ...profile,
+      badges: next
+    });
+  };
+
+  const equippedBadgesList = useMemo(() => {
+    const ids = profile.badges || ['pixel-master', 'animator-2d', 'sprite-forger'];
+    return COLLECTIBLE_PROFILE_BADGES.filter((b) => ids.includes(b.id));
+  }, [profile.badges]);
 
   const filteredWorks = useMemo(() => {
     const list = recentProjects.filter((item) => {
@@ -234,19 +316,21 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
     [palettes, newPaletteId]
   );
 
-  // Build Hero Banner background style (supports custom banner image with dimming OR procedural patterns)
+  // Build Hero Banner background style:
+  // Uses a bottom-heavy gradient scrim so the upper/center artwork of the banner image shines cleanly,
+  // while the bottom area where the text & tags live has rich dark contrast!
   const heroBannerStyle = useMemo<React.CSSProperties>(() => {
     const c1 = profile.bannerColor || '#F59E0B';
     const c2 = profile.bannerSecondaryColor || '#38BDF8';
-    const dim = (profile.bannerOverlayDim ?? 42) / 100;
+    const dim = (profile.bannerOverlayDim ?? 38) / 100;
 
     if (profile.bannerImageDataUrl) {
+      const topAlpha = Math.max(0.08, Number((dim * 0.35).toFixed(2)));
+      const midAlpha = Math.max(0.28, Number((dim * 0.75).toFixed(2)));
+      const botAlpha = Math.min(0.92, Number((dim + 0.35).toFixed(2)));
       return {
         borderColor: c1,
-        backgroundImage: `linear-gradient(135deg, rgba(11, 13, 19, ${Math.min(
-          0.92,
-          dim + 0.16
-        )}) 0%, rgba(11, 13, 19, ${dim}) 100%), url(${profile.bannerImageDataUrl})`,
+        backgroundImage: `linear-gradient(180deg, rgba(8, 10, 16, ${topAlpha}) 0%, rgba(8, 10, 16, ${midAlpha}) 52%, rgba(8, 10, 16, ${botAlpha}) 100%), url(${profile.bannerImageDataUrl})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center'
       };
@@ -310,31 +394,24 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
       className={`studio-hub-v2 layout-${layoutStyle} radius-${borderRadiusMode} ${
         preferences.hubAmbientGlow !== false ? 'with-ambient-glow' : ''
       }`}
+      onClick={() => setOpenCardMenuId(null)}
     >
-      {/* MODERN STUDIO NAVIGATION MENU (SIDEBAR OR TOP DECK) */}
+      {/* CLEAN MODERN NAVIGATION SIDEBAR / TOP DECK */}
       <aside className="hub-nav-menu">
-        <div className="hub-nav-profile-card">
-          <div
-            className="hub-nav-avatar-click"
-            onClick={() => {
-              if (profile.avatarSourceDataUrl || profile.avatarDataUrl) {
-                setCropperModal({
-                  mode: 'avatar',
-                  sourceDataUrl:
-                    profile.avatarSourceDataUrl || profile.avatarDataUrl || ''
-                });
-              } else {
-                setHubTab('artist');
-              }
-            }}
-            title="Haz clic para ajustar o recortar tu Imagen de Perfil"
-          >
+        <div
+          className="hub-nav-profile-card"
+          onClick={() => setHubTab('artist')}
+          style={{ cursor: 'pointer' }}
+          title="Ir a Mi Perfil y Decoraciones"
+        >
+          <div className="hub-nav-avatar-click">
             <PixelAvatarBadge profile={profile} size={46} />
-            <span className="nav-avatar-crop-badge">✂</span>
           </div>
           <div className="hub-nav-profile-meta">
             <strong>{profile.displayName || 'Artista Pixel'}</strong>
-            <small>{profile.title || 'Estudio Creativo'}</small>
+            <small>
+              Nv. {xpInfo.level} · {profile.title || xpInfo.autoRank}
+            </small>
           </div>
         </div>
 
@@ -346,8 +423,10 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
           >
             <span className="hub-nav-icon">🏠</span>
             <div className="hub-nav-text">
-              <strong>Inicio y Mis Obras</strong>
-              <small>{recentProjects.length} proyectos · {favCount} ♥</small>
+              <strong>Mis Obras</strong>
+              <small>
+                {recentProjects.length} proyectos · {favCount} ♥
+              </small>
             </div>
           </button>
 
@@ -358,7 +437,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
           >
             <span className="hub-nav-icon">✨</span>
             <div className="hub-nav-text">
-              <strong>Crear Nuevo Lienzo</strong>
+              <strong>Nuevo Lienzo</strong>
               <small>{ALL_CANVAS_SIZE_PRESETS.length} formatos Sprites y Pixel Art</small>
             </div>
           </button>
@@ -368,10 +447,10 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             className={`hub-nav-btn ${hubTab === 'artist' ? 'active' : ''}`}
             onClick={() => setHubTab('artist')}
           >
-            <span className="hub-nav-icon">👤</span>
+            <span className="hub-nav-icon">👑</span>
             <div className="hub-nav-text">
-              <strong>Avatar, Banner y Perfil</strong>
-              <small>Recortar imagen de perfil y portada</small>
+              <strong>Perfil y Decoraciones</strong>
+              <small>Avatar, banner, marcos, medallas y vitrina</small>
             </div>
           </button>
 
@@ -380,10 +459,10 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             className={`hub-nav-btn ${hubTab === 'customize' ? 'active' : ''}`}
             onClick={() => setHubTab('customize')}
           >
-            <span className="hub-nav-icon">🎨</span>
+            <span className="hub-nav-icon">👁</span>
             <div className="hub-nav-text">
-              <strong>Personalizar Menú y Temas</strong>
-              <small>Diseño del menú, 10 temas y 8 canales</small>
+              <strong>Interfaz y Visibilidad</strong>
+              <small>Qué ver en pantalla, adornos y 10 temas</small>
             </div>
           </button>
 
@@ -399,9 +478,9 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               <strong>
                 {effectiveUpdate?.available
                   ? `¡Actualizar a v${effectiveUpdate.latestVersion}!`
-                  : 'Actualizaciones y Sistema'}
+                  : 'Actualizaciones'}
               </strong>
-              <small>Versión actual v{version} · GitHub Releases</small>
+              <small>Versión v{version} · GitHub Releases</small>
             </div>
           </button>
         </nav>
@@ -411,65 +490,48 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             type="button"
             className="btn-primary hub-resume-main-btn"
             onClick={onResumeActiveProject}
-            title={`Volver al editor con "${activeProject.name}"`}
+            title={`Abrir el editor con "${activeProject.name}"`}
           >
-            🎨 Ir al Lienzo Activo ({activeProject.width}×{activeProject.height})
+            🎨 Continuar Lienzo ({activeProject.width}×{activeProject.height})
           </button>
 
           <div className="hub-nav-quick-io">
             <button type="button" className="btn-secondary" onClick={onOpenFileFromDisk}>
-              <ActionSvg name="open" size={13} /> Abrir .tesela
+              <ActionSvg name="open" size={13} /> Abrir
             </button>
             <button type="button" className="btn-secondary" onClick={onImportPngFromDisk}>
-              <ActionSvg name="importImg" size={13} /> Importar PNG
+              <ActionSvg name="importImg" size={13} /> PNG
             </button>
           </div>
         </div>
       </aside>
 
-      {/* MAIN CONTENT AREA OF THE STUDIO HUB */}
+      {/* MAIN CONTENT STAGE */}
       <div className="hub-content-stage">
         {/* ====================================================================
-            TAB 1: HOME & WORKS GALLERY (INICIO Y MIS OBRAS)
+            TAB 1: HOME & WORKS GALLERY (CLEAN, UNCLUTTERED, SHOWCASE BANNER)
             ==================================================================== */}
         {hubTab === 'gallery' && (
           <>
-            {/* HERO BANNER WITH CUSTOM IMAGE & AVATAR CROP SHORTCUTS */}
+            {/* CLEAN HERO BANNER (No bulky boxes covering the artwork!) */}
             {visibleSections.showHeroBanner && (
-              <section className="hub-hero-banner-v2" style={heroBannerStyle}>
-                <div className="hub-hero-top-bar">
-                  <span className="hub-greeting-pill">
-                    ✨ {preferences.customGreeting || 'Bienvenido a tu Estudio Creativo de Pixel Art'}
-                  </span>
+              <section className="hub-hero-banner-v3" style={heroBannerStyle}>
+                <BannerAmbientParticles effect={profile.bannerParticleEffect} />
+
+                {/* Top row: subtle greeting + single discreet "Decorar Perfil / Banner" button */}
+                <div className="hub-hero-top-bar" style={{ position: 'relative', zIndex: 2 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span className="hub-greeting-pill">
+                      ✨ {preferences.customGreeting || 'Bienvenido a tu Estudio Creativo de Pixel Art'}
+                    </span>
+                    {profile.statusText && (
+                      <span className="profile-status-pill">
+                        {profile.statusEmoji || '🟢'} {profile.statusText}
+                      </span>
+                    )}
+                  </div>
+
                   <div className="hub-hero-customize-pills">
-                    <button
-                      type="button"
-                      className="hero-glass-btn"
-                      onClick={() => {
-                        if (profile.avatarSourceDataUrl || profile.avatarDataUrl) {
-                          setCropperModal({
-                            mode: 'avatar',
-                            sourceDataUrl:
-                              profile.avatarSourceDataUrl || profile.avatarDataUrl || ''
-                          });
-                        } else {
-                          openAvatarCropperFromPc();
-                        }
-                      }}
-                      title="Subir o recortar qué parte de tu imagen se muestra como foto de perfil"
-                    >
-                      ✂ Recortar Foto de Perfil
-                    </button>
-
-                    <button
-                      type="button"
-                      className="hero-glass-btn"
-                      onClick={openBannerCropperFromPc}
-                      title="Poner una imagen personalizada en este banner y elegir su encuadre"
-                    >
-                      🖼 Poner Imagen de Banner
-                    </button>
-
                     {(profile.bannerSourceDataUrl || profile.bannerImageDataUrl) && (
                       <button
                         type="button"
@@ -481,24 +543,24 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                               profile.bannerSourceDataUrl || profile.bannerImageDataUrl || ''
                           })
                         }
-                        title="Reajustar qué parte de la imagen del banner se muestra"
+                        title="Reajustar encuadre de tu imagen de banner"
                       >
                         ✂ Encuadrar Banner
                       </button>
                     )}
-
                     <button
                       type="button"
                       className="hero-glass-btn"
-                      onClick={() => setHubTab('customize')}
-                      title="Personalizar el diseño del menú, tarjetas y colores"
+                      onClick={() => setHubTab('artist')}
+                      title="Personalizar tu avatar, banner, marcos, medallas y vitrina"
                     >
-                      ⚙ Personalizar Menú
+                      👑 Decorar Perfil y Portada
                     </button>
                   </div>
                 </div>
 
-                <div className="hub-hero-main-row">
+                {/* Bottom-aligned identity row over smooth dark contrast scrim */}
+                <div className="hub-hero-bottom-scrim">
                   <div className="hub-hero-identity">
                     <div
                       className="hub-hero-avatar-box"
@@ -513,33 +575,58 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                           openAvatarCropperFromPc();
                         }
                       }}
-                      title="Clic para elegir o recortar qué sección de tu imagen mostrar como Avatar"
+                      title="Clic para recortar o cambiar tu Imagen de Perfil"
                     >
-                      <PixelAvatarBadge profile={profile} size={86} />
-                      <span className="hero-avatar-hover-pill">✂ Elegir Recorte</span>
+                      <PixelAvatarBadge profile={profile} size={88} />
+                      <span className="hero-avatar-hover-pill">✂ Recortar</span>
                     </div>
 
                     <div className="hub-hero-info">
                       <div className="hub-artist-title-row">
-                        <h1>{profile.displayName || 'Artista Pixel'}</h1>
+                        <h1 className="hero-shadow-title">
+                          {profile.displayName || 'Artista Pixel'}
+                        </h1>
                         <span
                           className="hub-artist-rank-badge"
                           style={{ backgroundColor: profile.bannerColor || 'var(--accent)' }}
                         >
-                          {profile.title || 'Creador de Sprites & Animación 2D'}
+                          {profile.title || xpInfo.autoRank}
+                        </span>
+                        <span className="artist-xp-level-pill">
+                          ⭐ Nv. {xpInfo.level} · {xpInfo.totalXp} XP
                         </span>
                       </div>
 
                       {profile.motto && (
-                        <p className="hub-motto-quote">&ldquo;{profile.motto}&rdquo;</p>
+                        <p className="hub-motto-quote hero-shadow-text">
+                          &ldquo;{profile.motto}&rdquo;
+                        </p>
                       )}
-                      <p className="hub-bio-line">{profile.bio}</p>
+                      <p className="hub-bio-line hero-shadow-text">{profile.bio}</p>
+
+                      {/* EQUIPPED COLLECTIBLE MEDALS */}
+                      {equippedBadgesList.length > 0 && (
+                        <div className="profile-equipped-badges-row">
+                          {equippedBadgesList.map((b) => (
+                            <span
+                              key={b.id}
+                              className="equipped-medal-pill"
+                              style={{ borderColor: b.color }}
+                            >
+                              {b.icon} <strong>{b.title}</strong>
+                            </span>
+                          ))}
+                        </div>
+                      )}
 
                       <div className="hub-meta-badges-row">
                         {profile.currentGoal && (
                           <span className="hub-goal-pill">
-                            🎯 <strong>Meta actual:</strong> {profile.currentGoal}
+                            🎯 <strong>Meta:</strong> {profile.currentGoal}
                           </span>
+                        )}
+                        {profile.locationOrStudio && (
+                          <span className="hub-goal-pill">📍 {profile.locationOrStudio}</span>
                         )}
                         {(profile.specialtyTags || []).map((tag) => (
                           <span key={tag} className="hub-spec-tag">
@@ -549,70 +636,91 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                       </div>
                     </div>
                   </div>
-
-                  {/* ACTIVE SESSION RESUME GLASS CARD */}
-                  {visibleSections.showContinueCard && (
-                    <div className="hub-continue-glass-card">
-                      <div className="continue-thumb-wrap" onClick={onResumeActiveProject}>
-                        {currentSpriteDataUrl ? (
-                          <img src={currentSpriteDataUrl} alt={activeProject.name} />
-                        ) : (
-                          <span>❖</span>
-                        )}
-                      </div>
-                      <div className="continue-meta">
-                        <span className="continue-eyebrow">EN LIENZO ACTIVO</span>
-                        <strong>{activeProject.name}</strong>
-                        <small>
-                          {activeProject.width}×{activeProject.height} px ·{' '}
-                          {activeProject.frames.length} frames · {activeProject.layers.length} capas
-                        </small>
-                        <button
-                          type="button"
-                          className="btn-primary"
-                          style={{ marginTop: '6px', width: '100%' }}
-                          onClick={onResumeActiveProject}
-                        >
-                          🎨 Continuar Editando »
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </div>
-
-                {/* STATS & QUICK LAUNCH BAR */}
-                {visibleSections.showStatsRow && (
-                  <div className="hub-hero-stats-strip">
-                    <div className="hero-stat-pill">
-                      <span>🎨 Obras en Galería:</span>
-                      <strong>{recentProjects.length}</strong>
-                    </div>
-                    <div className="hero-stat-pill fav">
-                      <span>♥ Favoritos:</span>
-                      <strong>{favCount}</strong>
-                    </div>
-                    <div className="hero-stat-pill">
-                      <span>🎞 Fotogramas Totales:</span>
-                      <strong>{totalFrames}</strong>
-                    </div>
-                    <div className="hero-stat-pill">
-                      <span>🗂 Capas Creadas:</span>
-                      <strong>{totalLayers}</strong>
-                    </div>
-                    <div className="hero-stat-pill">
-                      <span>💾 Autoguardado:</span>
-                      <strong>
-                        {preferences.autosaveEnabled !== false
-                          ? `Activo (${preferences.autosaveIntervalSec || 15}s)`
-                          : 'Manual'}
-                      </strong>
-                    </div>
-                  </div>
-                )}
               </section>
             )}
 
-            {/* QUICK FORMAT LAUNCH STRIP */}
+            {/* COMPACT BAR BELOW BANNER: ACTIVE WORK RESUME + STATS (Never covers up the Banner!) */}
+            {(visibleSections.showContinueCard || visibleSections.showStatsRow) && (
+              <div className="hub-subbanner-bar">
+                {visibleSections.showContinueCard && (
+                  <div className="hub-continue-compact-strip" onClick={onResumeActiveProject}>
+                    <div className="continue-mini-thumb">
+                      {currentSpriteDataUrl ? (
+                        <img src={currentSpriteDataUrl} alt={activeProject.name} />
+                      ) : (
+                        <span>❖</span>
+                      )}
+                    </div>
+                    <div className="continue-mini-text">
+                      <span className="continue-eyebrow">EN LIENZO ACTIVO</span>
+                      <strong>
+                        {activeProject.name} ({activeProject.width}×{activeProject.height} px)
+                      </strong>
+                    </div>
+                    <button type="button" className="btn-primary">
+                      🎨 Continuar Editando »
+                    </button>
+                  </div>
+                )}
+
+                {visibleSections.showStatsRow && (
+                  <div className="hub-stats-inline-pills">
+                    <span className="hero-stat-pill">
+                      🎨 <strong>{recentProjects.length}</strong> Obras
+                    </span>
+                    <span className="hero-stat-pill fav">
+                      ♥ <strong>{favCount}</strong> Favoritos
+                    </span>
+                    <span className="hero-stat-pill">
+                      🎞 <strong>{totalFrames}</strong> Frames
+                    </span>
+                    <span className="hero-stat-pill">
+                      🗂 <strong>{totalLayers}</strong> Capas
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* FEATURED SHOWCASE WORKS (IF USER PINNED ANY WORKS TO THEIR PROFILE) */}
+            {featuredWorks.length > 0 && (
+              <section className="hub-featured-vitrina">
+                <div className="vitrina-header">
+                  <span>⭐ Vitrina de Obras Destacadas del Artista</span>
+                  <small>Puedes fijar hasta 3 obras estrella desde el menú ⋯ de cada tarjeta</small>
+                </div>
+                <div className="vitrina-grid">
+                  {featuredWorks.map((fw) => (
+                    <div
+                      key={fw.id}
+                      className="vitrina-star-card"
+                      onClick={() => onOpenWork(fw.filePath)}
+                    >
+                      <div className="vitrina-star-thumb">
+                        {fw.previewPngBase64 ? (
+                          <img
+                            src={`data:image/png;base64,${fw.previewPngBase64}`}
+                            alt={fw.name}
+                          />
+                        ) : (
+                          <span>❖</span>
+                        )}
+                        <span className="vitrina-star-badge">⭐ Destacada</span>
+                      </div>
+                      <div className="vitrina-star-meta">
+                        <strong>{fw.name}</strong>
+                        <small>
+                          {fw.width}×{fw.height} px · {fw.frameCount} frames · {fw.layerCount} capas
+                        </small>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* OPTIONAL QUICK FORMAT STRIP (Only shown if enabled in Visibility Settings) */}
             {visibleSections.showQuickFormatStrip && (
               <div className="hub-quick-format-strip">
                 <div className="quick-strip-title">
@@ -624,9 +732,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                     { label: '32×32 Sprite', w: 32, h: 32 },
                     { label: '48×48 Héroe', w: 48, h: 48 },
                     { label: '64×64 Jefe/Dragón', w: 64, h: 64 },
-                    { label: '64×32 Isométrico', w: 64, h: 32 },
                     { label: '128×80 Escena', w: 128, h: 80 },
-                    { label: '256×144 Pixel 16:9', w: 256, h: 144 },
                     { label: '320×180 Escena HD', w: 320, h: 180 }
                   ].map((preset) => (
                     <button
@@ -647,18 +753,11 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                       ＋ <strong>{preset.label}</strong>
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    className="quick-format-pill more-formats"
-                    onClick={() => setHubTab('create')}
-                  >
-                    Ver los {ALL_CANVAS_SIZE_PRESETS.length} tamaños »
-                  </button>
                 </div>
               </div>
             )}
 
-            {/* WORKS GALLERY CONTROLS & GRID */}
+            {/* WORKS GALLERY CONTROLS & CLEAN CARDS */}
             <section className="hub-gallery-showcase-section">
               <div className="hub-gallery-toolbar-v2">
                 <div className="segmented-group">
@@ -688,7 +787,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                     className={galleryFilter === 'scenes' ? 'active' : ''}
                     onClick={() => setGalleryFilter('scenes')}
                   >
-                    🖼 Escenas / Gran Formato
+                    🖼 Gran Formato
                   </button>
                 </div>
 
@@ -704,165 +803,185 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   className="subtool-select"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                  title="Ordenar galería"
                 >
-                  <option value="favorites">Ordenar: Favoritos Primero</option>
-                  <option value="recent">Ordenar: Más Recientes</option>
-                  <option value="name">Ordenar: Nombre (A–Z)</option>
-                  <option value="size">Ordenar: Mayor Tamaño</option>
+                  <option value="favorites">Favoritos Primero</option>
+                  <option value="recent">Más Recientes</option>
+                  <option value="name">Nombre (A–Z)</option>
+                  <option value="size">Mayor Resolución</option>
                 </select>
 
-                <div className="segmented-group" style={{ flexShrink: 0 }}>
-                  <button
-                    type="button"
-                    className={cardSize === 'large' ? 'active' : ''}
-                    onClick={() =>
-                      onUpdatePreferences({ ...preferences, hubCardSize: 'large' })
-                    }
-                    title="Tarjetas Grandes (Vitrina)"
-                  >
-                    Vitrina
-                  </button>
-                  <button
-                    type="button"
-                    className={cardSize === 'medium' ? 'active' : ''}
-                    onClick={() =>
-                      onUpdatePreferences({ ...preferences, hubCardSize: 'medium' })
-                    }
-                    title="Tarjetas Medianas"
-                  >
-                    Medio
-                  </button>
-                  <button
-                    type="button"
-                    className={cardSize === 'compact' ? 'active' : ''}
-                    onClick={() =>
-                      onUpdatePreferences({ ...preferences, hubCardSize: 'compact' })
-                    }
-                    title="Tarjetas Compactas"
-                  >
-                    Compacto
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => setHubTab('create')}
+                >
+                  ＋ Nuevo Lienzo
+                </button>
               </div>
 
               {filteredWorks.length === 0 ? (
                 <div className="empty-gallery-box">
                   <p>
                     No se encontraron obras con este filtro. Pulsa{' '}
-                    <strong>&ldquo;✨ Crear Nuevo Lienzo&rdquo;</strong> en el menú para empezar un nuevo proyecto.
+                    <strong>&ldquo;＋ Nuevo Lienzo&rdquo;</strong> para empezar un nuevo proyecto.
                   </p>
                 </div>
               ) : (
                 <div className={`hub-works-grid-v2 cards-${cardSize}`}>
-                  {filteredWorks.map((work) => (
-                    <div
-                      key={work.id + work.filePath}
-                      className={`hub-work-card-v2 ${work.favorite ? 'is-fav' : ''}`}
-                    >
+                  {filteredWorks.map((work) => {
+                    const cardKey = work.id + work.filePath;
+                    const isFeatured = (profile.featuredWorkIds || []).includes(work.id);
+                    const isMenuOpen = openCardMenuId === cardKey;
+
+                    return (
                       <div
-                        className="hub-work-thumb-box"
-                        onClick={() => onOpenWork(work.filePath)}
-                        title={`Haz clic para abrir "${work.name}" en el editor`}
+                        key={cardKey}
+                        className={`hub-work-card-v2 ${work.favorite ? 'is-fav' : ''} ${
+                          isFeatured ? 'is-featured-star' : ''
+                        }`}
                       >
-                        {work.previewPngBase64 ? (
-                          <img
-                            src={`data:image/png;base64,${work.previewPngBase64}`}
-                            alt={work.name}
-                            className="hub-work-thumb-img"
-                          />
-                        ) : (
-                          <span className="work-no-thumb">❖</span>
-                        )}
-
-                        <button
-                          type="button"
-                          className={`work-heart-btn ${work.favorite ? 'liked' : ''}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleFavorite(work.id || work.filePath);
-                          }}
-                          title={work.favorite ? 'Quitar de Favoritos' : 'Añadir a Favoritos (♥)'}
+                        <div
+                          className="hub-work-thumb-box"
+                          onClick={() => onOpenWork(work.filePath)}
+                          title={`Haz clic para abrir "${work.name}" en el editor`}
                         >
-                          {work.favorite ? '♥' : '♡'}
-                        </button>
-
-                        <span className="work-dim-badge">
-                          {work.width}×{work.height} px
-                        </span>
-
-                        {(work.frameCount || 1) > 1 && (
-                          <span className="hub-anim-pill">🎬 {work.frameCount} frames</span>
-                        )}
-                      </div>
-
-                      <div className="hub-work-body">
-                        <div className="hub-work-title-line">
-                          <strong
-                            onClick={() => onOpenWork(work.filePath)}
-                            title={work.name}
-                          >
-                            {work.name}
-                          </strong>
-                        </div>
-                        <small className="hub-work-submeta">
-                          {work.layerCount || 1} {(work.layerCount || 1) === 1 ? 'capa' : 'capas'} ·{' '}
-                          {work.frameCount || 1}{' '}
-                          {(work.frameCount || 1) === 1 ? 'fotograma' : 'fotogramas'}
-                        </small>
-
-                        <div className="hub-work-actions">
-                          <button
-                            type="button"
-                            className="btn-primary work-open-btn"
-                            onClick={() => onOpenWork(work.filePath)}
-                          >
-                            Abrir Obra
-                          </button>
-
-                          {work.previewPngBase64 && (
-                            <>
-                              <button
-                                type="button"
-                                className="btn-mini"
-                                onClick={() =>
-                                  setCropperModal({
-                                    mode: 'avatar',
-                                    sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
-                                  })
-                                }
-                                title="Elegir qué parte de esta obra mostrar como tu Imagen de Perfil"
-                              >
-                                ✂ Avatar
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-mini"
-                                onClick={() =>
-                                  setCropperModal({
-                                    mode: 'banner',
-                                    sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
-                                  })
-                                }
-                                title="Encuadrar esta obra como Imagen de Banner de tu Estudio"
-                              >
-                                🖼 Banner
-                              </button>
-                            </>
+                          {work.previewPngBase64 ? (
+                            <img
+                              src={`data:image/png;base64,${work.previewPngBase64}`}
+                              alt={work.name}
+                              className="hub-work-thumb-img"
+                            />
+                          ) : (
+                            <span className="work-no-thumb">❖</span>
                           )}
 
                           <button
                             type="button"
-                            className="btn-mini"
-                            onClick={() => onDeleteWork(work.id || work.filePath)}
-                            title="Quitar de la galería"
+                            className={`work-heart-btn ${work.favorite ? 'liked' : ''}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleFavorite(work.id || work.filePath);
+                            }}
+                            title={work.favorite ? 'Quitar de Favoritos' : 'Añadir a Favoritos (♥)'}
                           >
-                            ✕
+                            {work.favorite ? '♥' : '♡'}
                           </button>
+
+                          <span className="work-dim-badge">
+                            {work.width}×{work.height} px
+                          </span>
+
+                          {(work.frameCount || 1) > 1 && (
+                            <span className="hub-anim-pill">🎬 {work.frameCount}f</span>
+                          )}
+                        </div>
+
+                        <div className="hub-work-body">
+                          <div className="hub-work-title-line">
+                            <strong
+                              onClick={() => onOpenWork(work.filePath)}
+                              title={work.name}
+                            >
+                              {isFeatured ? '⭐ ' : ''}
+                              {work.name}
+                            </strong>
+                          </div>
+                          <small className="hub-work-submeta">
+                            {work.layerCount || 1} {(work.layerCount || 1) === 1 ? 'capa' : 'capas'} ·{' '}
+                            {work.frameCount || 1}{' '}
+                            {(work.frameCount || 1) === 1 ? 'frame' : 'frames'}
+                          </small>
+
+                          {/* CLEAN ACTION ROW: Primary Open Button + Compact "⋯" Dropdown Menu */}
+                          <div className="hub-work-actions" style={{ position: 'relative' }}>
+                            <button
+                              type="button"
+                              className="btn-primary work-open-btn"
+                              onClick={() => onOpenWork(work.filePath)}
+                            >
+                              Abrir en Editor
+                            </button>
+
+                            <button
+                              type="button"
+                              className="btn-mini card-more-menu-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenCardMenuId(isMenuOpen ? null : cardKey);
+                              }}
+                              title="Más opciones para esta obra"
+                            >
+                              ⋯
+                            </button>
+
+                            {isMenuOpen && (
+                              <div
+                                className="card-floating-dropdown"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    toggleFeaturedWork(work.id);
+                                    setOpenCardMenuId(null);
+                                  }}
+                                >
+                                  ⭐ {isFeatured ? 'Quitar de Vitrina Destacada' : 'Fijar en Vitrina del Perfil'}
+                                </button>
+                                {work.previewPngBase64 && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setCropperModal({
+                                          mode: 'avatar',
+                                          sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
+                                        });
+                                        setOpenCardMenuId(null);
+                                      }}
+                                    >
+                                      ✂ Usar como Imagen de Perfil...
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setCropperModal({
+                                          mode: 'banner',
+                                          sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
+                                        });
+                                        setOpenCardMenuId(null);
+                                      }}
+                                    >
+                                      🖼 Usar como Imagen de Banner...
+                                    </button>
+                                  </>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onToggleFavorite(work.id || work.filePath);
+                                    setOpenCardMenuId(null);
+                                  }}
+                                >
+                                  ♥ {work.favorite ? 'Quitar de Favoritos' : 'Marcar como Favorito'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="danger-item"
+                                  onClick={() => {
+                                    onDeleteWork(work.id || work.filePath);
+                                    setOpenCardMenuId(null);
+                                  }}
+                                >
+                                  🗑 Quitar de la Galería
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -870,7 +989,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
         )}
 
         {/* ====================================================================
-            TAB 2: CREATE NEW CANVAS STUDIO (CREAR NUEVO LIENZO)
+            TAB 2: CREATE NEW CANVAS STUDIO
             ==================================================================== */}
         {hubTab === 'create' && (
           <section className="hub-panel-card">
@@ -1071,11 +1190,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 {selectedPaletteObj && (
                   <div className="hub-palette-preview-strip">
                     {selectedPaletteObj.colors.slice(0, 24).map((hex, i) => (
-                      <span
-                        key={`${hex}-${i}`}
-                        style={{ backgroundColor: hex }}
-                        title={hex}
-                      />
+                      <span key={`${hex}-${i}`} style={{ backgroundColor: hex }} title={hex} />
                     ))}
                   </div>
                 )}
@@ -1102,15 +1217,15 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
         )}
 
         {/* ====================================================================
-            TAB 3: ARTIST PROFILE, AVATAR CROPPER & CUSTOM BANNER STUDIO
+            TAB 3: RICH ARTIST PROFILE & DECORATIONS STUDIO (PERFIL Y DECORACIONES)
             ==================================================================== */}
         {hubTab === 'artist' && (
           <section className="hub-panel-card">
             <div className="hub-section-header">
               <div>
-                <h2>👤 Mi Estudio de Artista: Imagen de Perfil con Recorte y Banner Personalizado</h2>
+                <h2>👑 Estudio de Perfil, Marcos Decorativos, Banner, Medallas y Vitrina</h2>
                 <small>
-                  Escoge qué parte exacta de tu imagen se muestra en tu perfil y personaliza el banner con la imagen que tú quieras.
+                  Personaliza al máximo tu identidad artística con marcos animados, partículas sobre tu banner, 12 medallas coleccionables, nivel XP y vitrina de obras estrella.
                 </small>
               </div>
               <button
@@ -1122,43 +1237,76 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               </button>
             </div>
 
-            {/* LIVE PREVIEW OF THE BANNER & AVATAR */}
-            <div className="hub-hero-banner-v2" style={{ ...heroBannerStyle, marginBottom: '14px' }}>
-              <div className="hub-hero-main-row">
+            {/* LIVE PREVIEW OF THE FULL DECORATED PROFILE BANNER */}
+            <div className="hub-hero-banner-v3" style={{ ...heroBannerStyle, marginBottom: '12px' }}>
+              <BannerAmbientParticles effect={profile.bannerParticleEffect} />
+              <div className="hub-hero-top-bar" style={{ position: 'relative', zIndex: 2 }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <span className="artist-xp-level-pill">
+                    ⭐ Nivel {xpInfo.level} ({xpInfo.autoRank}) · {xpInfo.totalXp} XP
+                  </span>
+                  {profile.statusText && (
+                    <span className="profile-status-pill">
+                      {profile.statusEmoji || '🟢'} {profile.statusText}
+                    </span>
+                  )}
+                </div>
+                <div className="xp-progress-bar-mini">
+                  <div
+                    className="xp-progress-fill"
+                    style={{ width: `${xpInfo.progressPct}%` }}
+                  />
+                  <span>{xpInfo.xpInCurrentLevel} / 500 XP próx. nivel</span>
+                </div>
+              </div>
+
+              <div className="hub-hero-bottom-scrim">
                 <div className="hub-hero-identity">
-                  <PixelAvatarBadge profile={profile} size={84} />
+                  <PixelAvatarBadge profile={profile} size={90} />
                   <div className="hub-hero-info">
                     <div className="hub-artist-title-row">
-                      <h1>{profile.displayName || 'Artista Pixel'}</h1>
+                      <h1 className="hero-shadow-title">{profile.displayName || 'Artista Pixel'}</h1>
                       <span
                         className="hub-artist-rank-badge"
                         style={{ backgroundColor: profile.bannerColor || 'var(--accent)' }}
                       >
-                        {profile.title || 'Creador de Sprites'}
+                        {profile.title || xpInfo.autoRank}
                       </span>
                     </div>
-                    {profile.motto && <p className="hub-motto-quote">&ldquo;{profile.motto}&rdquo;</p>}
-                    <p className="hub-bio-line">{profile.bio}</p>
+                    {profile.motto && (
+                      <p className="hub-motto-quote hero-shadow-text">&ldquo;{profile.motto}&rdquo;</p>
+                    )}
+                    <p className="hub-bio-line hero-shadow-text">{profile.bio}</p>
+
+                    {equippedBadgesList.length > 0 && (
+                      <div className="profile-equipped-badges-row">
+                        {equippedBadgesList.map((b) => (
+                          <span
+                            key={b.id}
+                            className="equipped-medal-pill"
+                            style={{ borderColor: b.color }}
+                          >
+                            {b.icon} <strong>{b.title}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="form-grid-2">
-              {/* LEFT CARD: AVATAR & INTERACTIVE REGION CROPPER */}
+              {/* 1. AVATAR CROPPER & ANIMATED FRAME DECORATIONS */}
               <div className="fx-section">
-                <h4>1. Imagen de Perfil y Recorte de Región Visible</h4>
-                <p style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 0 }}>
-                  Sube cualquier imagen o elige una obra tuya y usa el recortador interactivo para acercar y arrastrar exactamente la parte que quieres mostrar:
-                </p>
-
+                <h4>1. Imagen de Perfil, Recorte y Marcos Decorativos</h4>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
                   <button
                     type="button"
                     className="btn-primary"
                     onClick={openAvatarCropperFromPc}
                   >
-                    📁 Subir Imagen y Escoger Qué Parte Mostrar...
+                    📁 Subir Foto y Escoger Recorte...
                   </button>
 
                   {(profile.avatarSourceDataUrl || profile.avatarDataUrl) && (
@@ -1173,7 +1321,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         })
                       }
                     >
-                      ✂ Reajustar Recorte de mi Avatar Actual
+                      ✂ Reajustar Qué Parte Mostrar
                     </button>
                   )}
 
@@ -1188,13 +1336,37 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         })
                       }
                     >
-                      ✨ Recortar Obra Activa ({activeProject.name})
+                      ✨ Usar Sprite Activo
                     </button>
                   )}
                 </div>
 
                 <div className="form-row">
-                  <label>Forma del Marco de tu Imagen de Perfil</label>
+                  <label>Decoración Animada del Marco de Perfil (7 Estilos)</label>
+                  <div className="avatar-fx-selector-grid">
+                    {AVATAR_FRAME_EFFECTS.map((fx) => (
+                      <button
+                        key={fx.id}
+                        type="button"
+                        className={`preset-chip ${
+                          (profile.avatarFrameEffect || 'none') === fx.id ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            avatarFrameEffect: fx.id
+                          })
+                        }
+                        title={fx.desc}
+                      >
+                        <strong>{fx.label}</strong>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-row" style={{ marginTop: '8px' }}>
+                  <label>Geometría del Marco de Perfil</label>
                   <div className="segmented-group">
                     <button
                       type="button"
@@ -1220,8 +1392,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   </div>
                 </div>
 
-                <div className="form-row" style={{ marginTop: '10px' }}>
-                  <label>O elige un Avatar Pixel Art Integrado:</label>
+                <div className="form-row" style={{ marginTop: '8px' }}>
+                  <label>Avatares Pixel Art Integrados</label>
                   <div className="avatar-picker-row">
                     {PIXEL_AVATAR_PRESETS.map((av) => (
                       <button
@@ -1247,7 +1419,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                             avatarDataUrl: undefined,
                             avatarPresetId: av.id
                           }}
-                          size={28}
+                          size={26}
                         />
                         <span>{av.label}</span>
                       </button>
@@ -1256,20 +1428,16 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 </div>
               </div>
 
-              {/* RIGHT CARD: CUSTOM BANNER IMAGE & FRAMING */}
+              {/* 2. BANNER IMAGE, AMBIENT BLUR CROP & PARTICLE EFFECTS */}
               <div className="fx-section">
-                <h4>2. Imagen de Banner Personalizada para tu Estudio</h4>
-                <p style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 0 }}>
-                  Coloca cualquier ilustración, paisaje pixel art o foto como banner de tu estudio y ajusta su encuadre panorámico:
-                </p>
-
+                <h4>2. Banner de Portada, Encuadre Panorámico y Partículas</h4>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
                   <button
                     type="button"
                     className="btn-primary"
                     onClick={openBannerCropperFromPc}
                   >
-                    🖼 Elegir Imagen de Banner de mi PC y Encuadrar...
+                    🖼 Subir Imagen de Banner y Encuadrar...
                   </button>
 
                   {(profile.bannerSourceDataUrl || profile.bannerImageDataUrl) && (
@@ -1298,21 +1466,44 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                           })
                         }
                       >
-                        ✕ Quitar Imagen de Banner
+                        ✕ Quitar Imagen
                       </button>
                     </>
                   )}
                 </div>
 
                 <div className="form-row">
+                  <label>Efecto Ambiental de Partículas sobre el Banner</label>
+                  <div className="preset-grid">
+                    {BANNER_PARTICLE_EFFECTS.map((pe) => (
+                      <button
+                        key={pe.id}
+                        type="button"
+                        className={`preset-chip ${
+                          (profile.bannerParticleEffect || 'none') === pe.id ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            bannerParticleEffect: pe.id
+                          })
+                        }
+                      >
+                        {pe.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-row" style={{ marginTop: '8px' }}>
                   <label>
-                    Contraste / Velo de Lectura sobre el Banner ({profile.bannerOverlayDim ?? 42}%)
+                    Velo de Contraste Inferior para Lectura Nítida ({profile.bannerOverlayDim ?? 38}%)
                   </label>
                   <input
                     type="range"
                     min={0}
                     max={85}
-                    value={profile.bannerOverlayDim ?? 42}
+                    value={profile.bannerOverlayDim ?? 38}
                     onChange={(e) =>
                       onUpdateProfile({
                         ...profile,
@@ -1350,7 +1541,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   </div>
 
                   <div className="form-row">
-                    <label>Patrón (cuando no hay imagen)</label>
+                    <label>Patrón Base (sin imagen)</label>
                     <select
                       value={profile.bannerPattern || 'mosaic'}
                       onChange={(e) =>
@@ -1370,9 +1561,36 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               </div>
             </div>
 
-            {/* ARTIST IDENTITY TEXT FIELDS */}
+            {/* 3. COLLECTIBLE PROFILE MEDALS & BADGES */}
             <div className="fx-section" style={{ marginTop: '12px' }}>
-              <h4>3. Identidad Artística, Lema y Etiquetas de Estilo</h4>
+              <h4>3. Vitrina de Medallas e Insignias Coleccionables (Haz clic para equipar en tu portada)</h4>
+              <div className="collectible-medals-grid">
+                {COLLECTIBLE_PROFILE_BADGES.map((badge) => {
+                  const isEquipped = (
+                    profile.badges || ['pixel-master', 'animator-2d', 'sprite-forger']
+                  ).includes(badge.id);
+                  return (
+                    <button
+                      key={badge.id}
+                      type="button"
+                      className={`collectible-medal-card ${isEquipped ? 'equipped' : ''}`}
+                      style={isEquipped ? { borderColor: badge.color } : undefined}
+                      onClick={() => toggleEquipBadge(badge.id)}
+                    >
+                      <span className="medal-icon">{badge.icon}</span>
+                      <div className="medal-info">
+                        <strong>{badge.title}</strong>
+                        <small>{isEquipped ? '✓ Equipada en Perfil' : 'Clic para equipar'}</small>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 4. IDENTITY, CREATIVE STATUS & FEATURED WORKS */}
+            <div className="fx-section" style={{ marginTop: '12px' }}>
+              <h4>4. Identidad Artística, Estado Creativo en Vivo y Ficha del Estudio</h4>
               <div className="hub-editor-grid-3">
                 <div className="form-row">
                   <label>Tu Nombre o Alias</label>
@@ -1393,22 +1611,41 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   />
                 </div>
                 <div className="form-row">
+                  <label>Estado Creativo en Vivo</label>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <select
+                      value={profile.statusEmoji || '🟢'}
+                      onChange={(e) =>
+                        onUpdateProfile({ ...profile, statusEmoji: e.target.value })
+                      }
+                      style={{ width: '58px' }}
+                    >
+                      {STATUS_EMOJI_OPTIONS.map((em) => (
+                        <option key={em} value={em}>
+                          {em}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      style={{ flex: 1 }}
+                      value={profile.statusText || ''}
+                      onChange={(e) =>
+                        onUpdateProfile({ ...profile, statusText: e.target.value })
+                      }
+                      placeholder="Ej. Diseñando nuevos personajes..."
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="hub-editor-grid-3" style={{ marginTop: '8px' }}>
+                <div className="form-row">
                   <label>Lema Creativo (Cita)</label>
                   <input
                     type="text"
                     value={profile.motto || ''}
                     onChange={(e) => onUpdateProfile({ ...profile, motto: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="form-grid-2" style={{ marginTop: '8px' }}>
-                <div className="form-row">
-                  <label>Biografía del Estudio</label>
-                  <input
-                    type="text"
-                    value={profile.bio}
-                    onChange={(e) => onUpdateProfile({ ...profile, bio: e.target.value })}
                   />
                 </div>
                 <div className="form-row">
@@ -1421,6 +1658,26 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                     }
                   />
                 </div>
+                <div className="form-row">
+                  <label>Ubicación o Nombre de tu Estudio 📍</label>
+                  <input
+                    type="text"
+                    value={profile.locationOrStudio || ''}
+                    onChange={(e) =>
+                      onUpdateProfile({ ...profile, locationOrStudio: e.target.value })
+                    }
+                    placeholder="Ej. Estudio Indie Pixel"
+                  />
+                </div>
+              </div>
+
+              <div className="form-row" style={{ marginTop: '8px' }}>
+                <label>Biografía del Estudio</label>
+                <input
+                  type="text"
+                  value={profile.bio}
+                  onChange={(e) => onUpdateProfile({ ...profile, bio: e.target.value })}
+                />
               </div>
 
               <div className="form-row" style={{ marginTop: '8px' }}>
@@ -1487,15 +1744,15 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
         )}
 
         {/* ====================================================================
-            TAB 4: CUSTOMIZE MENU LAYOUT, WIDGETS & STUDIO THEMES
+            TAB 4: INTERFACE VISIBILITY MANAGER, UI DECORATIONS & 10 THEMES
             ==================================================================== */}
         {hubTab === 'customize' && (
           <section className="hub-panel-card">
             <div className="hub-section-header">
               <div>
-                <h2>🎨 Personalización Total del Menú, Diseño y Colores del Estudio</h2>
+                <h2>👁 Configuración de Qué Ver en Pantalla, Decoraciones de Interfaz y Temas</h2>
                 <small>
-                  Adapta la disposición del menú de inicio, qué bloques quieres ver, la forma de los botones y los colores de toda la aplicación.
+                  Activa o desactiva cada módulo del Lienzo y del Inicio para mantener una interfaz limpia y ordenada a tu gusto.
                 </small>
               </div>
               <button
@@ -1503,103 +1760,203 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 className="btn-secondary"
                 onClick={onOpenPreferencesModal}
               >
-                ⚙ Abrir Opciones Avanzadas del Lienzo
+                ⚙ Opciones Avanzadas de Tablero y Autoguardado
               </button>
             </div>
 
             <div className="form-grid-2">
-              {/* LEFT: MENU LAYOUT, DENSITY & VISIBLE WIDGETS */}
+              {/* LEFT: WHAT TO SEE IN THE CANVAS EDITOR & STARTUP HUB */}
               <div className="fx-section">
-                <h4>1. Disposición y Estilo del Menú de Inicio</h4>
+                <h4>1. ¿Qué Elementos Quieres Ver al Abrir un Lienzo?</h4>
+                <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 0 }}>
+                  Todo lo que ocultes aquí seguirá siempre disponible en los menús desplegables superiores (<code>Imagen y Lienzo ▾</code>, <code>Efectos FX ▾</code>, <code>Vista ▾</code>):
+                </p>
 
-                <div className="form-row">
-                  <label>Disposición de Navegación del Menú</label>
-                  <div className="segmented-group">
-                    <button
-                      type="button"
-                      className={layoutStyle === 'sidebar' ? 'active' : ''}
-                      onClick={() =>
-                        onUpdatePreferences({ ...preferences, hubLayoutStyle: 'sidebar' })
-                      }
-                    >
-                      Barra Lateral Moderna
-                    </button>
-                    <button
-                      type="button"
-                      className={layoutStyle === 'topdeck' ? 'active' : ''}
-                      onClick={() =>
-                        onUpdatePreferences({ ...preferences, hubLayoutStyle: 'topdeck' })
-                      }
-                    >
-                      Cubierta Superior
-                    </button>
-                    <button
-                      type="button"
-                      className={layoutStyle === 'minimal' ? 'active' : ''}
-                      onClick={() =>
-                        onUpdatePreferences({ ...preferences, hubLayoutStyle: 'minimal' })
-                      }
-                    >
-                      Minimalista
-                    </button>
-                  </div>
-                </div>
-
-                <div className="form-grid-2" style={{ marginTop: '8px' }}>
-                  <div className="form-row">
-                    <label>Tamaño de Tarjetas de Obras</label>
-                    <select
-                      value={cardSize}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubCardSize: e.target.value as WorkspacePreferences['hubCardSize']
-                        })
-                      }
-                    >
-                      <option value="large">Vitrina Grande (Destacada)</option>
-                      <option value="medium">Mediano Equilibrado</option>
-                      <option value="compact">Compacto (Muchas Obras)</option>
-                    </select>
-                  </div>
-
-                  <div className="form-row">
-                    <label>Geometría de Bordes del Menú</label>
-                    <select
-                      value={borderRadiusMode}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          menuBorderRadius: e.target.value as WorkspacePreferences['menuBorderRadius']
-                        })
-                      }
-                    >
-                      <option value="soft">Suave Redondeado (Moderno)</option>
-                      <option value="studio">Estudio Técnico</option>
-                      <option value="pixel">Pixel Retro (Esquinas Rectas)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="form-row" style={{ marginTop: '8px' }}>
-                  <label>Saludo Personalizado en la Portada</label>
-                  <input
-                    type="text"
-                    value={
-                      preferences.customGreeting ??
-                      'Bienvenido a tu Estudio Creativo de Pixel Art'
-                    }
-                    onChange={(e) =>
-                      onUpdatePreferences({
-                        ...preferences,
-                        customGreeting: e.target.value
+                <div style={{ display: 'flex', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="subtool-chip active"
+                    onClick={() =>
+                      updateEditorVis({
+                        showTopQuickActions: true,
+                        showSubtoolbar: true,
+                        showLayerQuickJump: true,
+                        showBrushControls: true,
+                        showInkAndDither: true,
+                        showSymmetryControls: false,
+                        showGridAndTiledControls: true,
+                        showPixelRulers: true,
+                        showCompositionGuides: false,
+                        showFloatingNavigator: false,
+                        showReferenceWindow: false,
+                        showBottomActionDock: true,
+                        showTelemetryPod: true,
+                        showSelectionPod: true,
+                        showNudgePod: false,
+                        showZoomPod: true
                       })
                     }
-                  />
+                  >
+                    ✨ Interfaz Limpia (Recomendado)
+                  </button>
+                  <button
+                    type="button"
+                    className="subtool-chip"
+                    onClick={() =>
+                      updateEditorVis({
+                        showTopQuickActions: false,
+                        showSubtoolbar: false,
+                        showPixelRulers: false,
+                        showCompositionGuides: false,
+                        showFloatingNavigator: false,
+                        showReferenceWindow: false,
+                        showBottomActionDock: false
+                      })
+                    }
+                  >
+                    🧘 Modo Zen (Solo Lienzo)
+                  </button>
+                  <button
+                    type="button"
+                    className="subtool-chip"
+                    onClick={() =>
+                      updateEditorVis({
+                        showTopQuickActions: true,
+                        showSubtoolbar: true,
+                        showLayerQuickJump: true,
+                        showBrushControls: true,
+                        showInkAndDither: true,
+                        showSymmetryControls: true,
+                        showGridAndTiledControls: true,
+                        showPixelRulers: true,
+                        showCompositionGuides: true,
+                        showFloatingNavigator: true,
+                        showReferenceWindow: true,
+                        showBottomActionDock: true,
+                        showTelemetryPod: true,
+                        showSelectionPod: true,
+                        showNudgePod: true,
+                        showZoomPod: true
+                      })
+                    }
+                  >
+                    🎛 Mostrar Todos los Módulos
+                  </button>
                 </div>
 
-                <h4 style={{ marginTop: '14px' }}>2. Secciones Visibles en el Menú de Inicio</h4>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                <div className="visibility-checkbox-grid">
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showSubtoolbar}
+                      onChange={(e) => updateEditorVis({ showSubtoolbar: e.target.checked })}
+                    />
+                    Sub-barra contextual de herramienta activa
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showLayerQuickJump}
+                      onChange={(e) => updateEditorVis({ showLayerQuickJump: e.target.checked })}
+                    />
+                    Selector rápido de capa en sub-barra
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showBrushControls}
+                      onChange={(e) => updateEditorVis({ showBrushControls: e.target.checked })}
+                    />
+                    Selector de punta, grosor y Pixel-Perfect
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showInkAndDither}
+                      onChange={(e) => updateEditorVis({ showInkAndDither: e.target.checked })}
+                    />
+                    Selectores de Tinta y Matriz de Trama (Dither)
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showSymmetryControls}
+                      onChange={(e) => updateEditorVis({ showSymmetryControls: e.target.checked })}
+                    />
+                    Botones de Simetría (H / V / Radial) en sub-barra
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showPixelRulers}
+                      onChange={(e) => updateEditorVis({ showPixelRulers: e.target.checked })}
+                    />
+                    <strong>Reglas Graduadas de Píxeles (X / Y) en el Lienzo</strong>
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showCompositionGuides}
+                      onChange={(e) =>
+                        updateEditorVis({ showCompositionGuides: e.target.checked })
+                      }
+                    />
+                    <strong>Guías de Composición (Regla de Tercios / Centro)</strong>
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showReferenceWindow}
+                      onChange={(e) => updateEditorVis({ showReferenceWindow: e.target.checked })}
+                    />
+                    <strong>Ventana Flotante de Imagen de Referencia</strong>
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showBottomActionDock}
+                      onChange={(e) => updateEditorVis({ showBottomActionDock: e.target.checked })}
+                    />
+                    Barra inferior de telemetría, selección y zoom
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={editorVis.showNudgePod}
+                      onChange={(e) => updateEditorVis({ showNudgePod: e.target.checked })}
+                    />
+                    Botones de desplazamiento 1px en barra inferior
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={preferences.showToolLabels !== false}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          showToolLabels: e.target.checked
+                        })
+                      }
+                    />
+                    Nombres junto a los iconos de herramientas
+                  </label>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={preferences.showContextualTips !== false}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          showContextualTips: e.target.checked
+                        })
+                      }
+                    />
+                    Banner de ayuda rápida sobre el lienzo
+                  </label>
+                </div>
+
+                <h4 style={{ marginTop: '14px' }}>2. ¿Qué Ver en la Pantalla de Inicio?</h4>
+                <div className="visibility-checkbox-grid">
                   <label className="checkbox-line">
                     <input
                       type="checkbox"
@@ -1614,9 +1971,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         })
                       }
                     />
-                    Mostrar Portada Hero con mi Banner e Imagen de Perfil
+                    Portada Hero con Banner e Imagen de Perfil
                   </label>
-
                   <label className="checkbox-line">
                     <input
                       type="checkbox"
@@ -1631,9 +1987,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         })
                       }
                     />
-                    Mostrar tarjeta rápida &ldquo;Continuar Editando Lienzo Activo&rdquo;
+                    Barra de &ldquo;Continuar Lienzo Activo&rdquo;
                   </label>
-
                   <label className="checkbox-line">
                     <input
                       type="checkbox"
@@ -1648,9 +2003,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         })
                       }
                     />
-                    Mostrar barra de estadísticas (Obras, Favoritos, Fotogramas y Autoguardado)
+                    Píldoras de estadísticas (Obras, Favoritos, Frames)
                   </label>
-
                   <label className="checkbox-line">
                     <input
                       type="checkbox"
@@ -1665,28 +2019,91 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         })
                       }
                     />
-                    Mostrar tira de acceso rápido para crear lienzos en 1 clic
-                  </label>
-
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={preferences.hubAmbientGlow !== false}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubAmbientGlow: e.target.checked
-                        })
-                      }
-                    />
-                    Activar iluminación ambiental suave en el menú
+                    Tira de tamaños rápidos sobre la galería
                   </label>
                 </div>
               </div>
 
-              {/* RIGHT: 10 VISUAL THEME CARDS & 8-CHANNEL UI COLOR LAB */}
+              {/* RIGHT: INTERFACE DECORATIONS, LAYOUT & 10 THEMES */}
               <div className="fx-section">
-                <h4>3. Temas Visuales del Estudio (10 Estilos)</h4>
+                <h4>3. Decoraciones Visuales de la Interfaz y del Menú</h4>
+                <div className="form-grid-2">
+                  <div className="form-row">
+                    <label>Decoración de Bordes y Paneles</label>
+                    <select
+                      value={preferences.uiBorderDecoration || 'clean'}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          uiBorderDecoration: e.target.value as UiBorderDecoration
+                        })
+                      }
+                    >
+                      <option value="clean">Limpio de Estudio (Estándar)</option>
+                      <option value="neon-glow">⚡ Resplandor Neón de Acento</option>
+                      <option value="gold-trim">👑 Fileteado Real Dorado</option>
+                      <option value="glass-crystal">💎 Cristal Esmerilado</option>
+                      <option value="pixel-corners">🕹 Biselado Arcade Retro</option>
+                    </select>
+                  </div>
+
+                  <div className="form-row">
+                    <label>Textura Ambiental de Fondo</label>
+                    <select
+                      value={preferences.uiBackdropPattern || 'nebula'}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          uiBackdropPattern: e.target.value as UiBackdropPattern
+                        })
+                      }
+                    >
+                      <option value="nebula">🌌 Brillo Nebulosa Suave</option>
+                      <option value="dots">⠿ Matriz de Micropuntos</option>
+                      <option value="grid">▦ Retícula Técnica Sutil</option>
+                      <option value="scanlines">📺 Scanlines Retro CRT</option>
+                      <option value="solid">⬛ Sólido Puro</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="form-grid-2" style={{ marginTop: '8px' }}>
+                  <div className="form-row">
+                    <label>Disposición del Menú Inicial</label>
+                    <select
+                      value={layoutStyle}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          hubLayoutStyle: e.target.value as WorkspacePreferences['hubLayoutStyle']
+                        })
+                      }
+                    >
+                      <option value="sidebar">Barra Lateral Moderna</option>
+                      <option value="topdeck">Cubierta Superior</option>
+                      <option value="minimal">Lateral Compacto</option>
+                    </select>
+                  </div>
+
+                  <div className="form-row">
+                    <label>Tamaño de Tarjetas de Obras</label>
+                    <select
+                      value={cardSize}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          hubCardSize: e.target.value as WorkspacePreferences['hubCardSize']
+                        })
+                      }
+                    >
+                      <option value="large">Vitrina Grande</option>
+                      <option value="medium">Mediano Equilibrado</option>
+                      <option value="compact">Compacto</option>
+                    </select>
+                  </div>
+                </div>
+
+                <h4 style={{ marginTop: '14px' }}>4. Temas del Estudio (10 Estilos) y Color</h4>
                 <div className="hub-theme-cards-grid">
                   {STUDIO_THEME_CARDS.map((t) => (
                     <button
@@ -1765,7 +2182,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         })
                       }
                     />
-                    <strong>Personalizar los 8 Canales de Color del Menú e Interfaz</strong>
+                    <strong>Editor Avanzado de 8 Canales de Color UI</strong>
                   </label>
 
                   {preferences.customThemeColors?.enabled && (
@@ -1825,7 +2242,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                             });
                           }}
                         >
-                          + Guardar en Mis Temas
+                          + Guardar Tema
                         </button>
                       </div>
                     </>
@@ -1837,7 +2254,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
         )}
 
         {/* ====================================================================
-            TAB 5: AUTO-UPDATER & SYSTEM CENTER (ACTUALIZACIONES Y SISTEMA)
+            TAB 5: AUTO-UPDATER & SYSTEM CENTER
             ==================================================================== */}
         {hubTab === 'updates' && (
           <section className="hub-panel-card">
@@ -1919,7 +2336,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             cropperModal.mode === 'avatar' ? profile.avatarCrop : profile.bannerCrop
           }
           initialAvatarShape={profile.avatarShape || 'circle'}
-          initialBannerOverlayDim={profile.bannerOverlayDim ?? 42}
+          initialBannerOverlayDim={profile.bannerOverlayDim ?? 38}
           recentProjects={recentProjects}
           onApply={(res) => {
             if (cropperModal.mode === 'avatar') {
@@ -1936,7 +2353,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 bannerImageDataUrl: res.croppedDataUrl,
                 bannerSourceDataUrl: res.sourceDataUrl,
                 bannerCrop: res.crop,
-                bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 42
+                bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 38
               });
             }
             setCropperModal(null);

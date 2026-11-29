@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-APP_IMAGE_SOURCE="${1:-./release/Tesela-0.1.6.AppImage}"
+APP_IMAGE_SOURCE="${1:-./release/Tesela-0.2.0.AppImage}"
 INSTALL_DIR="$HOME/.local/share/Tesela"
 APPS_DIR="$HOME/.local/share/applications"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"

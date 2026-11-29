@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.1.6';
+const APP_VERSION = '0.2.0';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
 const store = new DataStore(
@@ -81,8 +81,23 @@ function createMainWindow(): void {
 
   if (isVerifyUi) {
     mainWindow.webContents.once('did-finish-load', () => {
-      setTimeout(() => {
+      setTimeout(async () => {
         try {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            const domCheck = await mainWindow.webContents.executeJavaScript(`
+              ({
+                hasTopbar: Boolean(document.querySelector('.studio-topbar')),
+                dropdownCount: document.querySelectorAll('.top-dropdown-wrap').length,
+                hasHubV2: Boolean(document.querySelector('.studio-hub-v2')),
+                hasHeroV3: Boolean(document.querySelector('.hub-hero-banner-v3'))
+              })
+            `);
+            if (!domCheck.hasTopbar || domCheck.dropdownCount < 1 || !domCheck.hasHubV2) {
+              console.error('Fallo en verificación DOM v0.2.0:', domCheck);
+              app.exit(1);
+              return;
+            }
+          }
           if (fs.existsSync(store.dataDirectory)) {
             fs.rmSync(store.dataDirectory, { recursive: true, force: true });
           }

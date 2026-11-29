@@ -230,7 +230,39 @@ export interface ImageCropSettings {
   bgColor?: string;
   rotation?: number;
   flipH?: boolean;
+  ambientBlurFill?: boolean;
 }
+
+export type AvatarFrameEffect =
+  | 'none'
+  | 'neon-pulse'
+  | 'golden-crown'
+  | 'cyber-circuit'
+  | 'sakura-bloom'
+  | 'fire-ember'
+  | 'prismatic-rainbow';
+
+export type BannerParticleEffect =
+  | 'none'
+  | 'stars'
+  | 'embers'
+  | 'sakura'
+  | 'cyber-rain'
+  | 'pixel-dust';
+
+export type UiBorderDecoration =
+  | 'clean'
+  | 'neon-glow'
+  | 'pixel-corners'
+  | 'glass-crystal'
+  | 'gold-trim';
+
+export type UiBackdropPattern =
+  | 'solid'
+  | 'dots'
+  | 'grid'
+  | 'nebula'
+  | 'scanlines';
 
 export interface ArtistProfile {
   displayName: string;
@@ -242,6 +274,7 @@ export interface ArtistProfile {
   avatarDataUrl?: string;
   avatarSourceDataUrl?: string;
   avatarShape?: 'circle' | 'rounded' | 'diamond';
+  avatarFrameEffect?: AvatarFrameEffect;
   avatarCrop?: ImageCropSettings;
   avatarPresetId?: string;
   bannerColor?: string;
@@ -251,6 +284,16 @@ export interface ArtistProfile {
   bannerSourceDataUrl?: string;
   bannerCrop?: ImageCropSettings;
   bannerOverlayDim?: number;
+  bannerParticleEffect?: BannerParticleEffect;
+  badges?: string[];
+  statusEmoji?: string;
+  statusText?: string;
+  favoriteTool?: string;
+  favoritePalette?: string;
+  locationOrStudio?: string;
+  socialHandle?: string;
+  featuredWorkIds?: string[];
+  profileCardTheme?: 'royal-gold' | 'cyber-neon' | 'sakura-dream' | 'crimson-abyss' | 'emerald-sanctuary';
 }
 
 export interface CustomThemeColors {
@@ -291,6 +334,25 @@ export interface HubVisibleSections {
   showQuickFormatStrip: boolean;
 }
 
+export interface EditorVisibilityConfig {
+  showTopQuickActions: boolean;
+  showSubtoolbar: boolean;
+  showLayerQuickJump: boolean;
+  showBrushControls: boolean;
+  showInkAndDither: boolean;
+  showSymmetryControls: boolean;
+  showGridAndTiledControls: boolean;
+  showPixelRulers: boolean;
+  showCompositionGuides: boolean;
+  showFloatingNavigator: boolean;
+  showReferenceWindow: boolean;
+  showBottomActionDock: boolean;
+  showTelemetryPod: boolean;
+  showSelectionPod: boolean;
+  showNudgePod: boolean;
+  showZoomPod: boolean;
+}
+
 export interface WorkspacePreferences {
   language: 'es';
   theme: StudioThemeId;
@@ -298,6 +360,8 @@ export interface WorkspacePreferences {
   customThemeColors?: CustomThemeColors;
   savedUserThemes?: SavedUserTheme[];
   gridColorOverride?: string;
+  uiBorderDecoration?: UiBorderDecoration;
+  uiBackdropPattern?: UiBackdropPattern;
   openHubOnStartup?: boolean;
   hubLayoutStyle?: 'sidebar' | 'topdeck' | 'minimal';
   hubCardSize?: 'large' | 'medium' | 'compact';
@@ -306,6 +370,8 @@ export interface WorkspacePreferences {
   hubAmbientGlow?: boolean;
   customGreeting?: string;
   hubVisibleSections?: HubVisibleSections;
+  editorVisibility?: Partial<EditorVisibilityConfig>;
+  compositionGuideMode?: 'none' | 'thirds' | 'center' | 'golden' | 'isometric';
   autosaveEnabled?: boolean;
   autosaveIntervalSec: number;
   autosaveOnCloseOrSwitch?: boolean;

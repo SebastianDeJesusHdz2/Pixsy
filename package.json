@@ -1,8 +1,8 @@
 {
   "name": "tesela",
   "productName": "Tesela",
-  "version": "0.1.6",
-  "description": "Estudio nativo de creación y animación de sprites y pixel art para Windows y Linux, con Menú de Inicio personalizable, recortador interactivo de Avatar y Banner, autoguardado inteligente y motor propio de capas y códecs.",
+  "version": "0.2.0",
+  "description": "Estudio nativo de creación y animación de sprites y pixel art para Windows y Linux, con Menú Desplegable limpio, Configurador de Visibilidad de Módulos, Decoraciones de Perfil y Estudio FX avanzado.",
   "main": "dist-backend/backend/main.js",
   "author": "SebastianDeJesusHdz2",
   "license": "MIT",
