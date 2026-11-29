@@ -199,7 +199,18 @@ export async function downloadAndInstallUpdate(
   });
 
   if (isWin) {
-    const child = spawn(targetFile, [], { detached: true, stdio: 'ignore' });
+    const installedExe = path.join(
+      process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'),
+      'Programs',
+      'Tesela',
+      'Tesela.exe'
+    );
+    const psCmd = `Start-Sleep -Milliseconds 700; Start-Process -FilePath '${targetFile.replace(/'/g, "''")}' -ArgumentList '/S' -Wait; if (Test-Path '${installedExe.replace(/'/g, "''")}') { Start-Process -FilePath '${installedExe.replace(/'/g, "''")}' }`;
+    const child = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-Command', psCmd],
+      { detached: true, stdio: 'ignore', windowsHide: true }
+    );
     child.unref();
   } else {
     fs.chmodSync(targetFile, 0o755);
