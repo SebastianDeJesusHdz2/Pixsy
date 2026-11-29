@@ -354,20 +354,12 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
     });
   }, [recentProjects, filterMode, search]);
 
-  const dimPct = (profile.bannerOverlayDim ?? 42) / 100;
-  const bannerInlineStyle: React.CSSProperties = profile.bannerImageDataUrl
-    ? {
-        borderColor: profile.bannerColor || 'var(--accent)',
-        backgroundImage: `linear-gradient(135deg, rgba(11, 13, 19, ${Math.min(
-          0.92,
-          dimPct + 0.15
-        )}), rgba(11, 13, 19, ${dimPct})), url(${profile.bannerImageDataUrl})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center'
-      }
-    : {
-        borderColor: profile.bannerColor || 'var(--accent)'
-      };
+  const hasCustomBanner = Boolean(profile.bannerSourceDataUrl || profile.bannerImageDataUrl);
+  const activeBannerFitMode = profile.bannerFitMode || 'full';
+  const dimPct = (profile.bannerOverlayDim ?? 28) / 100;
+  const bannerInlineStyle: React.CSSProperties = {
+    borderColor: profile.bannerColor || 'var(--accent)'
+  };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -387,9 +379,42 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
 
         <div className="modal-body">
           {/* ARTIST HEADER BANNER */}
-          <div className="artist-banner-card" style={{ ...bannerInlineStyle, position: 'relative', overflow: 'hidden' }}>
+          <div className="artist-banner-card" style={{ ...bannerInlineStyle, position: 'relative', overflow: 'hidden', minHeight: '148px' }}>
+            {hasCustomBanner && (
+              <div className="hub-banner-artwork-backdrop">
+                <div
+                  className="hub-banner-ambient-blur"
+                  style={{
+                    backgroundImage: `url(${
+                      profile.bannerSourceDataUrl || profile.bannerImageDataUrl
+                    })`
+                  }}
+                />
+                <div
+                  className={`hub-banner-sharp-image ${
+                    activeBannerFitMode === 'full' ? 'fit-full' : 'fit-cover'
+                  }`}
+                  style={{
+                    backgroundImage: `url(${
+                      activeBannerFitMode === 'full'
+                        ? profile.bannerSourceDataUrl || profile.bannerImageDataUrl
+                        : profile.bannerImageDataUrl || profile.bannerSourceDataUrl
+                    })`
+                  }}
+                />
+                <div
+                  className="hub-banner-dim-overlay"
+                  style={{
+                    backgroundImage: `linear-gradient(135deg, rgba(11, 13, 19, ${Math.min(
+                      0.88,
+                      dimPct + 0.12
+                    )}), rgba(11, 13, 19, ${dimPct}))`
+                  }}
+                />
+              </div>
+            )}
             <BannerAmbientParticles effect={profile.bannerParticleEffect} />
-            <div className="artist-banner-top" style={{ position: 'relative', zIndex: 2 }}>
+            <div className="artist-banner-top" style={{ position: 'relative', zIndex: 3 }}>
               <div style={{ position: 'relative' }}>
                 <PixelAvatarBadge profile={profile} size={68} />
                 {(profile.avatarSourceDataUrl || profile.avatarDataUrl) && (
@@ -927,7 +952,8 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                   bannerImageDataUrl: res.croppedDataUrl,
                   bannerSourceDataUrl: res.sourceDataUrl,
                   bannerCrop: res.crop,
-                  bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 42
+                  bannerFitMode: res.bannerFitMode || 'cover',
+                  bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 28
                 });
               }
               setCropperState(null);

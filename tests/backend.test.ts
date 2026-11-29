@@ -32,6 +32,7 @@ import {
 } from '../backend/codecs';
 import { DataStore } from '../backend/datastore';
 import { getAllSampleGalleryWorks } from '../backend/sampleWorks';
+import { compareSemver } from '../backend/updater';
 
 function runTests(): void {
   console.log('Iniciando suite de pruebas automatizadas de Tesela v0.1.5...');
@@ -233,11 +234,13 @@ function runTests(): void {
     assert.strictEqual(savedWs.profile?.bannerParticleEffect, 'stars');
     assert.strictEqual(savedWs.preferences.uiBorderDecoration, 'gold-trim');
     assert.strictEqual(savedWs.preferences.editorVisibility?.showPixelRulers, true);
+
+    assert.ok(compareSemver('0.2.0.1', '0.2.0') > 0, 'Debe detectar 0.2.0.1 como versión superior a 0.2.0');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
-  console.log('✔ Todas las pruebas del motor de píxeles, códecs binarios y persistencia de Tesela v0.2.0 pasaron con éxito.');
+  console.log('✔ Todas las pruebas del motor de píxeles, códecs binarios y persistencia de Tesela v0.2.0.1 pasaron con éxito.');
 }
 
 runTests();

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { ImageCropSettings, RecentProjectItem } from '../types';
 
@@ -15,6 +15,7 @@ interface ImageCropperModalProps {
     crop: ImageCropSettings;
     avatarShape?: 'circle' | 'rounded' | 'diamond';
     bannerOverlayDim?: number;
+    bannerFitMode?: 'full' | 'cover';
   }) => void;
   onClose: () => void;
 }
@@ -24,13 +25,15 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
   initialSourceDataUrl,
   initialCrop,
   initialAvatarShape = 'circle',
-  initialBannerOverlayDim = 42,
+  initialBannerOverlayDim = 28,
   recentProjects = [],
   onApply,
   onClose
 }) => {
   const [sourceDataUrl, setSourceDataUrl] = useState<string>(initialSourceDataUrl);
-  const [zoom, setZoom] = useState<number>(initialCrop?.zoom ?? 1.25);
+  const [zoom, setZoom] = useState<number>(
+    mode === 'avatar' ? Math.max(1, initialCrop?.zoom ?? 1.15) : initialCrop?.zoom ?? 1
+  );
   const [offsetX, setOffsetX] = useState<number>(initialCrop?.offsetX ?? 0);
   const [offsetY, setOffsetY] = useState<number>(initialCrop?.offsetY ?? 0);
   const [pixelated, setPixelated] = useState<boolean>(initialCrop?.pixelated ?? true);
@@ -58,32 +61,158 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     oy: 0
   });
 
+  // Crop box geometry inside the interactive stage canvas
+  const stageW = mode === 'avatar' ? 420 : 620;
+  const stageH = mode === 'avatar' ? 320 : 280;
+  const cropW = mode === 'avatar' ? 220 : 540;
+  const cropH = mode === 'avatar' ? 220 : 148;
+  const cropX = Math.round((stageW - cropW) / 2);
+  const cropY = Math.round((stageH - cropH) / 2);
+
+  // High-resolution output canvas
+  const outW = mode === 'avatar' ? 256 : 1080;
+  const outH = mode === 'avatar' ? 256 : 296;
+
+  // Compute effective image geometry & strict boundary limits ("topes")
+  const geometryInfo = useMemo(() => {
+    const img = loadedImageRef.current;
+    if (!img) {
+      return {
+        effW: cropW,
+        effH: cropH,
+        baseCoverScale: 1,
+        fullFitZoom: 1,
+        minZoom: 1,
+        maxOx: 0,
+        maxOy: 0
+      };
+    }
+    const isRot90 = Math.abs(rotation % 180) === 90;
+    const effW = Math.max(1, isRot90 ? img.height : img.width);
+    const effH = Math.max(1, isRot90 ? img.width : img.height);
+
+    const baseCoverScale = Math.max(cropW / effW, cropH / effH);
+    const containScale = Math.min(cropW / effW, cropH / effH);
+    const fullFitZoom = Number((containScale / baseCoverScale).toFixed(3));
+
+    // In Avatar mode, zoom can NEVER go below 1.0 so the image always fills 100% of the avatar frame
+    const minZoom = mode === 'avatar' ? 1.0 : Math.min(0.15, fullFitZoom);
+    const activeZoom = Math.max(minZoom, zoom);
+
+    const drawW = effW * baseCoverScale * activeZoom;
+    const drawH = effH * baseCoverScale * activeZoom;
+
+    // Hard boundary stops ("topes"):
+    // - For Avatar: drawW >= cropW and drawH >= cropH always, so maxOx = (drawW - cropW)/2 and maxOy = (drawH - cropH)/2.
+    //   The image edge can NEVER cross inside the avatar crop window.
+    // - For Banner: if zoomed in (drawW >= cropW), clamp so no empty gap enters; if in full-image mode (drawW < cropW),
+    //   allow sliding horizontally within the banner box without ever leaving the frame.
+    const maxOx =
+      mode === 'avatar'
+        ? Math.max(0, Math.floor((drawW - cropW) / 2))
+        : Math.max(0, Math.floor(Math.abs(drawW - cropW) / 2));
+    const maxOy =
+      mode === 'avatar'
+        ? Math.max(0, Math.floor((drawH - cropH) / 2))
+        : drawH >= cropH
+        ? Math.max(0, Math.floor((drawH - cropH) / 2))
+        : 0;
+
+    return {
+      effW,
+      effH,
+      baseCoverScale,
+      fullFitZoom,
+      minZoom,
+      maxOx,
+      maxOy
+    };
+  }, [imgReadyTick, rotation, zoom, mode, cropW, cropH]);
+
+  const clampOffsetPair = useCallback(
+    (rawOx: number, rawOy: number, targetZoom?: number, targetRot?: number) => {
+      const img = loadedImageRef.current;
+      if (!img) return { ox: 0, oy: 0 };
+      const rot = targetRot ?? rotation;
+      const isRot90 = Math.abs(rot % 180) === 90;
+      const effW = Math.max(1, isRot90 ? img.height : img.width);
+      const effH = Math.max(1, isRot90 ? img.width : img.height);
+      const baseCoverScale = Math.max(cropW / effW, cropH / effH);
+      const containScale = Math.min(cropW / effW, cropH / effH);
+      const fullFitZoom = Number((containScale / baseCoverScale).toFixed(3));
+      const minZ = mode === 'avatar' ? 1.0 : Math.min(0.15, fullFitZoom);
+      const z = Math.max(minZ, targetZoom ?? zoom);
+
+      const drawW = effW * baseCoverScale * z;
+      const drawH = effH * baseCoverScale * z;
+
+      const limX =
+        mode === 'avatar'
+          ? Math.max(0, Math.floor((drawW - cropW) / 2))
+          : Math.max(0, Math.floor(Math.abs(drawW - cropW) / 2));
+      const limY =
+        mode === 'avatar'
+          ? Math.max(0, Math.floor((drawH - cropH) / 2))
+          : drawH >= cropH
+          ? Math.max(0, Math.floor((drawH - cropH) / 2))
+          : 0;
+
+      return {
+        ox: Math.max(-limX, Math.min(limX, Math.round(rawOx))),
+        oy: Math.max(-limY, Math.min(limY, Math.round(rawOy)))
+      };
+    },
+    [rotation, zoom, mode, cropW, cropH]
+  );
+
   // Load HTMLImageElement whenever sourceDataUrl changes
   useEffect(() => {
     if (!sourceDataUrl) return;
     const img = new Image();
     img.onload = () => {
       loadedImageRef.current = img;
-      // Auto-detect whether image is small pixel-art (<= 256px) or high-res photo
+      const isSmallPixelArt = img.width <= 256 && img.height <= 256;
       if (!initialCrop) {
-        setPixelated(img.width <= 256 && img.height <= 256);
+        setPixelated(isSmallPixelArt);
       }
+
+      const baseCover = Math.max(cropW / Math.max(1, img.width), cropH / Math.max(1, img.height));
+      const contain = Math.min(cropW / Math.max(1, img.width), cropH / Math.max(1, img.height));
+      const fullFitZ = Number((contain / baseCover).toFixed(3));
+
+      if (mode === 'avatar') {
+        // Enforce hard minimum zoom >= 1.0 and clamp existing offsets inside the photo bounds
+        const safeZ = Math.max(1.0, initialCrop?.zoom ?? 1.15);
+        setZoom(safeZ);
+        const drawW = img.width * baseCover * safeZ;
+        const drawH = img.height * baseCover * safeZ;
+        const limX = Math.max(0, Math.floor((drawW - cropW) / 2));
+        const limY = Math.max(0, Math.floor((drawH - cropH) / 2));
+        setOffsetX((prev) => Math.max(-limX, Math.min(limX, prev)));
+        setOffsetY((prev) => Math.max(-limY, Math.min(limY, prev)));
+      } else {
+        // In Banner mode, if no custom crop was set or image is portrait/standard, default to full-image fit so it shows completely!
+        if (!initialCrop) {
+          setZoom(fullFitZ < 0.95 ? fullFitZ : 1.0);
+          setOffsetX(0);
+          setOffsetY(0);
+        } else {
+          const safeZ = Math.max(Math.min(0.15, fullFitZ), initialCrop.zoom);
+          setZoom(safeZ);
+        }
+      }
+
       setImgReadyTick((t) => t + 1);
     };
     img.src = sourceDataUrl;
-  }, [sourceDataUrl, initialCrop]);
+  }, [sourceDataUrl, initialCrop, mode, cropW, cropH]);
 
-  // Crop box geometry inside the interactive stage canvas
-  const stageW = mode === 'avatar' ? 420 : 620;
-  const stageH = mode === 'avatar' ? 320 : 270;
-  const cropW = mode === 'avatar' ? 220 : 540;
-  const cropH = mode === 'avatar' ? 220 : 135;
-  const cropX = Math.round((stageW - cropW) / 2);
-  const cropY = Math.round((stageH - cropH) / 2);
-
-  // Output resolution
-  const outW = mode === 'avatar' ? 256 : 960;
-  const outH = mode === 'avatar' ? 256 : 240;
+  // Whenever zoom or rotation changes, automatically clamp offsetX and offsetY to the hard boundaries
+  useEffect(() => {
+    const clamped = clampOffsetPair(offsetX, offsetY, zoom, rotation);
+    if (clamped.ox !== offsetX) setOffsetX(clamped.ox);
+    if (clamped.oy !== offsetY) setOffsetY(clamped.oy);
+  }, [zoom, rotation, clampOffsetPair, offsetX, offsetY]);
 
   const drawImageTransformed = useCallback(
     (
@@ -98,10 +227,10 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       ctx.save();
       ctx.imageSmoothingEnabled = !pixelated;
 
-      // Optional ambient blurred cover background so zooming out on a portrait image inside a wide banner never leaves empty dark bars on the sides
-      if (ambientBlurFill) {
+      // Ambient blurred cover background so viewing a complete vertical/16:9 banner image never leaves dark side bars
+      if (mode === 'banner' && ambientBlurFill) {
         ctx.save();
-        ctx.filter = 'blur(18px) brightness(0.48) saturate(1.25)';
+        ctx.filter = 'blur(20px) brightness(0.46) saturate(1.28)';
         const bgCoverScale =
           Math.max(boxW / Math.max(1, img.width), boxH / Math.max(1, img.height)) * 1.15;
         const bw = img.width * bgCoverScale;
@@ -110,13 +239,18 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
         ctx.restore();
       }
 
-      // Base cover scale so at zoom=1 the image covers the crop box
-      const baseScale = Math.max(boxW / Math.max(1, img.width), boxH / Math.max(1, img.height));
-      const finalScale = baseScale * zoom;
+      const isRot90 = Math.abs(rotation % 180) === 90;
+      const effW = Math.max(1, isRot90 ? img.height : img.width);
+      const effH = Math.max(1, isRot90 ? img.width : img.height);
+      const baseScale = Math.max(boxW / effW, boxH / effH);
+      const activeZoom = mode === 'avatar' ? Math.max(1.0, zoom) : zoom;
+      const finalScale = baseScale * activeZoom;
+
+      const clamped = clampOffsetPair(offsetX, offsetY, activeZoom, rotation);
 
       ctx.translate(
-        boxCenterX + offsetX * scaleFactor,
-        boxCenterY + offsetY * scaleFactor
+        boxCenterX + clamped.ox * scaleFactor,
+        boxCenterY + clamped.oy * scaleFactor
       );
       if (rotation) {
         ctx.rotate((rotation * Math.PI) / 180);
@@ -130,7 +264,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
       ctx.restore();
     },
-    [zoom, offsetX, offsetY, pixelated, rotation, flipH, ambientBlurFill]
+    [mode, zoom, offsetX, offsetY, pixelated, rotation, flipH, ambientBlurFill, clampOffsetPair]
   );
 
   // Render interactive stage canvas + live cropped preview canvas
@@ -149,7 +283,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     sCtx.fillStyle = bgColor || '#131722';
     sCtx.fillRect(0, 0, stageW, stageH);
 
-    // Subtle checkerboard inside crop area
     const chk = 12;
     for (let y = 0; y < stageH; y += chk) {
       for (let x = 0; x < stageW; x += chk) {
@@ -172,9 +305,9 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       );
     }
 
-    // Darken outside of crop window so the user clearly sees both the full image and the selected region
+    // Darken outside of crop window
     sCtx.save();
-    sCtx.fillStyle = 'rgba(5, 7, 12, 0.72)';
+    sCtx.fillStyle = 'rgba(5, 7, 12, 0.74)';
     sCtx.beginPath();
     sCtx.rect(0, 0, stageW, stageH);
     if (mode === 'avatar' && avatarShape === 'circle') {
@@ -189,7 +322,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       sCtx.lineTo(cx + r, cy);
       sCtx.closePath();
     } else {
-      // Counter-clockwise hole rectangle
       sCtx.moveTo(cropX, cropY);
       sCtx.lineTo(cropX, cropY + cropH);
       sCtx.lineTo(cropX + cropW, cropY + cropH);
@@ -260,14 +392,18 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     drawImageTransformed
   ]);
 
-  // Global mouse move / up for smooth dragging
+  // Global mouse move / up for smooth dragging WITH strict boundary stop ("tope")
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       if (!isDraggingRef.current) return;
       const dx = e.clientX - dragStartRef.current.x;
       const dy = e.clientY - dragStartRef.current.y;
-      setOffsetX(Math.round(dragStartRef.current.ox + dx));
-      setOffsetY(Math.round(dragStartRef.current.oy + dy));
+      const clamped = clampOffsetPair(
+        dragStartRef.current.ox + dx,
+        dragStartRef.current.oy + dy
+      );
+      setOffsetX(clamped.ox);
+      setOffsetY(clamped.oy);
     };
     const onUp = () => {
       isDraggingRef.current = false;
@@ -278,19 +414,20 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
     };
-  }, []);
+  }, [clampOffsetPair]);
 
   const handleApplyCrop = () => {
     const prevCanvas = previewCanvasRef.current;
     if (!prevCanvas) return;
     const croppedDataUrl = prevCanvas.toDataURL('image/png');
+    const clamped = clampOffsetPair(offsetX, offsetY);
     onApply({
       croppedDataUrl,
       sourceDataUrl,
       crop: {
-        zoom,
-        offsetX,
-        offsetY,
+        zoom: Math.max(geometryInfo.minZoom, zoom),
+        offsetX: clamped.ox,
+        offsetY: clamped.oy,
         pixelated,
         bgColor,
         rotation,
@@ -298,7 +435,13 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
         ambientBlurFill
       },
       avatarShape: mode === 'avatar' ? avatarShape : undefined,
-      bannerOverlayDim: mode === 'banner' ? bannerOverlayDim : undefined
+      bannerOverlayDim: mode === 'banner' ? bannerOverlayDim : undefined,
+      bannerFitMode:
+        mode === 'banner'
+          ? zoom <= geometryInfo.fullFitZoom + 0.05
+            ? 'full'
+            : 'cover'
+          : undefined
     });
   };
 
@@ -313,8 +456,8 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
             <span>✂</span>
             <h3>
               {mode === 'avatar'
-                ? 'Ajustar y Recortar Imagen de Perfil (Elige qué parte mostrar)'
-                : 'Personalizar Encuadre de Imagen de Banner de tu Estudio'}
+                ? 'Ajustar Imagen de Perfil (Con Tope Automático de Bordes)'
+                : 'Personalizar Banner de Portada (Modo Imagen Completa o Panorámico)'}
             </h3>
           </div>
           <button type="button" className="btn-icon" onClick={onClose}>
@@ -328,8 +471,8 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
             <div className="cropper-stage-column">
               <div className="cropper-stage-header">
                 <span>
-                  🖱 <strong>Arrastra la imagen</strong> para mover qué parte se ve ·{' '}
-                  <strong>Rueda del ratón</strong> para hacer Zoom
+                  🖱 <strong>Arrastra la imagen</strong> (tope automático para no salirte de los bordes) ·{' '}
+                  <strong>Rueda</strong> para Zoom
                 </span>
                 <button
                   type="button"
@@ -340,7 +483,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                       setSourceDataUrl(res.dataUrl);
                       setOffsetX(0);
                       setOffsetY(0);
-                      setZoom(1.2);
                     }
                   }}
                 >
@@ -365,8 +507,13 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                   }}
                   onWheel={(e) => {
                     e.preventDefault();
-                    const delta = e.deltaY < 0 ? 0.15 : -0.15;
-                    setZoom((z) => Math.max(0.4, Math.min(8, Number((z + delta).toFixed(2)))));
+                    const delta = e.deltaY < 0 ? 0.12 : -0.12;
+                    setZoom((z) =>
+                      Math.max(
+                        geometryInfo.minZoom,
+                        Math.min(8, Number((z + delta).toFixed(2)))
+                      )
+                    );
                   }}
                 />
               </div>
@@ -374,9 +521,26 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
               {/* QUICK FRAMING PRESETS */}
               <div className="cropper-quick-presets">
                 <span className="subtool-label">Encuadre Rápido:</span>
+                {mode === 'banner' && (
+                  <button
+                    type="button"
+                    className={`subtool-chip ${
+                      Math.abs(zoom - geometryInfo.fullFitZoom) < 0.04 ? 'active' : ''
+                    }`}
+                    onClick={() => {
+                      setZoom(geometryInfo.fullFitZoom);
+                      setOffsetX(0);
+                      setOffsetY(0);
+                      setAmbientBlurFill(true);
+                    }}
+                    title="Encaja el 100% del alto y ancho de tu imagen para que se vea completa de principio a fin"
+                  >
+                    🖼 Ver Imagen Completa (100%)
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="subtool-chip"
+                  className={`subtool-chip ${Math.abs(zoom - 1) < 0.04 ? 'active' : ''}`}
                   onClick={() => {
                     setZoom(1);
                     setOffsetX(0);
@@ -385,29 +549,31 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                     setFlipH(false);
                   }}
                 >
-                  Centrar Todo (1x)
+                  {mode === 'avatar' ? 'Encajar al Tope (100%)' : '↔ Cubrir Todo el Ancho (1x)'}
                 </button>
                 <button
                   type="button"
                   className="subtool-chip"
                   onClick={() => {
-                    setZoom(1.85);
-                    setOffsetX(0);
-                    setOffsetY(mode === 'avatar' ? 28 : 18);
+                    const nextZ = 1.65;
+                    setZoom(nextZ);
+                    const clamped = clampOffsetPair(0, mode === 'avatar' ? 45 : 35, nextZ);
+                    setOffsetX(clamped.ox);
+                    setOffsetY(clamped.oy);
                   }}
                 >
-                  Enfocar Rostro / Superior
+                  Enfocar Rostro / Parte Superior
                 </button>
                 <button
                   type="button"
                   className="subtool-chip"
                   onClick={() => {
-                    setZoom(2.6);
+                    setZoom(2.4);
                     setOffsetX(0);
                     setOffsetY(0);
                   }}
                 >
-                  Detalle Cercano (2.6x)
+                  Detalle Cercano (2.4x)
                 </button>
                 <button
                   type="button"
@@ -450,7 +616,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                             setSourceDataUrl(`data:image/png;base64,${w.previewPngBase64}`);
                             setOffsetX(0);
                             setOffsetY(0);
-                            setZoom(1.35);
+                            setZoom(mode === 'avatar' ? 1.25 : 1.0);
                             setPixelated(true);
                           }}
                           title={`Usar "${w.name}" y elegir qué parte mostrar`}
@@ -470,38 +636,60 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
             {/* RIGHT: CONTROLS & LIVE PREVIEW */}
             <div className="cropper-controls-column">
               <div className="fx-section">
-                <h4>1. Zoom, Posición y Nitidez</h4>
+                <h4>
+                  1. Zoom y Desplazamiento{' '}
+                  {mode === 'avatar' && (
+                    <span style={{ color: 'var(--accent-emerald)', fontSize: '10.5px' }}>
+                      (✓ Tope de Bordes Activo)
+                    </span>
+                  )}
+                </h4>
                 <div className="form-row">
-                  <label>Zoom / Acercamiento: {Math.round(zoom * 100)}%</label>
+                  <label>
+                    Zoom / Acercamiento: {Math.round(zoom * 100)}%{' '}
+                    {mode === 'avatar' && '(Mínimo 100% para cubrir siempre el marco)'}
+                  </label>
                   <input
                     type="range"
-                    min={0.4}
-                    max={8}
-                    step={0.05}
+                    min={geometryInfo.minZoom}
+                    max={6}
+                    step={0.02}
                     value={zoom}
-                    onChange={(e) => setZoom(Number(e.target.value))}
+                    onChange={(e) =>
+                      setZoom(Math.max(geometryInfo.minZoom, Number(e.target.value)))
+                    }
                   />
                 </div>
 
                 <div className="form-grid-2" style={{ marginTop: '6px' }}>
                   <div className="form-row">
-                    <label>Desplazamiento X ({offsetX} px)</label>
+                    <label>
+                      Posición Horizontal ({offsetX} px · Tope ±{geometryInfo.maxOx}px)
+                    </label>
                     <input
                       type="range"
-                      min={-260}
-                      max={260}
+                      min={-Math.max(1, geometryInfo.maxOx)}
+                      max={Math.max(1, geometryInfo.maxOx)}
+                      disabled={geometryInfo.maxOx === 0}
                       value={offsetX}
-                      onChange={(e) => setOffsetX(Number(e.target.value))}
+                      onChange={(e) =>
+                        setOffsetX(clampOffsetPair(Number(e.target.value), offsetY).ox)
+                      }
                     />
                   </div>
                   <div className="form-row">
-                    <label>Desplazamiento Y ({offsetY} px)</label>
+                    <label>
+                      Posición Vertical ({offsetY} px · Tope ±{geometryInfo.maxOy}px)
+                    </label>
                     <input
                       type="range"
-                      min={-260}
-                      max={260}
+                      min={-Math.max(1, geometryInfo.maxOy)}
+                      max={Math.max(1, geometryInfo.maxOy)}
+                      disabled={geometryInfo.maxOy === 0}
                       value={offsetY}
-                      onChange={(e) => setOffsetY(Number(e.target.value))}
+                      onChange={(e) =>
+                        setOffsetY(clampOffsetPair(offsetX, Number(e.target.value)).oy)
+                      }
                     />
                   </div>
                 </div>
@@ -528,7 +716,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                   </div>
 
                   <div className="form-row">
-                    <label>Color de Fondo</label>
+                    <label>Color Base</label>
                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                       <input
                         type="color"
@@ -586,12 +774,12 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                           checked={ambientBlurFill}
                           onChange={(e) => setAmbientBlurFill(e.target.checked)}
                         />
-                        <strong>Relleno Ambiental Difuminado en Bordes</strong> (evita barras vacías a los lados si alejas una imagen vertical)
+                        <strong>Relleno Ambiental Difuminado en Bordes</strong> (permite ver tu imagen completa al 100% sin barras oscuras a los lados)
                       </label>
                     </div>
                     <div className="form-row" style={{ marginTop: '8px' }}>
                       <label>
-                        Oscurecimiento / Contraste para Texto sobre el Banner ({bannerOverlayDim}%)
+                        Oscurecimiento Suave para Texto sobre el Banner ({bannerOverlayDim}%)
                       </label>
                       <input
                         type="range"
@@ -616,11 +804,11 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                   />
                   {mode === 'avatar' ? (
                     <small style={{ color: 'var(--text-muted)' }}>
-                      Así se verá exactamente la región elegida en tu Perfil y en la Barra Superior.
+                      El tope automático garantiza que tu avatar siempre esté 100% cubierto por la imagen sin espacios vacíos.
                     </small>
                   ) : (
                     <small style={{ color: 'var(--text-muted)' }}>
-                      Así se verá tu Banner personalizado en la portada del Estudio.
+                      Pulsa <strong>&ldquo;🖼 Ver Imagen Completa (100%)&rdquo;</strong> para que toda tu ilustración se vea completa en el banner.
                     </small>
                   )}
                 </div>
@@ -634,7 +822,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
             Cancelar
           </button>
           <button type="button" className="btn-primary" onClick={handleApplyCrop}>
-            ✓ Aplicar Recorte al {mode === 'avatar' ? 'Avatar de Perfil' : 'Banner del Estudio'}
+            ✓ Aplicar al {mode === 'avatar' ? 'Avatar de Perfil' : 'Banner del Estudio'}
           </button>
         </div>
       </div>

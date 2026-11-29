@@ -291,7 +291,7 @@ export const App: React.FC = () => {
   });
   const [recentProjects, setRecentProjects] = useState<RecentProjectItem[]>([]);
   const [dataDirectory, setDataDirectory] = useState<string>('');
-  const [appVersion, setAppVersion] = useState<string>('0.2.0');
+  const [appVersion, setAppVersion] = useState<string>('0.2.0.1');
   const [liveUpdateInfo, setLiveUpdateInfo] = useState<UpdateStatus | null>(null);
 
   // View Mode: Startup Works Hub ('hub') vs Pixel Editor ('editor')
@@ -2799,7 +2799,7 @@ export const App: React.FC = () => {
                   )}
                 </div>
 
-                {/* DROPDOWN 3: IMAGEN Y LIENZO (Clean dropdown for all image & transform actions!) */}
+                {/* DROPDOWN 3: LIENZO E IMAGEN */}
                 <div className="top-dropdown-wrap">
                   <button
                     type="button"
@@ -2807,18 +2807,19 @@ export const App: React.FC = () => {
                     onClick={() => setOpenTopMenu(openTopMenu === 'image' ? null : 'image')}
                   >
                     <ActionSvg name="canvas" size={13} />
-                    <span>Imagen y Lienzo ({project.width}×{project.height}) ▾</span>
+                    <span>Lienzo ▾</span>
                   </button>
                   {openTopMenu === 'image' && (
                     <div className="top-dropdown-menu">
                       <button
                         type="button"
+                        className="accent-menu-item"
                         onClick={() => {
                           setOpenTopMenu(null);
                           setShowResizeModal(true);
                         }}
                       >
-                        <span>📐 Dimensiones del Sprite y Lienzo...</span>
+                        <span>📐 Dimensiones ({project.width}×{project.height} px)...</span>
                       </button>
                       <button
                         type="button"
@@ -2916,7 +2917,7 @@ export const App: React.FC = () => {
                           handleFlattenVisibleLayers();
                         }}
                       >
-                        <span> Layers: Aplanar Todas las Capas Visibles</span>
+                        <span>⧉ Aplanar Todas las Capas Visibles</span>
                       </button>
                     </div>
                   )}
@@ -2930,7 +2931,7 @@ export const App: React.FC = () => {
                     onClick={() => setOpenTopMenu(openTopMenu === 'fx' ? null : 'fx')}
                   >
                     <ActionSvg name="fx" size={13} />
-                    <span>Efectos FX ▾</span>
+                    <span>Efectos ▾</span>
                   </button>
                   {openTopMenu === 'fx' && (
                     <div className="top-dropdown-menu">
@@ -3038,14 +3039,14 @@ export const App: React.FC = () => {
               </>
             )}
 
-            {/* DROPDOWN 5: VISTA Y PANELES */}
+            {/* DROPDOWN 5: VISTA, PANELES, TEMAS Y GUÍA */}
             <div className="top-dropdown-wrap">
               <button
                 type="button"
                 className={`top-btn ${openTopMenu === 'view' ? 'menu-open' : ''}`}
                 onClick={() => setOpenTopMenu(openTopMenu === 'view' ? null : 'view')}
               >
-                <span>Vista y Paneles ▾</span>
+                <span>Vista ▾</span>
               </button>
               {openTopMenu === 'view' && (
                 <div className="top-dropdown-menu">
@@ -3057,10 +3058,29 @@ export const App: React.FC = () => {
                       setShowVisibilityModal(true);
                     }}
                   >
-                    <span>👁 Configurar Qué Ver y Qué Ocultar en la Interfaz...</span>
+                    <span>👁 Configurar Qué Ver en la Interfaz...</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenTopMenu(null);
+                      setShowPrefsModal(true);
+                    }}
+                  >
+                    <span>🎨 Temas, Colores UI y Preferencias...</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenTopMenu(null);
+                      setShowGuideModal(true);
+                    }}
+                  >
+                    <span>📖 Guía Rápida de Uso y Atajos...</span>
                   </button>
                   {viewMode === 'editor' && (
                     <>
+                      <div className="dropdown-sep" />
                       <button
                         type="button"
                         onClick={() => {
@@ -3139,7 +3159,7 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* COMPACT ESSENTIAL QUICK ACTIONS IN EDITOR (Only if enabled in Visibility Settings) */}
+          {/* COMPACT ESSENTIAL QUICK ACTIONS IN EDITOR */}
           {viewMode === 'editor' && editorVis.showTopQuickActions && (
             <div className="btn-cluster">
               <button
@@ -3169,15 +3189,15 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* RIGHT CLUSTER: AUTOSAVE, VISIBILITY CONFIGURATOR, SETTINGS & ARTIST PROFILE PILL */}
-          <div className="btn-cluster">
+          {/* RIGHT CLUSTER: CLEAN AUTOSAVE + VISIBILITY + PROFILE PILL */}
+          <div className="btn-cluster" style={{ marginLeft: 'auto', flexShrink: 0 }}>
             <button
               type="button"
               className={`autosave-pill-badge ${preferences.autosaveEnabled === false ? 'is-off' : ''}`}
               onClick={() => setShowPrefsModal(true)}
               title="Estado de Autoguardado (Clic para configurar)"
             >
-              {autosaveStatusText}
+              {preferences.autosaveEnabled === false ? 'Autoguardado Off' : '✓ Guardado'}
             </button>
 
             {liveUpdateInfo?.available && (
@@ -3211,19 +3231,11 @@ export const App: React.FC = () => {
             </button>
 
             <button
-              className="top-btn top-btn-guide"
-              onClick={() => setShowGuideModal(true)}
-              title="Abrir Guía Rápida de Uso"
-            >
-              <span>📖 Guía</span>
-            </button>
-            <button
               className="top-btn"
               onClick={() => setShowPrefsModal(true)}
               title="Personalizar Tema, Colores de Interfaz, Autoguardado y Actualizador GitHub"
             >
               <ActionSvg name="settings" size={14} />
-              <span>Temas</span>
             </button>
 
             {/* COMPACT ARTIST PROFILE & FAVORITES PILL */}

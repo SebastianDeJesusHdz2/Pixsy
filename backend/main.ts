@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.2.0';
+const APP_VERSION = '0.2.0.1';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
 const store = new DataStore(
@@ -85,15 +85,35 @@ function createMainWindow(): void {
         try {
           if (mainWindow && !mainWindow.isDestroyed()) {
             const domCheck = await mainWindow.webContents.executeJavaScript(`
-              ({
-                hasTopbar: Boolean(document.querySelector('.studio-topbar')),
-                dropdownCount: document.querySelectorAll('.top-dropdown-wrap').length,
-                hasHubV2: Boolean(document.querySelector('.studio-hub-v2')),
-                hasHeroV3: Boolean(document.querySelector('.hub-hero-banner-v3'))
-              })
+              (async () => {
+                const firstDropdownBtn = document.querySelector('.top-dropdown-wrap > button');
+                if (firstDropdownBtn) firstDropdownBtn.click();
+                await new Promise((r) => setTimeout(r, 80));
+                const menuEl = document.querySelector('.top-dropdown-menu');
+                const rect = menuEl ? menuEl.getBoundingClientRect() : null;
+                const topbarStyle = window.getComputedStyle(document.querySelector('.studio-topbar'));
+                const actionsStyle = window.getComputedStyle(document.querySelector('.topbar-actions'));
+                return {
+                  hasTopbar: Boolean(document.querySelector('.studio-topbar')),
+                  dropdownCount: document.querySelectorAll('.top-dropdown-wrap').length,
+                  menuOpened: Boolean(menuEl),
+                  menuHeight: rect ? rect.height : 0,
+                  menuWidth: rect ? rect.width : 0,
+                  topbarOverflowY: topbarStyle.overflowY,
+                  actionsOverflowY: actionsStyle.overflowY,
+                  hasHubV2: Boolean(document.querySelector('.studio-hub-v2')),
+                  hasHeroV3: Boolean(document.querySelector('.hub-hero-banner-v3'))
+                };
+              })()
             `);
-            if (!domCheck.hasTopbar || domCheck.dropdownCount < 1 || !domCheck.hasHubV2) {
-              console.error('Fallo en verificación DOM v0.2.0:', domCheck);
+            if (
+              !domCheck.hasTopbar ||
+              !domCheck.menuOpened ||
+              domCheck.menuHeight < 80 ||
+              domCheck.topbarOverflowY !== 'visible' ||
+              domCheck.actionsOverflowY !== 'visible'
+            ) {
+              console.error('Fallo en verificación DOM v0.2.0.1:', domCheck);
               app.exit(1);
               return;
             }

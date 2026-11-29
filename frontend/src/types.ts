@@ -283,6 +283,7 @@ export interface ArtistProfile {
   bannerImageDataUrl?: string;
   bannerSourceDataUrl?: string;
   bannerCrop?: ImageCropSettings;
+  bannerFitMode?: 'full' | 'cover';
   bannerOverlayDim?: number;
   bannerParticleEffect?: BannerParticleEffect;
   badges?: string[];

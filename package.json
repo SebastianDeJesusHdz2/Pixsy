@@ -26,6 +26,8 @@
   "build": {
     "appId": "com.sebastiandejesushdz2.tesela",
     "productName": "Tesela",
+    "buildVersion": "0.2.0.1",
+    "artifactName": "${productName} Setup 0.2.0.1.${ext}",
     "directories": {
       "output": "release"
     },

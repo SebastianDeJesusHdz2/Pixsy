@@ -1,4 +1,4 @@
-# Tesela · Versión 0.2.0
+# Tesela · Versión 0.2.0.1
 
 **Tesela** es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
 
@@ -24,6 +24,16 @@ A continuación se muestran capturas y animaciones exportadas directamente por l
 | 4 capas · 6 fotogramas · Orbe y runas orbitales | 3 capas · 6 fotogramas · Ciclo de ataque | Exportado con `generateSpritesheet` + Atlas `.json` |
 
 ---
+
+## Correcciones y Mejoras de la versión 0.2.0.1
+
+- **Corrección de Menús Desplegables (`Archivo ▾`, `Editar ▾`, `Lienzo ▾`, `Efectos ▾`, `Vista ▾` y `⋯`)**:
+  - Se corrigió el recorte por `overflow` en `.topbar-actions` y en las tarjetas de galería (`.hub-work-card-v2`), permitiendo que todos los menús desplegables se abran con total fluidez por encima del espacio de trabajo.
+  - Se simplificó la barra superior con etiquetas compactas y se integraron *Guía Rápida* y *Temas* dentro de **`Vista ▾`** para evitar que la píldora de perfil se recorte o salte de línea.
+- **Tope Automático de Bordes en Imagen de Perfil (`ImageCropperModal`)**:
+  - Al recortar tu **Imagen de Perfil (Avatar)**, el zoom tiene un tope mínimo del `100%` y el arrastre (`offsetX / offsetY`) cuenta con límites matemáticos dinámicos (`±maxOx / ±maxOy`) que impiden salirte de los bordes de la foto o dejar zonas vacías fuera de la imagen.
+- **Modo de Visualización de Banner Completo (`🖼 Ver Imagen Completa 100%`)**:
+  - El **Hero Banner** ahora muestra tu ilustración original **100% completa de arriba a abajo** (`background-size: contain`) sobre un fondo ambiental desenfocado de la misma imagen (`hub-banner-ambient-blur`), e incluye un botón de 1 clic en la portada (**`🖼 Viendo Imagen Completa`** ↔ **`↔ Viendo Recorte Panorámico`**) y el preset **`🖼 Ver Imagen Completa (100%)`** dentro del recortador de banner.
 
 ## Novedades Principales de la versión 0.2.0
 

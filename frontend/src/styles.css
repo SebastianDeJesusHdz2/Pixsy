@@ -188,12 +188,15 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 40px;
-  padding: 0 10px;
+  height: 42px;
+  padding: 0 12px;
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border-subtle);
   gap: 10px;
   flex-shrink: 0;
+  position: relative;
+  z-index: 900;
+  overflow: visible !important;
 }
 
 .brand-pill {
@@ -225,17 +228,22 @@ body,
 .topbar-actions {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex: 1;
   gap: 8px;
   flex-wrap: nowrap;
-  overflow-x: auto;
+  overflow: visible !important;
+  position: relative;
 }
 
 .btn-cluster {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   padding-right: 8px;
   border-right: 1px solid var(--border-subtle);
+  overflow: visible !important;
+  position: relative;
 }
 
 .btn-cluster:last-child {
@@ -2553,14 +2561,16 @@ body,
 .artist-topbar-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   background: var(--bg-deep);
   color: var(--text-main);
   border: 1px solid var(--border-strong);
   border-radius: 18px;
-  padding: 2px 9px 2px 3px;
+  padding: 2px 10px 2px 3px;
   cursor: pointer;
   transition: all 0.12s;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .artist-topbar-pill:hover {
@@ -2569,21 +2579,26 @@ body,
 }
 
 .artist-pill-name {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
-  max-width: 96px;
+  max-width: 145px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .artist-pill-favs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   background: rgba(244, 63, 94, 0.16);
   color: #f43f5e;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .artist-avatar-frame {
@@ -4318,10 +4333,16 @@ body,
   background: var(--bg-panel-alt);
   border: 1px solid var(--border-subtle);
   border-radius: var(--hub-radius);
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   flex-direction: column;
+  position: relative;
   transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.hub-work-card-v2 .hub-work-thumb-box {
+  border-radius: calc(var(--hub-radius) - 1px) calc(var(--hub-radius) - 1px) 0 0;
+  overflow: hidden;
 }
 
 .hub-work-card-v2:hover {
@@ -4781,19 +4802,59 @@ body,
   margin: 4px 6px;
 }
 
-/* 2. REDESIGNED HERO BANNER V3 (UNCLUTTERED ARTWORK + BOTTOM SCRIM) */
+/* 2. REDESIGNED HERO BANNER V3 (FULL IMAGE DISPLAY + AMBIENT BLUR + BOTTOM SCRIM) */
 .hub-hero-banner-v3 {
   border: 1px solid var(--border-strong);
   border-left: 5px solid var(--accent);
   border-radius: var(--hub-radius);
-  min-height: 205px;
+  min-height: 248px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   position: relative;
   overflow: hidden;
-  background-color: #0d1017;
+  background-color: #0b0e15;
+}
+
+.hub-banner-artwork-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.hub-banner-ambient-blur {
+  position: absolute;
+  inset: -18px;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  filter: blur(22px) brightness(0.45) saturate(1.28);
+  transform: scale(1.06);
+}
+
+.hub-banner-sharp-image {
+  position: absolute;
+  inset: 0;
+  background-position: center center;
+  background-repeat: no-repeat;
+  transition: background-size 0.2s ease;
+}
+
+.hub-banner-sharp-image.fit-full {
+  background-size: contain;
+}
+
+.hub-banner-sharp-image.fit-cover {
+  background-size: cover;
+}
+
+.hub-banner-dim-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 
 .hub-hero-top-actions-floating {

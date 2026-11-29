@@ -316,23 +316,19 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
     [palettes, newPaletteId]
   );
 
-  // Build Hero Banner background style:
-  // Uses a bottom-heavy gradient scrim so the upper/center artwork of the banner image shines cleanly,
-  // while the bottom area where the text & tags live has rich dark contrast!
+  // Build Hero Banner style & full-image artwork backdrop
+  const hasCustomBannerImage = Boolean(
+    profile.bannerSourceDataUrl || profile.bannerImageDataUrl
+  );
+  const activeBannerFitMode = profile.bannerFitMode || 'full';
+
   const heroBannerStyle = useMemo<React.CSSProperties>(() => {
     const c1 = profile.bannerColor || '#F59E0B';
     const c2 = profile.bannerSecondaryColor || '#38BDF8';
-    const dim = (profile.bannerOverlayDim ?? 38) / 100;
 
-    if (profile.bannerImageDataUrl) {
-      const topAlpha = Math.max(0.08, Number((dim * 0.35).toFixed(2)));
-      const midAlpha = Math.max(0.28, Number((dim * 0.75).toFixed(2)));
-      const botAlpha = Math.min(0.92, Number((dim + 0.35).toFixed(2)));
+    if (hasCustomBannerImage) {
       return {
-        borderColor: c1,
-        backgroundImage: `linear-gradient(180deg, rgba(8, 10, 16, ${topAlpha}) 0%, rgba(8, 10, 16, ${midAlpha}) 52%, rgba(8, 10, 16, ${botAlpha}) 100%), url(${profile.bannerImageDataUrl})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center'
+        borderColor: c1
       };
     }
 
@@ -355,7 +351,41 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
       backgroundImage: bgImage,
       backgroundSize: bgSize
     };
-  }, [profile]);
+  }, [profile, hasCustomBannerImage]);
+
+  const renderBannerArtworkBackdrop = () => {
+    if (!hasCustomBannerImage) return null;
+    const rawOriginal = profile.bannerSourceDataUrl || profile.bannerImageDataUrl || '';
+    const croppedOrRaw =
+      activeBannerFitMode === 'full'
+        ? rawOriginal
+        : profile.bannerImageDataUrl || rawOriginal;
+    const dim = (profile.bannerOverlayDim ?? 28) / 100;
+    const topAlpha = Math.max(0.04, Number((dim * 0.25).toFixed(2)));
+    const midAlpha = Math.max(0.18, Number((dim * 0.55).toFixed(2)));
+    const botAlpha = Math.min(0.88, Number((dim + 0.32).toFixed(2)));
+
+    return (
+      <div className="hub-banner-artwork-backdrop">
+        <div
+          className="hub-banner-ambient-blur"
+          style={{ backgroundImage: `url(${rawOriginal})` }}
+        />
+        <div
+          className={`hub-banner-sharp-image ${
+            activeBannerFitMode === 'full' ? 'fit-full' : 'fit-cover'
+          }`}
+          style={{ backgroundImage: `url(${croppedOrRaw})` }}
+        />
+        <div
+          className="hub-banner-dim-overlay"
+          style={{
+            backgroundImage: `linear-gradient(180deg, rgba(8, 10, 16, ${topAlpha}) 0%, rgba(8, 10, 16, ${midAlpha}) 58%, rgba(8, 10, 16, ${botAlpha}) 100%)`
+          }}
+        />
+      </div>
+    );
+  };
 
   const currentCustomColors = {
     enabled: Boolean(preferences.customThemeColors?.enabled),
@@ -513,13 +543,14 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             ==================================================================== */}
         {hubTab === 'gallery' && (
           <>
-            {/* CLEAN HERO BANNER (No bulky boxes covering the artwork!) */}
+            {/* CLEAN HERO BANNER (Shows 100% full banner artwork + ambient blur!) */}
             {visibleSections.showHeroBanner && (
               <section className="hub-hero-banner-v3" style={heroBannerStyle}>
+                {renderBannerArtworkBackdrop()}
                 <BannerAmbientParticles effect={profile.bannerParticleEffect} />
 
-                {/* Top row: subtle greeting + single discreet "Decorar Perfil / Banner" button */}
-                <div className="hub-hero-top-bar" style={{ position: 'relative', zIndex: 2 }}>
+                {/* Top row: subtle greeting + 1-click Full Image toggle + Banner/Profile buttons */}
+                <div className="hub-hero-top-bar" style={{ position: 'relative', zIndex: 3 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <span className="hub-greeting-pill">
                       ✨ {preferences.customGreeting || 'Bienvenido a tu Estudio Creativo de Pixel Art'}
@@ -532,21 +563,38 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   </div>
 
                   <div className="hub-hero-customize-pills">
-                    {(profile.bannerSourceDataUrl || profile.bannerImageDataUrl) && (
-                      <button
-                        type="button"
-                        className="hero-glass-btn"
-                        onClick={() =>
-                          setCropperModal({
-                            mode: 'banner',
-                            sourceDataUrl:
-                              profile.bannerSourceDataUrl || profile.bannerImageDataUrl || ''
-                          })
-                        }
-                        title="Reajustar encuadre de tu imagen de banner"
-                      >
-                        ✂ Encuadrar Banner
-                      </button>
+                    {hasCustomBannerImage && (
+                      <>
+                        <button
+                          type="button"
+                          className="hero-glass-btn"
+                          onClick={() =>
+                            onUpdateProfile({
+                              ...profile,
+                              bannerFitMode: activeBannerFitMode === 'full' ? 'cover' : 'full'
+                            })
+                          }
+                          title="Alternar entre ver tu imagen de banner 100% completa de arriba a abajo o en modo recorte panorámico"
+                        >
+                          {activeBannerFitMode === 'full'
+                            ? '🖼 Viendo Imagen Completa'
+                            : '↔ Viendo Recorte Panorámico'}
+                        </button>
+                        <button
+                          type="button"
+                          className="hero-glass-btn"
+                          onClick={() =>
+                            setCropperModal({
+                              mode: 'banner',
+                              sourceDataUrl:
+                                profile.bannerSourceDataUrl || profile.bannerImageDataUrl || ''
+                            })
+                          }
+                          title="Reajustar encuadre de tu imagen de banner"
+                        >
+                          ✂ Encuadrar Banner
+                        </button>
+                      </>
                     )}
                     <button
                       type="button"
@@ -554,7 +602,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                       onClick={() => setHubTab('artist')}
                       title="Personalizar tu avatar, banner, marcos, medallas y vitrina"
                     >
-                      👑 Decorar Perfil y Portada
+                      👑 Decorar Perfil
                     </button>
                   </div>
                 </div>
@@ -1239,8 +1287,9 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
 
             {/* LIVE PREVIEW OF THE FULL DECORATED PROFILE BANNER */}
             <div className="hub-hero-banner-v3" style={{ ...heroBannerStyle, marginBottom: '12px' }}>
+              {renderBannerArtworkBackdrop()}
               <BannerAmbientParticles effect={profile.bannerParticleEffect} />
-              <div className="hub-hero-top-bar" style={{ position: 'relative', zIndex: 2 }}>
+              <div className="hub-hero-top-bar" style={{ position: 'relative', zIndex: 3 }}>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <span className="artist-xp-level-pill">
                     ⭐ Nivel {xpInfo.level} ({xpInfo.autoRank}) · {xpInfo.totalXp} XP
@@ -2353,7 +2402,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 bannerImageDataUrl: res.croppedDataUrl,
                 bannerSourceDataUrl: res.sourceDataUrl,
                 bannerCrop: res.crop,
-                bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 38
+                bannerFitMode: res.bannerFitMode || 'cover',
+                bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 28
               });
             }
             setCropperModal(null);

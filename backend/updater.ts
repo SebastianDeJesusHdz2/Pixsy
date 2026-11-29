@@ -9,9 +9,10 @@ const GITHUB_OWNER = 'SebastianDeJesusHdz2';
 const GITHUB_REPO = 'Tesela';
 
 export function compareSemver(a: string, b: string): number {
-  const pa = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
-  const pb = b.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < 3; i++) {
+  const pa = a.replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 4);
+  for (let i = 0; i < len; i++) {
     const diff = (pa[i] || 0) - (pb[i] || 0);
     if (diff !== 0) return diff;
   }
@@ -24,7 +25,7 @@ function fetchJson<T = Record<string, unknown>>(url: string): Promise<T> {
       url,
       {
         headers: {
-          'User-Agent': 'Tesela-Desktop-Updater/0.2.0',
+          'User-Agent': 'Tesela-Desktop-Updater/0.2.0.1',
           Accept: 'application/vnd.github+json'
         },
         timeout: 7000
