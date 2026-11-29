@@ -897,17 +897,21 @@ export const FxStudioModal: React.FC<FxStudioModalProps> = ({
 
 interface PreferencesModalProps {
   preferences: WorkspacePreferences;
+  project: SpriteProject;
   dataDirectory: string;
   version: string;
   onUpdatePreferences: (prefs: WorkspacePreferences) => void;
+  onUpdateGridChecker: (checkerSize: number, colorA: string, colorB: string) => void;
   onClose: () => void;
 }
 
 export const PreferencesModal: React.FC<PreferencesModalProps> = ({
   preferences,
+  project,
   dataDirectory,
   version,
   onUpdatePreferences,
+  onUpdateGridChecker,
   onClose
 }) => {
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
@@ -923,19 +927,35 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
     setUpdateStatus(res);
   };
 
+  const accentPresets = [
+    { label: 'Ámbar Solar', hex: '#F59E0B' },
+    { label: 'Cian Eléctrico', hex: '#38BDF8' },
+    { label: 'Verde Jade', hex: '#10B981' },
+    { label: 'Coral Intenso', hex: '#F43F5E' },
+    { label: 'Violeta Indie', hex: '#A855F7' },
+    { label: 'Rosa Neón', hex: '#EC4899' }
+  ];
+
+  const checkerPresets = [
+    { label: 'Oscuro Studio', a: '#1E222D', b: '#151821' },
+    { label: 'Grafito Neutro', a: '#2A2A2A', b: '#1F1F1F' },
+    { label: 'Clásico Claro', a: '#CCCCCC', b: '#999999' },
+    { label: 'Cobalto Suave', a: '#19253D', b: '#101829' }
+  ];
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Preferencias del Estudio, Atajos y Actualizador · Tesela v{version}</h3>
+          <h3>Personalización del Estudio, Lienzo y Actualizador · Tesela v{version}</h3>
           <button className="btn-icon" onClick={onClose}>✕</button>
         </div>
         <div className="modal-body">
           <div className="form-grid-2">
             <div className="fx-section">
-              <h4>Apariencia y Comportamiento</h4>
+              <h4>1. Tema Visual y Color de Acento</h4>
               <div className="form-row">
-                <label>Tema Visual del Estudio</label>
+                <label>Tema General del Estudio (7 Estilos)</label>
                 <select
                   value={preferences.theme}
                   onChange={(e) =>
@@ -945,28 +965,179 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                     })
                   }
                 >
-                  <option value="obsidian">Obsidiana Studio (Oscuro Neutro)</option>
-                  <option value="graphite">Grafito Clásico (Gris Técnico)</option>
+                  <option value="obsidian">Obsidiana Studio (Oscuro Cálido)</option>
+                  <option value="graphite">Grafito Técnico (Gris Neutro)</option>
                   <option value="midnight">Medianoche Cobalto (Azul Profundo)</option>
+                  <option value="jade-forest">Bosque Jade (Esmeralda Nocturno)</option>
+                  <option value="nebula-violet">Nebulosa Violeta (Indie Synth)</option>
+                  <option value="daylight-ivory">Marfil Claro (Modo Día Luminoso)</option>
                   <option value="amber-crt">Ámbar Retro CRT</option>
                 </select>
               </div>
-              <label className="checkbox-line">
-                <input
-                  type="checkbox"
-                  checked={preferences.pixelPerfectDefault}
-                  onChange={(e) =>
-                    onUpdatePreferences({
-                      ...preferences,
-                      pixelPerfectDefault: e.target.checked
-                    })
-                  }
-                />
-                Activar trazo Pixel-Perfect (filtro anti-esquinas en L) por defecto
-              </label>
 
-              <div className="form-row" style={{ marginTop: '12px' }}>
-                <label>Almacenamiento Local y Autosave</label>
+              <div className="form-row" style={{ marginTop: '10px' }}>
+                <label>Color de Acento Personalizado</label>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {accentPresets.map((ac) => (
+                    <button
+                      key={ac.hex}
+                      type="button"
+                      className={`accent-swatch-btn ${
+                        (preferences.accentColor || '#F59E0B').toUpperCase() === ac.hex ? 'active' : ''
+                      }`}
+                      style={{ backgroundColor: ac.hex }}
+                      onClick={() =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          accentColor: ac.hex
+                        })
+                      }
+                      title={ac.label}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    value={preferences.accentColor || '#F59E0B'}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        accentColor: e.target.value.toUpperCase()
+                      })
+                    }
+                    title="Elegir cualquier color de acento personalizado"
+                  />
+                </div>
+              </div>
+
+              <h4 style={{ marginTop: '14px' }}>2. Comodidad e Interfaz Amigable</h4>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={preferences.showToolLabels !== false}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        showToolLabels: e.target.checked
+                      })
+                    }
+                  />
+                  Mostrar nombre de cada herramienta junto a su icono
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={preferences.showContextualTips !== false}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        showContextualTips: e.target.checked
+                      })
+                    }
+                  />
+                  Mostrar barra de ayuda rápida para la herramienta seleccionada
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(preferences.showCrosshair)}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        showCrosshair: e.target.checked
+                      })
+                    }
+                  />
+                  Mostrar cruz guía de precisión (Crosshair) sobre el lienzo
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={preferences.pixelPerfectDefault}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        pixelPerfectDefault: e.target.checked
+                      })
+                    }
+                  />
+                  Activar trazo Pixel-Perfect por defecto
+                </label>
+              </div>
+            </div>
+
+            <div className="fx-section">
+              <h4>3. Personalización del Lienzo (Fondo Transparente)</h4>
+              <div className="form-row">
+                <label>Estilo del Tablero de Ajedrez</label>
+                <div className="preset-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                  {checkerPresets.map((cp) => (
+                    <button
+                      key={cp.label}
+                      type="button"
+                      className="preset-chip"
+                      onClick={() =>
+                        onUpdateGridChecker(project.grid.checkerSize || 4, cp.a, cp.b)
+                      }
+                    >
+                      {cp.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="form-grid-2" style={{ marginTop: '8px' }}>
+                <div className="form-row">
+                  <label>Tamaño de Cuadro (px)</label>
+                  <select
+                    value={project.grid.checkerSize || 4}
+                    onChange={(e) =>
+                      onUpdateGridChecker(
+                        Number(e.target.value),
+                        project.grid.checkerColorA,
+                        project.grid.checkerColorB
+                      )
+                    }
+                  >
+                    <option value={1}>1×1 px</option>
+                    <option value={2}>2×2 px</option>
+                    <option value={4}>4×4 px (Estándar)</option>
+                    <option value={8}>8×8 px</option>
+                    <option value={16}>16×16 px</option>
+                  </select>
+                </div>
+                <div className="form-row">
+                  <label>Colores A / B del Tablero</label>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <input
+                      type="color"
+                      value={project.grid.checkerColorA || '#1E222D'}
+                      onChange={(e) =>
+                        onUpdateGridChecker(
+                          project.grid.checkerSize || 4,
+                          e.target.value,
+                          project.grid.checkerColorB
+                        )
+                      }
+                    />
+                    <input
+                      type="color"
+                      value={project.grid.checkerColorB || '#151821'}
+                      onChange={(e) =>
+                        onUpdateGridChecker(
+                          project.grid.checkerSize || 4,
+                          project.grid.checkerColorA,
+                          e.target.value
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <h4 style={{ marginTop: '14px' }}>4. Almacenamiento Local y Actualizador GitHub</h4>
+              <div className="form-row">
+                <label>Carpeta de Datos Locales y Autosave</label>
                 <div className="code-badge">{dataDirectory}</div>
                 <button
                   type="button"
@@ -978,7 +1149,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                 </button>
               </div>
 
-              <div className="form-row" style={{ marginTop: '14px' }}>
+              <div className="form-row" style={{ marginTop: '12px' }}>
                 <label>Actualizador Conectado a GitHub Releases</label>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <button
@@ -1006,36 +1177,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                 )}
               </div>
             </div>
-
-            <div className="fx-section">
-              <h4>Mapa de Atajos de Teclado (Estilo Aseprite / LibreSprite)</h4>
-              <div className="shortcuts-list">
-                <div><kbd>B</kbd> Lápiz Pixel Art</div>
-                <div><kbd>E</kbd> Borrador</div>
-                <div><kbd>I</kbd> / <kbd>Alt</kbd> Cuentagotas</div>
-                <div><kbd>G</kbd> Cubeta de Relleno</div>
-                <div><kbd>D</kbd> Degradado con Trama (Dithering)</div>
-                <div><kbd>L</kbd> Línea Bresenham</div>
-                <div><kbd>U</kbd> Rectángulo / <kbd>Shift+U</kbd> Relleno</div>
-                <div><kbd>O</kbd> Elipse / <kbd>Shift+O</kbd> Rellena</div>
-                <div><kbd>S</kbd> Tinta de Sombreado (Shading Ramp)</div>
-                <div><kbd>J</kbd> Mezclador Orgánico (Jumble)</div>
-                <div><kbd>M</kbd> Selección Rectangular</div>
-                <div><kbd>W</kbd> Varita Mágica</div>
-                <div><kbd>V</kbd> Mover Celda</div>
-                <div><kbd>K</kbd> Definir Slice / Hitbox</div>
-                <div><kbd>X</kbd> Intercambiar Color Primario/Secundario</div>
-                <div><kbd>Enter</kbd> / <kbd>Espacio</kbd> Reproducir / Pausar Animación</div>
-                <div><kbd>,</kbd> / <kbd>.</kbd> Fotograma Anterior / Siguiente</div>
-                <div><kbd>Alt+N</kbd> Nuevo Fotograma</div>
-                <div><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> Deshacer / Rehacer</div>
-                <div><kbd>Ctrl+S</kbd> Guardar Proyecto `.tesela`</div>
-              </div>
-            </div>
           </div>
         </div>
         <div className="modal-footer">
-          <button className="btn-primary" onClick={onClose}>Listo</button>
+          <button className="btn-primary" onClick={onClose}>Guardar y Cerrar</button>
         </div>
       </div>
     </div>

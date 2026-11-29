@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.1.1';
+const APP_VERSION = '0.1.2';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
 const store = new DataStore(

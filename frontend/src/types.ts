@@ -82,6 +82,7 @@ export interface SpriteLayer {
   continuous: boolean;
   opacity: number;
   blendMode: BlendMode;
+  colorTag?: string;
 }
 
 export interface SpriteFrame {
@@ -219,9 +220,23 @@ export interface RecentProjectItem {
   previewPngBase64?: string;
 }
 
+export type StudioThemeId =
+  | 'obsidian'
+  | 'graphite'
+  | 'midnight'
+  | 'amber-crt'
+  | 'jade-forest'
+  | 'nebula-violet'
+  | 'daylight-ivory';
+
 export interface WorkspacePreferences {
   language: 'es';
-  theme: 'obsidian' | 'graphite' | 'midnight' | 'amber-crt';
+  theme: StudioThemeId;
+  accentColor?: string;
+  showToolLabels?: boolean;
+  showContextualTips?: boolean;
+  showCrosshair?: boolean;
+  timelineHeight?: number;
   defaultCanvasWidth: number;
   defaultCanvasHeight: number;
   defaultFps: number;

@@ -1,8 +1,24 @@
-# Tesela · Versión 0.1.1
+# Tesela · Versión 0.1.2
 
 **Tesela** es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios sin depender de motores de imagen de terceros.
 
 ---
+
+## Novedades de la versión 0.1.2
+
+- **Navegación ágil para proyectos con muchas capas y animaciones**:
+  - **Matriz de Línea de Tiempo sin huecos**: Las columnas de fotogramas (`#1, #2, #3...`) se sitúan inmediatamente pegadas al listado de capas para consultar y editar celdas de un vistazo.
+  - **Pestañas de Animación Rápidas + Modo Enfocar Etiqueta**: Barra superior en la línea de tiempo con píldoras para cada animación (*Todas*, *Reposo*, *Paso*, *Corte Solar*, etc.) y opción **Enfocar solo esta animación** para mostrar en la matriz únicamente los fotogramas del tramo activo.
+  - **Selector Rápido de Capa (`Alt + ↑ / ↓`), Buscador de Capas, Etiquetas de Color y Modo Solo (`S`)**: Filtra capas por nombre o color, salta a cualquier capa desde el selector superior y pulsa **`S`** en cualquier fila para aislarla visualmente en el lienzo.
+  - **Altura de Línea de Tiempo Redimensionable**: Arrastra el borde superior de la línea de tiempo o usa los botones **`Compacto`**, **`Medio`** y **`Expandido (Muchas Capas)`**.
+- **Interfaz más amigable y Guía Rápida de Uso integrada**:
+  - **Barra de herramientas con Icono SVG + Nombre visible** (conmutable en un clic a modo compacto).
+  - **Banner de ayuda contextual** encima del lienzo que explica cómo usar la herramienta activa (clic izquierdo, clic derecho y modificadores).
+  - **Guía Rápida de Uso (`📖 Guía Rápida`)**: Manual interactivo por pestañas dentro de la aplicación.
+- **Mayor personalización del estudio**:
+  - **7 Temas Visuales**: *Obsidiana Studio*, *Grafito Técnico*, *Medianoche Cobalto*, *Bosque Jade*, *Nebulosa Violeta*, *Marfil Claro (Modo Día)* y *Ámbar Retro CRT*.
+  - **Color de Acento Personalizado**: Elige entre 6 acentos predefinidos o cualquier color libre.
+  - **Tablero de transparencia configurable** (tamaño de cuadro de `1px` a `16px` y colores A/B personalizados), cruz guía (*Crosshair*) opcional y paneles laterales colapsables (`🎨` / `🎬`).
 
 ## Novedades de la versión 0.1.1
 

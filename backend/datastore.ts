@@ -28,6 +28,11 @@ export function resolveDefaultDataDirectory(): string {
 export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   language: 'es',
   theme: 'obsidian',
+  accentColor: '#F59E0B',
+  showToolLabels: true,
+  showContextualTips: true,
+  showCrosshair: false,
+  timelineHeight: 250,
   defaultCanvasWidth: 32,
   defaultCanvasHeight: 32,
   defaultFps: 10,

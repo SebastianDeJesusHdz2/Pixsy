@@ -9,6 +9,7 @@ import {
   PreferencesModal,
   ResizeSpriteModal
 } from './components/Modals';
+import { QuickGuideModal } from './components/QuickGuideModal';
 import {
   BUILT_IN_PALETTES,
   applyDropShadowClient,
@@ -80,24 +81,141 @@ interface PixelClipboard {
   bytes: Uint8ClampedArray;
 }
 
-const TOOL_LIST: Array<{ id: ToolId; label: string; key: string }> = [
-  { id: 'pencil', label: 'Lápiz Pixel Art', key: 'B' },
-  { id: 'eraser', label: 'Borrador', key: 'E' },
-  { id: 'eyedropper', label: 'Cuentagotas', key: 'I' },
-  { id: 'bucket', label: 'Cubeta de Relleno', key: 'G' },
-  { id: 'gradient', label: 'Degradado con Trama', key: 'D' },
-  { id: 'line', label: 'Línea Recta', key: 'L' },
-  { id: 'rect', label: 'Rectángulo Contorno', key: 'U' },
-  { id: 'filledRect', label: 'Rectángulo Relleno', key: '⇧U' },
-  { id: 'ellipse', label: 'Elipse Contorno', key: 'O' },
-  { id: 'filledEllipse', label: 'Elipse Rellena', key: '⇧O' },
-  { id: 'shading', label: 'Pincel de Sombreado', key: 'S' },
-  { id: 'jumble', label: 'Mezclador (Jumble)', key: 'J' },
-  { id: 'selectRect', label: 'Selección Rectangular', key: 'M' },
-  { id: 'magicWand', label: 'Varita Mágica', key: 'W' },
-  { id: 'move', label: 'Mover Celda', key: 'V' },
-  { id: 'slice', label: 'Definir Slice / Hitbox', key: 'K' },
-  { id: 'hand', label: 'Mano (Mover Vista)', key: 'H' }
+const LAYER_COLOR_TAGS = [
+  '',
+  '#F43F5E', // Coral
+  '#38BDF8', // Cyan
+  '#10B981', // Emerald
+  '#F59E0B', // Amber
+  '#A855F7'  // Violet
+];
+
+const TOOL_LIST: Array<{
+  id: ToolId;
+  shortName: string;
+  label: string;
+  key: string;
+  tip: string;
+}> = [
+  {
+    id: 'pencil',
+    shortName: 'Lápiz',
+    label: 'Lápiz Pixel Art',
+    key: 'B',
+    tip: 'Clic Izq: Pinta con Color 1° · Clic Der: Pinta con Color 2° · Alt+Clic: Captura color del lienzo.'
+  },
+  {
+    id: 'eraser',
+    shortName: 'Borrador',
+    label: 'Borrador',
+    key: 'E',
+    tip: 'Arrastra sobre los píxeles de la capa activa para devolverlos a transparente.'
+  },
+  {
+    id: 'eyedropper',
+    shortName: 'Gotero',
+    label: 'Cuentagotas',
+    key: 'I',
+    tip: 'Clic Izq: Captura Color 1° Primario · Clic Der: Captura Color 2° Secundario.'
+  },
+  {
+    id: 'bucket',
+    shortName: 'Cubeta',
+    label: 'Cubeta de Relleno',
+    key: 'G',
+    tip: 'Clic Izq: Rellena con Color 1° · Clic Der: Color 2° · Respeta bordes de todas las capas visibles si "Muestrear Todas las Capas" está activo.'
+  },
+  {
+    id: 'gradient',
+    shortName: 'Degradado',
+    label: 'Degradado con Trama',
+    key: 'D',
+    tip: 'Arrastra de un punto a otro para crear una transición entre Color 1° y Color 2° usando la matriz de Trama (Dither) elegida.'
+  },
+  {
+    id: 'line',
+    shortName: 'Línea',
+    label: 'Línea Recta',
+    key: 'L',
+    tip: 'Haz clic y arrastra para trazar una línea recta pixelada perfecta entre dos puntos.'
+  },
+  {
+    id: 'rect',
+    shortName: 'Rectángulo',
+    label: 'Rectángulo Contorno',
+    key: 'U',
+    tip: 'Arrastra para dibujar el borde de un rectángulo con el grosor del pincel actual.'
+  },
+  {
+    id: 'filledRect',
+    shortName: 'Rect. Relleno',
+    label: 'Rectángulo Relleno',
+    key: '⇧U',
+    tip: 'Arrastra para dibujar una caja sólida rellena con Color 1° (Izq) o Color 2° (Der).'
+  },
+  {
+    id: 'ellipse',
+    shortName: 'Elipse',
+    label: 'Elipse Contorno',
+    key: 'O',
+    tip: 'Arrastra para trazar el contorno de un círculo o elipse pixelada.'
+  },
+  {
+    id: 'filledEllipse',
+    shortName: 'Elipse Rell.',
+    label: 'Elipse Rellena',
+    key: '⇧O',
+    tip: 'Arrastra para dibujar un círculo o elipse completamente rellena.'
+  },
+  {
+    id: 'shading',
+    shortName: 'Sombreado',
+    label: 'Pincel de Sombreado',
+    key: 'S',
+    tip: 'Usa la Rampa Hue-Shift activa · Clic Izq sobre píxeles: Ilumina (+1 paso) · Clic Der: Oscurece (-1 paso).'
+  },
+  {
+    id: 'jumble',
+    shortName: 'Mezclar',
+    label: 'Mezclador (Jumble)',
+    key: 'J',
+    tip: 'Arrastra sobre hojas, tierra o cabello para entremezclar orgánicamente los píxeles vecinos.'
+  },
+  {
+    id: 'selectRect',
+    shortName: 'Selección',
+    label: 'Selección Rectangular',
+    key: 'M',
+    tip: 'Arrastra para delimitar un área · Solo podrás pintar dentro de ella y puedes Copiar (Ctrl+C), Cortar (Ctrl+X), Pegar (Ctrl+V) o Recortar.'
+  },
+  {
+    id: 'magicWand',
+    shortName: 'Varita',
+    label: 'Varita Mágica',
+    key: 'W',
+    tip: 'Haz clic sobre cualquier región de color para seleccionarla automáticamente según la Tolerancia.'
+  },
+  {
+    id: 'move',
+    shortName: 'Mover',
+    label: 'Mover Celda',
+    key: 'V',
+    tip: 'Arrastra en el lienzo para desplazar todos los píxeles de la celda activa.'
+  },
+  {
+    id: 'slice',
+    shortName: 'Hitbox',
+    label: 'Definir Slice / Hitbox',
+    key: 'K',
+    tip: 'Arrastra para marcar una región con nombre (ej. hitbox, pivote) que se exportará en el Atlas JSON.'
+  },
+  {
+    id: 'hand',
+    shortName: 'Mano',
+    label: 'Mano (Mover Vista)',
+    key: 'H',
+    tip: 'Arrastra para desplazar la cámara por el lienzo (también puedes arrastrar con el botón central de la rueda).'
+  }
 ];
 
 function choosePreferredDrawingLayerId(proj: SpriteProject): string {
@@ -123,6 +241,11 @@ export const App: React.FC = () => {
   const [preferences, setPreferences] = useState<WorkspacePreferences>({
     language: 'es',
     theme: 'obsidian',
+    accentColor: '#F59E0B',
+    showToolLabels: true,
+    showContextualTips: true,
+    showCrosshair: false,
+    timelineHeight: 250,
     defaultCanvasWidth: 32,
     defaultCanvasHeight: 32,
     defaultFps: 10,
@@ -131,7 +254,19 @@ export const App: React.FC = () => {
     confirmBeforeDelete: true
   });
   const [dataDirectory, setDataDirectory] = useState<string>('');
-  const [appVersion, setAppVersion] = useState<string>('0.1.1');
+  const [appVersion, setAppVersion] = useState<string>('0.1.2');
+
+  // Panel visibility & layout customization
+  const [showLeftDock, setShowLeftDock] = useState<boolean>(true);
+  const [showRightDock, setShowRightDock] = useState<boolean>(true);
+  const [timelineHeight, setTimelineHeight] = useState<number>(250);
+  const isResizingTimelineRef = useRef<boolean>(false);
+
+  // Layer Solo, Search & Filter for projects with many layers
+  const [soloLayerId, setSoloLayerId] = useState<string | null>(null);
+  const [layerSearchQuery, setLayerSearchQuery] = useState<string>('');
+  const [layerColorFilter, setLayerColorFilter] = useState<string>('');
+  const [focusActiveTagFrames, setFocusActiveTagFrames] = useState<boolean>(false);
 
   // Active layer, frame, and playback
   const [activeLayerId, setActiveLayerId] = useState<string>(() =>
@@ -150,7 +285,6 @@ export const App: React.FC = () => {
   const [brushShape, setBrushShape] = useState<BrushShape>('square');
   const [pixelPerfect, setPixelPerfect] = useState<boolean>(true);
   const [inkMode, setInkMode] = useState<InkMode>('simple');
-  // FIXED: Default ditherMode to 'none' so Paint Bucket fills solid colors by default!
   const [ditherMode, setDitherMode] = useState<DitherMode>('none');
   const [radialGradient, setRadialGradient] = useState<boolean>(false);
   const [fillContiguous, setFillContiguous] = useState<boolean>(true);
@@ -186,7 +320,7 @@ export const App: React.FC = () => {
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoverPixel, setHoverPixel] = useState<{ x: number; y: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>(
-    'Tesela v0.1.1 listo · Cubeta multicapa, selector de color 2D e interfaz de línea de tiempo mejorada'
+    'Tesela listo · Usa las pestañas de animación o el buscador de capas para cambiar rápidamente'
   );
 
   // Undo / Redo Stacks per project ID
@@ -199,6 +333,7 @@ export const App: React.FC = () => {
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
   const [showFxModal, setShowFxModal] = useState<boolean>(false);
   const [showPrefsModal, setShowPrefsModal] = useState<boolean>(false);
+  const [showGuideModal, setShowGuideModal] = useState<boolean>(false);
 
   // New Tag Creator state in right panel
   const [newTagName, setNewTagName] = useState<string>('');
@@ -239,13 +374,42 @@ export const App: React.FC = () => {
         setPalettes(res.builtInPalettes);
       }
       if (res.workspace?.preferences) {
-        setPreferences(res.workspace.preferences);
-        setPixelPerfect(res.workspace.preferences.pixelPerfectDefault);
+        const prefs = {
+          showToolLabels: true,
+          showContextualTips: true,
+          accentColor: '#F59E0B',
+          timelineHeight: 250,
+          ...res.workspace.preferences
+        };
+        setPreferences(prefs);
+        setPixelPerfect(prefs.pixelPerfectDefault);
+        if (prefs.timelineHeight) setTimelineHeight(prefs.timelineHeight);
       }
       setDataDirectory(res.dataDirectory || '');
-      setAppVersion(res.version || '0.1.1');
+      setAppVersion(res.version || '0.1.2');
     });
   }, []);
+
+  // Drag-resize handler for Timeline Height
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      if (!isResizingTimelineRef.current) return;
+      const newH = Math.max(150, Math.min(520, window.innerHeight - e.clientY));
+      setTimelineHeight(newH);
+    };
+    const onUp = () => {
+      if (isResizingTimelineRef.current) {
+        isResizingTimelineRef.current = false;
+        setPreferences((prev) => ({ ...prev, timelineHeight }));
+      }
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+  }, [timelineHeight]);
 
   // Ensure valid active layer and frame when switching projects
   useEffect(() => {
@@ -257,6 +421,20 @@ export const App: React.FC = () => {
       setActiveFrameIdx(Math.max(0, project.frames.length - 1));
     }
   }, [project, activeLayerId, activeFrameIdx]);
+
+  // Project adjusted for Solo Layer mode (if Solo is active on a layer, only that layer is visible on canvas)
+  const effectiveRenderProject = useMemo<SpriteProject>(() => {
+    if (!soloLayerId || !project.layers.some((l) => l.id === soloLayerId)) {
+      return project;
+    }
+    return {
+      ...project,
+      layers: project.layers.map((l) => ({
+        ...l,
+        visible: l.id === soloLayerId
+      }))
+    };
+  }, [project, soloLayerId]);
 
   const fitCanvasToViewport = useCallback(
     (targetW = project.width, targetH = project.height) => {
@@ -398,6 +576,32 @@ export const App: React.FC = () => {
     return seq;
   }, [project.frames, project.tags, previewTagId]);
 
+  // Visible frames in the timeline (supports focusing only on the selected Animation Tag!)
+  const visibleTimelineFrames = useMemo(() => {
+    const all = project.frames.map((frame, fIdx) => ({ frame, fIdx }));
+    if (!focusActiveTagFrames || previewTagId === 'all') return all;
+    const tag = project.tags.find((t) => t.id === previewTagId);
+    if (!tag) return all;
+    return all.filter(({ fIdx }) => fIdx >= tag.fromFrame && fIdx <= tag.toFrame);
+  }, [project.frames, project.tags, focusActiveTagFrames, previewTagId]);
+
+  // Visible layers in the timeline (supports search query & color tag filtering!)
+  const visibleTimelineLayers = useMemo(() => {
+    const reversed = [...project.layers].reverse();
+    return reversed.filter((layer) => {
+      if (
+        layerSearchQuery.trim() &&
+        !layer.name.toLowerCase().includes(layerSearchQuery.trim().toLowerCase())
+      ) {
+        return false;
+      }
+      if (layerColorFilter && (layer.colorTag || '') !== layerColorFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [project.layers, layerSearchQuery, layerColorFilter]);
+
   const [seqPointer, setSeqPointer] = useState<number>(0);
 
   useEffect(() => {
@@ -431,10 +635,9 @@ export const App: React.FC = () => {
     return generateShadingRampClient(primaryColor, 7, 18);
   }, [project.ramps, activeRampIdx, primaryColor]);
 
-  // Composite of current active frame (memoized for status bar color readout & sampling)
   const currentFrameComposite = useMemo(
-    () => compositeFrameClient(project, activeFrameIdx),
-    [project, activeFrameIdx]
+    () => compositeFrameClient(effectiveRenderProject, activeFrameIdx),
+    [effectiveRenderProject, activeFrameIdx]
   );
 
   const hoverColorHex = useMemo(() => {
@@ -464,7 +667,7 @@ export const App: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const { width, height, grid, tiledMode, onionSkin, symmetry } = project;
+    const { width, height, grid, tiledMode, onionSkin, symmetry } = effectiveRenderProject;
     const tileMultX = tiledMode === 'x' || tiledMode === 'both' ? 3 : 1;
     const tileMultY = tiledMode === 'y' || tiledMode === 'both' ? 3 : 1;
 
@@ -488,9 +691,9 @@ export const App: React.FC = () => {
       }
     }
 
-    const activeFrame = project.frames[activeFrameIdx];
+    const activeFrame = effectiveRenderProject.frames[activeFrameIdx];
     const effectiveFrameId = activeFrame
-      ? getEffectiveFrameId(project, activeLayerId, activeFrame.id)
+      ? getEffectiveFrameId(effectiveRenderProject, activeLayerId, activeFrame.id)
       : '';
 
     const overrideCel =
@@ -546,19 +749,19 @@ export const App: React.FC = () => {
     };
 
     // 2. Onion Skinning
-    if (onionSkin.enabled && project.frames.length > 1) {
+    if (onionSkin.enabled && effectiveRenderProject.frames.length > 1) {
       for (let p = onionSkin.prevFrames; p >= 1; p--) {
         const idx = activeFrameIdx - p;
         if (idx >= 0) {
-          const buf = compositeFrameClient(project, idx);
+          const buf = compositeFrameClient(effectiveRenderProject, idx);
           const fade = (onionSkin.maxOpacity || 0.35) * (1 - (p - 1) / Math.max(1, onionSkin.prevFrames));
           drawRgbaBuffer(buf, onionSkin.tintModes ? { r: 244, g: 63, b: 94 } : undefined, fade);
         }
       }
       for (let n = onionSkin.nextFrames; n >= 1; n--) {
         const idx = activeFrameIdx + n;
-        if (idx < project.frames.length) {
-          const buf = compositeFrameClient(project, idx);
+        if (idx < effectiveRenderProject.frames.length) {
+          const buf = compositeFrameClient(effectiveRenderProject, idx);
           const fade = (onionSkin.maxOpacity || 0.35) * (1 - (n - 1) / Math.max(1, onionSkin.nextFrames));
           drawRgbaBuffer(buf, onionSkin.tintModes ? { r: 56, g: 189, b: 248 } : undefined, fade);
         }
@@ -566,7 +769,7 @@ export const App: React.FC = () => {
     }
 
     // 3. Active Composite Frame
-    const currentComposite = compositeFrameClient(project, activeFrameIdx, overrideCel);
+    const currentComposite = compositeFrameClient(effectiveRenderProject, activeFrameIdx, overrideCel);
     drawRgbaBuffer(currentComposite, undefined, 1);
 
     const centerOffsetX = (tileMultX === 3 ? 1 : 0) * width * zoom;
@@ -615,7 +818,7 @@ export const App: React.FC = () => {
     // 6. Tiled Mode center boundary highlight
     if (tileMultX > 1 || tileMultY > 1) {
       ctx.save();
-      ctx.strokeStyle = '#F59E0B';
+      ctx.strokeStyle = preferences.accentColor || '#F59E0B';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(
         centerOffsetX + 0.5,
@@ -651,9 +854,9 @@ export const App: React.FC = () => {
     }
 
     // 8. Slices / Hitboxes overlay
-    if (activeTool === 'slice' || project.slices.length > 0) {
+    if (activeTool === 'slice' || effectiveRenderProject.slices.length > 0) {
       ctx.save();
-      for (const s of project.slices) {
+      for (const s of effectiveRenderProject.slices) {
         const sx = centerOffsetX + s.x * zoom;
         const sy = centerOffsetY + s.y * zoom;
         const sw = s.w * zoom;
@@ -688,12 +891,24 @@ export const App: React.FC = () => {
       ctx.restore();
     }
 
-    // 10. Hover Brush Cursor Preview
+    // 10. Optional Precision Crosshair & Hover Brush Cursor Preview
     if (hoverPixel && !isDraggingRef.current && activeTool !== 'hand') {
       const hx = centerOffsetX + hoverPixel.x * zoom;
       const hy = centerOffsetY + hoverPixel.y * zoom;
       ctx.save();
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+
+      if (preferences.showCrosshair) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hx + zoom / 2, 0);
+        ctx.lineTo(hx + zoom / 2, displayH);
+        ctx.moveTo(0, hy + zoom / 2);
+        ctx.lineTo(displayW, hy + zoom / 2);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = preferences.accentColor || 'rgba(245, 158, 11, 0.95)';
       ctx.lineWidth = 1.25;
       const isSinglePxTool =
         activeTool === 'bucket' ||
@@ -712,7 +927,7 @@ export const App: React.FC = () => {
       ctx.restore();
     }
   }, [
-    project,
+    effectiveRenderProject,
     activeFrameIdx,
     activeLayerId,
     zoom,
@@ -720,7 +935,9 @@ export const App: React.FC = () => {
     brushSize,
     activeTool,
     selectionBounds,
-    liveBufferTick
+    liveBufferTick,
+    preferences.accentColor,
+    preferences.showCrosshair
   ]);
 
   // Render Live Preview Mini-Canvas
@@ -838,7 +1055,7 @@ export const App: React.FC = () => {
 
     // Alt+Click or Eyedropper picks color from composite frame
     if (e.altKey || activeTool === 'eyedropper') {
-      const comp = compositeFrameClient(project, activeFrameIdx);
+      const comp = compositeFrameClient(effectiveRenderProject, activeFrameIdx);
       const idx = (targetY * project.width + targetX) * 4;
       if (comp[idx + 3] > 0) {
         const picked = rgbaToHex({
@@ -860,8 +1077,8 @@ export const App: React.FC = () => {
     }
 
     const activeLayer = project.layers.find((l) => l.id === activeLayerId);
-    if (!activeLayer || activeLayer.locked || !activeLayer.visible) {
-      setStatusMessage('La capa activa está bloqueada u oculta. Desbloquéala o selecciona otra capa.');
+    if (!activeLayer || activeLayer.locked || (!activeLayer.visible && soloLayerId !== activeLayerId)) {
+      setStatusMessage('La capa activa está bloqueada u oculta. Desbloquéala o elige otra capa.');
       return;
     }
 
@@ -881,7 +1098,7 @@ export const App: React.FC = () => {
     if (activeTool === 'bucket') {
       const nextBytes = new Uint8ClampedArray(currentBytes);
       const sampleBuf = sampleAllLayers
-        ? compositeFrameClient(project, activeFrameIdx)
+        ? compositeFrameClient(effectiveRenderProject, activeFrameIdx)
         : currentBytes;
 
       const fillTargets = expandSymmetryPoints(
@@ -917,7 +1134,7 @@ export const App: React.FC = () => {
 
       commitWorkingBufferToCel(nextBytes);
       setStatusMessage(
-        `Cubeta de relleno: ${totalFilled} píxeles pintados en capa "${activeLayer.name}" (${
+        `Cubeta de relleno: ${totalFilled} píxeles pintados en "${activeLayer.name}" (${
           sampleAllLayers ? 'Muestreo multicapa' : 'Solo capa activa'
         }).`
       );
@@ -926,7 +1143,7 @@ export const App: React.FC = () => {
 
     if (activeTool === 'magicWand') {
       const sampleBuf = sampleAllLayers
-        ? compositeFrameClient(project, activeFrameIdx)
+        ? compositeFrameClient(effectiveRenderProject, activeFrameIdx)
         : currentBytes;
       const bounds = computeMagicWandBounds(
         sampleBuf,
@@ -1364,6 +1581,21 @@ export const App: React.FC = () => {
     setStatusMessage(`Área rellenada con ${primaryColor}.`);
   }, [primaryColor, colorAlpha, selectionBounds, inkMode, transformActiveCel, pushRecentColor]);
 
+  // Quick Layer Stepper (Alt + Up / Down or UI buttons)
+  const handleStepActiveLayer = useCallback(
+    (dir: -1 | 1) => {
+      const idx = project.layers.findIndex((l) => l.id === activeLayerId);
+      if (idx < 0) return;
+      const nextIdx = (idx + dir + project.layers.length) % project.layers.length;
+      const nextLayer = project.layers[nextIdx];
+      if (nextLayer) {
+        setActiveLayerId(nextLayer.id);
+        setStatusMessage(`Capa activa: "${nextLayer.name}"`);
+      }
+    },
+    [project.layers, activeLayerId]
+  );
+
   // Layer operations
   const handleAddLayer = () => {
     const newId = `layer-${Date.now()}`;
@@ -1393,7 +1625,8 @@ export const App: React.FC = () => {
             locked: false,
             continuous: false,
             opacity: 255,
-            blendMode: 'normal'
+            blendMode: 'normal',
+            colorTag: LAYER_COLOR_TAGS[(prev.layers.length + 1) % LAYER_COLOR_TAGS.length]
           }
         ],
         cels: nextCels
@@ -1531,6 +1764,7 @@ export const App: React.FC = () => {
       };
     }, true);
     setActiveLayerId(flatLayerId);
+    setSoloLayerId(null);
     setStatusMessage('Todas las capas visibles se han aplanado en una sola capa.');
   };
 
@@ -1539,6 +1773,7 @@ export const App: React.FC = () => {
       setStatusMessage('El sprite debe conservar al menos una capa.');
       return;
     }
+    if (soloLayerId === layerId) setSoloLayerId(null);
     updateActiveProject((prev) => {
       const filtered = prev.layers.filter((l) => l.id !== layerId);
       return { ...prev, layers: filtered };
@@ -1556,6 +1791,18 @@ export const App: React.FC = () => {
       copy.splice(targetIdx, 0, item);
       return { ...prev, layers: copy };
     }, true);
+  };
+
+  const handleCycleLayerColorTag = (layerId: string) => {
+    updateActiveProject((prev) => ({
+      ...prev,
+      layers: prev.layers.map((l) => {
+        if (l.id !== layerId) return l;
+        const curIdx = LAYER_COLOR_TAGS.indexOf(l.colorTag || '');
+        const nextTag = LAYER_COLOR_TAGS[(curIdx + 1) % LAYER_COLOR_TAGS.length];
+        return { ...l, colorTag: nextTag };
+      })
+    }));
   };
 
   // Frame operations
@@ -1679,6 +1926,17 @@ export const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return;
+      }
+
+      if (e.altKey && e.key === 'ArrowUp') {
+        e.preventDefault();
+        handleStepActiveLayer(1);
+        return;
+      }
+      if (e.altKey && e.key === 'ArrowDown') {
+        e.preventDefault();
+        handleStepActiveLayer(-1);
         return;
       }
 
@@ -1823,6 +2081,7 @@ export const App: React.FC = () => {
     project,
     primaryColor,
     secondaryColor,
+    handleStepActiveLayer,
     handleUndo,
     handleRedo,
     handleCopySelection,
@@ -1838,9 +2097,25 @@ export const App: React.FC = () => {
     [project.layers, activeLayerId]
   );
 
+  const activeToolObj = useMemo(
+    () => TOOL_LIST.find((t) => t.id === activeTool) || TOOL_LIST[0],
+    [activeTool]
+  );
+
+  const customAccentStyle = useMemo(() => {
+    if (!preferences.accentColor) return undefined;
+    return {
+      '--accent': preferences.accentColor,
+      '--accent-hover': preferences.accentColor
+    } as React.CSSProperties;
+  }, [preferences.accentColor]);
+
   return (
-    <div className={`studio-shell theme-${preferences.theme}`}>
-      {/* 1. TOP MENU & COMMAND BAR WITH SVG ICONS */}
+    <div
+      className={`studio-shell theme-${preferences.theme}`}
+      style={customAccentStyle}
+    >
+      {/* 1. TOP MENU & COMMAND BAR WITH SVG ICONS + QUICK GUIDE + CUSTOMIZATION */}
       <header className="studio-topbar">
         <div className="brand-pill">
           <span className="brand-tesela-icon">❖</span>
@@ -1906,7 +2181,7 @@ export const App: React.FC = () => {
               title="Exportar PNG, GIF89a Animado o Spritesheet + JSON (Ctrl+E)"
             >
               <ActionSvg name="export" size={14} />
-              <span>Exportar PNG / GIF / Sheet</span>
+              <span>Exportar</span>
             </button>
           </div>
 
@@ -1937,7 +2212,6 @@ export const App: React.FC = () => {
               title="Voltear Horizontalmente"
             >
               <ActionSvg name="flipH" size={14} />
-              <span>Voltear H</span>
             </button>
             <button
               className="top-btn"
@@ -1947,7 +2221,6 @@ export const App: React.FC = () => {
               title="Voltear Verticalmente"
             >
               <ActionSvg name="flipV" size={14} />
-              <span>Voltear V</span>
             </button>
             <button
               className="top-btn"
@@ -1977,19 +2250,59 @@ export const App: React.FC = () => {
               <span>Efectos FX</span>
             </button>
             <button
+              className="top-btn top-btn-guide"
+              onClick={() => setShowGuideModal(true)}
+              title="Abrir Guía Rápida de Uso e Instrucciones Paso a Paso"
+            >
+              <span>📖 Guía Rápida</span>
+            </button>
+            <button
               className="top-btn"
               onClick={() => setShowPrefsModal(true)}
-              title="Preferencias, Atajos y Actualizador GitHub"
+              title="Personalizar Tema, Acento, Interfaz y Actualizador"
             >
               <ActionSvg name="settings" size={14} />
-              <span>Estudio</span>
+              <span>Personalizar</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* 2. CONTEXTUAL SUB-TOOLBAR */}
+      {/* 2. CONTEXTUAL SUB-TOOLBAR + QUICK LAYER/ANIMATION SWITCHERS */}
       <div className="studio-subtoolbar">
+        {/* Quick Layer & Animation Jumpers right in the subtoolbar! */}
+        <div className="subtool-group quick-jump-subtool">
+          <span className="subtool-label">Capa Activa:</span>
+          <select
+            className="subtool-select strong-select"
+            value={activeLayerId}
+            onChange={(e) => setActiveLayerId(e.target.value)}
+            title="Saltar rápidamente a cualquier capa (Alt + ↑/↓)"
+          >
+            {[...project.layers].reverse().map((l, idx) => (
+              <option key={l.id} value={l.id}>
+                #{project.layers.length - idx} · {l.name} {l.locked ? '🔒' : ''} {!l.visible ? '(Oculta)' : ''}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="subtool-chip"
+            onClick={() => handleStepActiveLayer(1)}
+            title="Ir a la capa superior (Alt+↑)"
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            className="subtool-chip"
+            onClick={() => handleStepActiveLayer(-1)}
+            title="Ir a la capa inferior (Alt+↓)"
+          >
+            ↓
+          </button>
+        </div>
+
         <div className="subtool-group">
           <span className="subtool-label">Pincel:</span>
           {(['square', 'circle', 'diamond', 'cross'] as BrushShape[]).map((sh) => (
@@ -1997,15 +2310,7 @@ export const App: React.FC = () => {
               key={sh}
               className={`subtool-chip ${brushShape === sh ? 'active' : ''}`}
               onClick={() => setBrushShape(sh)}
-              title={`Forma de punta: ${
-                sh === 'square'
-                  ? 'Cuadrada'
-                  : sh === 'circle'
-                  ? 'Circular'
-                  : sh === 'diamond'
-                  ? 'Diamante'
-                  : 'Cruz'
-              }`}
+              title={`Forma de punta: ${sh}`}
             >
               <BrushShapeSvg shape={sh} size={13} />
             </button>
@@ -2016,7 +2321,7 @@ export const App: React.FC = () => {
             max={16}
             value={brushSize}
             onChange={(e) => setBrushSize(Number(e.target.value))}
-            style={{ width: '68px' }}
+            style={{ width: '62px' }}
           />
           <span className="subtool-badge">{brushSize}px</span>
           <button
@@ -2036,14 +2341,13 @@ export const App: React.FC = () => {
             className="subtool-select"
           >
             <option value="simple">Tinta Normal</option>
-            <option value="alphaLock">Bloqueo Alfa (Solo Píxeles Opacos)</option>
-            <option value="shading">Sombreado por Rampa (Shading)</option>
-            <option value="replaceColor">Reemplazar Color Secundario</option>
+            <option value="alphaLock">Bloqueo Alfa (Solo Opacos)</option>
+            <option value="shading">Sombreado por Rampa</option>
+            <option value="replaceColor">Reemplazar Color 2°</option>
             <option value="jumble">Mezclador (Jumble)</option>
           </select>
         </div>
 
-        {/* CONTEXTUAL BUCKET / MAGIC WAND CONTROLS */}
         {(activeTool === 'bucket' || activeTool === 'magicWand') && (
           <div className="subtool-group highlight-subtool">
             <span className="subtool-label">
@@ -2052,14 +2356,12 @@ export const App: React.FC = () => {
             <button
               className={`subtool-chip ${fillContiguous ? 'active' : ''}`}
               onClick={() => setFillContiguous((c) => !c)}
-              title="Contiguo (solo área conectada) o Global (todos los píxeles del mismo color)"
             >
               {fillContiguous ? 'Área Contigua' : 'Color Global'}
             </button>
             <button
               className={`subtool-chip ${sampleAllLayers ? 'active' : ''}`}
               onClick={() => setSampleAllLayers((s) => !s)}
-              title="Muestrear bordes de todas las capas visibles o solo de la capa activa"
             >
               {sampleAllLayers ? 'Muestrear Todas las Capas' : 'Solo Capa Activa'}
             </button>
@@ -2067,48 +2369,38 @@ export const App: React.FC = () => {
               <button
                 className={`subtool-chip ${eightConnectedFill ? 'active' : ''}`}
                 onClick={() => setEightConnectedFill((e) => !e)}
-                title="Conectividad de 4 direcciones (ortogonal) u 8 direcciones (incluye diagonales)"
               >
                 {eightConnectedFill ? '8-Dir' : '4-Dir'}
               </button>
             )}
-            <span className="subtool-label">Tolerancia: {fillTolerance}</span>
+            <span className="subtool-label">Tol: {fillTolerance}</span>
             <input
               type="range"
               min={0}
               max={128}
               value={fillTolerance}
               onChange={(e) => setFillTolerance(Number(e.target.value))}
-              style={{ width: '62px' }}
+              style={{ width: '54px' }}
             />
           </div>
         )}
 
         <div className="subtool-group">
-          <span className="subtool-label">Trama (Dither):</span>
+          <span className="subtool-label">Trama:</span>
           <select
             value={ditherMode}
             onChange={(e) => setDitherMode(e.target.value as DitherMode)}
             className="subtool-select"
-            title="Patrón de entramado para Degradado y Cubeta"
           >
-            <option value="none">Relleno Sólido (Sin Trama)</option>
-            <option value="bayer2">Matriz Bayer 2×2</option>
-            <option value="bayer4">Matriz Bayer 4×4</option>
+            <option value="none">Relleno Sólido</option>
+            <option value="bayer2">Bayer 2×2</option>
+            <option value="bayer4">Bayer 4×4</option>
             <option value="checker50">Ajedrez 50%</option>
-            <option value="scanlineH">Scanlines Horizontales</option>
-            <option value="scanlineV">Scanlines Verticales</option>
+            <option value="scanlineH">Scanlines H</option>
+            <option value="scanlineV">Scanlines V</option>
             <option value="diag25">Diagonal 25%</option>
             <option value="diag75">Diagonal 75%</option>
           </select>
-          {activeTool === 'gradient' && (
-            <button
-              className={`subtool-chip ${radialGradient ? 'active' : ''}`}
-              onClick={() => setRadialGradient((r) => !r)}
-            >
-              {radialGradient ? 'Radial' : 'Lineal'}
-            </button>
-          )}
         </div>
 
         <div className="subtool-group">
@@ -2121,7 +2413,7 @@ export const App: React.FC = () => {
                 symmetry: { ...p.symmetry, horizontal: !p.symmetry.horizontal }
               }))
             }
-            title="Simetría Horizontal (Espejo X)"
+            title="Simetría Horizontal"
           >
             <ActionSvg name="symH" size={13} />
             <span>H</span>
@@ -2134,7 +2426,7 @@ export const App: React.FC = () => {
                 symmetry: { ...p.symmetry, vertical: !p.symmetry.vertical }
               }))
             }
-            title="Simetría Vertical (Espejo Y)"
+            title="Simetría Vertical"
           >
             <ActionSvg name="symV" size={13} />
             <span>V</span>
@@ -2147,10 +2439,9 @@ export const App: React.FC = () => {
                 symmetry: { ...p.symmetry, radial: !p.symmetry.radial }
               }))
             }
-            title="Simetría Radial Cuádruple"
+            title="Simetría Radial"
           >
             <ActionSvg name="symRadial" size={13} />
-            <span>Radial</span>
           </button>
         </div>
 
@@ -2164,23 +2455,9 @@ export const App: React.FC = () => {
                 grid: { ...p.grid, showPixelGrid: !p.grid.showPixelGrid }
               }))
             }
-            title="Mostrar cuadrícula de 1 píxel"
           >
             <ActionSvg name="gridPixel" size={13} />
             <span>Píxel</span>
-          </button>
-          <button
-            className={`subtool-chip ${project.grid.showTileGrid ? 'active' : ''}`}
-            onClick={() =>
-              updateActiveProject((p) => ({
-                ...p,
-                grid: { ...p.grid, showTileGrid: !p.grid.showTileGrid }
-              }))
-            }
-            title="Mostrar cuadrícula de Tiles (16×16)"
-          >
-            <ActionSvg name="gridTile" size={13} />
-            <span>Tiles</span>
           </button>
           <select
             value={project.tiledMode}
@@ -2191,12 +2468,11 @@ export const App: React.FC = () => {
               }))
             }
             className="subtool-select"
-            title="Modo Mosaico (Tiled Mode) para diseñar tilesets continuos"
           >
             <option value="none">Mosaico: Off</option>
-            <option value="both">Mosaico 3×3 (X+Y)</option>
-            <option value="x">Mosaico Horizontal (X)</option>
-            <option value="y">Mosaico Vertical (Y)</option>
+            <option value="both">Mosaico 3×3</option>
+            <option value="x">Mosaico X</option>
+            <option value="y">Mosaico Y</option>
           </select>
           <button
             className={`subtool-chip ${project.onionSkin.enabled ? 'active' : ''}`}
@@ -2206,80 +2482,120 @@ export const App: React.FC = () => {
                 onionSkin: { ...p.onionSkin, enabled: !p.onionSkin.enabled }
               }))
             }
-            title="Activar Papel Cebolla (Onion Skinning)"
           >
             <ActionSvg name="onion" size={13} />
             <span>Cebolla</span>
+          </button>
+          <button
+            className={`subtool-chip ${showLeftDock ? 'active' : ''}`}
+            onClick={() => setShowLeftDock((v) => !v)}
+            title="Mostrar / Ocultar Panel Izquierdo de Color"
+          >
+            🎨
+          </button>
+          <button
+            className={`subtool-chip ${showRightDock ? 'active' : ''}`}
+            onClick={() => setShowRightDock((v) => !v)}
+            title="Mostrar / Ocultar Panel Derecho de Vista Previa"
+          >
+            🎬
           </button>
         </div>
       </div>
 
       {/* 3. MAIN WORKSPACE AREA */}
       <div className="studio-main">
-        {/* LEFT DOCK: NEW 2D COLOR STUDIO */}
-        <ColorStudio
-          primaryColor={primaryColor}
-          secondaryColor={secondaryColor}
-          colorAlpha={colorAlpha}
-          palette={project.palette}
-          ramps={project.ramps}
-          activeRampIdx={activeRampIdx}
-          builtInPalettes={palettes}
-          recentColors={recentColors}
-          onChangePrimary={(hex) => setPrimaryColor(hex)}
-          onChangeSecondary={(hex) => setSecondaryColor(hex)}
-          onChangeAlpha={(a) => setColorAlpha(a)}
-          onSwapColors={() => {
-            const tmp = primaryColor;
-            setPrimaryColor(secondaryColor);
-            setSecondaryColor(tmp);
-          }}
-          onUpdatePalette={(newColors) =>
-            updateActiveProject((p) => ({ ...p, palette: newColors }))
-          }
-          onUpdateRamps={(newRamps: ShadingRamp[], newIdx?: number) => {
-            updateActiveProject((p) => ({ ...p, ramps: newRamps }));
-            if (newIdx !== undefined) setActiveRampIdx(newIdx);
-          }}
-          onSelectRampIdx={(idx) => setActiveRampIdx(idx)}
-          onExtractPalette={async () => {
-            const extracted = await api.extractPalette(project);
-            if (extracted.length > 0) {
-              updateActiveProject((p) => ({ ...p, palette: extracted }));
-              setStatusMessage(`${extracted.length} colores extraídos del sprite.`);
+        {/* LEFT DOCK: 2D COLOR STUDIO */}
+        {showLeftDock && (
+          <ColorStudio
+            primaryColor={primaryColor}
+            secondaryColor={secondaryColor}
+            colorAlpha={colorAlpha}
+            palette={project.palette}
+            ramps={project.ramps}
+            activeRampIdx={activeRampIdx}
+            builtInPalettes={palettes}
+            recentColors={recentColors}
+            onChangePrimary={(hex) => setPrimaryColor(hex)}
+            onChangeSecondary={(hex) => setSecondaryColor(hex)}
+            onChangeAlpha={(a) => setColorAlpha(a)}
+            onSwapColors={() => {
+              const tmp = primaryColor;
+              setPrimaryColor(secondaryColor);
+              setSecondaryColor(tmp);
+            }}
+            onUpdatePalette={(newColors) =>
+              updateActiveProject((p) => ({ ...p, palette: newColors }))
             }
-          }}
-          onImportPalette={async () => {
-            const res = await api.importPaletteDialog();
-            if (res.imported && res.colors) {
-              updateActiveProject((p) => ({ ...p, palette: res.colors! }));
-              setStatusMessage(`Paleta importada: ${res.name}`);
-            }
-          }}
-          onExportPalette={async () => {
-            const res = await api.exportPaletteDialog(project.name, project.palette, 'gpl');
-            if (res.exported) {
-              setStatusMessage(`Paleta exportada en: ${res.path}`);
-            }
-          }}
-        />
+            onUpdateRamps={(newRamps: ShadingRamp[], newIdx?: number) => {
+              updateActiveProject((p) => ({ ...p, ramps: newRamps }));
+              if (newIdx !== undefined) setActiveRampIdx(newIdx);
+            }}
+            onSelectRampIdx={(idx) => setActiveRampIdx(idx)}
+            onExtractPalette={async () => {
+              const extracted = await api.extractPalette(project);
+              if (extracted.length > 0) {
+                updateActiveProject((p) => ({ ...p, palette: extracted }));
+                setStatusMessage(`${extracted.length} colores extraídos del sprite.`);
+              }
+            }}
+            onImportPalette={async () => {
+              const res = await api.importPaletteDialog();
+              if (res.imported && res.colors) {
+                updateActiveProject((p) => ({ ...p, palette: res.colors! }));
+                setStatusMessage(`Paleta importada: ${res.name}`);
+              }
+            }}
+            onExportPalette={async () => {
+              const res = await api.exportPaletteDialog(project.name, project.palette, 'gpl');
+              if (res.exported) {
+                setStatusMessage(`Paleta exportada en: ${res.path}`);
+              }
+            }}
+          />
+        )}
 
-        {/* VERTICAL TOOL STRIP WITH CRISP SVG ICONS */}
-        <nav className="tool-strip">
-          {TOOL_LIST.map((tool) => (
-            <button
-              key={tool.id}
-              className={`tool-btn ${activeTool === tool.id ? 'active' : ''}`}
-              onClick={() => setActiveTool(tool.id)}
-              title={`${tool.label} (${tool.key})`}
-            >
-              <ToolSvgIcon tool={tool.id} size={17} />
-              <span className="tool-shortcut">{tool.key}</span>
-            </button>
-          ))}
+        {/* FRIENDLY VERTICAL TOOL DOCK (Supports Icon + Label mode or Compact Icon mode!) */}
+        <nav className={`tool-strip ${preferences.showToolLabels !== false ? 'labeled-mode' : ''}`}>
+          <button
+            type="button"
+            className="tool-mode-toggle"
+            onClick={() =>
+              setPreferences((prev) => ({
+                ...prev,
+                showToolLabels: prev.showToolLabels === false
+              }))
+            }
+            title="Alternar entre barra de herramientas con nombres o modo compacto de iconos"
+          >
+            {preferences.showToolLabels !== false ? '« Compactar' : '» Nombres'}
+          </button>
+
+          <div className="tools-scroll-container">
+            {TOOL_LIST.map((tool) => (
+              <button
+                key={tool.id}
+                className={`tool-btn ${activeTool === tool.id ? 'active' : ''}`}
+                onClick={() => setActiveTool(tool.id)}
+                title={`${tool.label} (${tool.key})\n${tool.tip}`}
+              >
+                <div className="tool-icon-wrap">
+                  <ToolSvgIcon tool={tool.id} size={16} />
+                </div>
+                {preferences.showToolLabels !== false ? (
+                  <div className="tool-label-col">
+                    <span className="tool-friendly-name">{tool.shortName}</span>
+                    <span className="tool-shortcut">{tool.key}</span>
+                  </div>
+                ) : (
+                  <span className="tool-shortcut">{tool.key}</span>
+                )}
+              </button>
+            ))}
+          </div>
         </nav>
 
-        {/* CENTER VIEWPORT: MULTI-TAB BAR + INTERACTIVE PIXEL CANVAS + NEW BOTTOM ACTION DOCK */}
+        {/* CENTER VIEWPORT */}
         <main className="center-stage">
           {/* Open Project Tabs */}
           <div className="project-tabs-bar">
@@ -2312,7 +2628,37 @@ export const App: React.FC = () => {
             >
               <ActionSvg name="plus" size={13} />
             </button>
+
+            {soloLayerId && (
+              <div className="solo-mode-banner">
+                <span>👁 Modo Solo activo: mostrando únicamente <strong>{activeLayerObj?.name}</strong></span>
+                <button type="button" onClick={() => setSoloLayerId(null)}>
+                  Mostrar Todas
+                </button>
+              </div>
+            )}
           </div>
+
+          {/* FRIENDLY CONTEXTUAL TOOL TIP BAR */}
+          {preferences.showContextualTips !== false && (
+            <div className="contextual-tip-bar">
+              <span className="tip-tool-pill">
+                <ToolSvgIcon tool={activeToolObj.id} size={13} />
+                <strong>{activeToolObj.label} ({activeToolObj.key})</strong>
+              </span>
+              <span className="tip-description">{activeToolObj.tip}</span>
+              <button
+                type="button"
+                className="tip-close-btn"
+                onClick={() =>
+                  setPreferences((prev) => ({ ...prev, showContextualTips: false }))
+                }
+                title="Ocultar barra de consejos (puedes reactivarla en Personalizar)"
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
           {/* Interactive Pixel Viewport */}
           <div
@@ -2350,9 +2696,8 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* REDESIGNED BOTTOM CANVAS ACTION DOCK */}
+          {/* BOTTOM CANVAS ACTION DOCK */}
           <footer className="bottom-action-dock">
-            {/* Pod 1: Telemetry & Active Pixel Inspector */}
             <div className="action-pod telemetry-pod">
               <span className="coords-pill" title="Coordenadas X, Y del cursor">
                 XY: <strong>{hoverPixel ? `${hoverPixel.x}, ${hoverPixel.y}` : '—'}</strong>
@@ -2370,7 +2715,6 @@ export const App: React.FC = () => {
               </span>
             </div>
 
-            {/* Pod 2: Selection & Clipboard Quick Actions */}
             <div className="action-pod">
               <span className="pod-title">Selección:</span>
               <button
@@ -2462,7 +2806,6 @@ export const App: React.FC = () => {
               </button>
             </div>
 
-            {/* Pod 3: 1-Click Pixel Transform & Nudge */}
             <div className="action-pod">
               <span className="pod-title">Mover 1px:</span>
               <button
@@ -2511,13 +2854,11 @@ export const App: React.FC = () => {
               </button>
             </div>
 
-            {/* Pod 4: Precision Zoom Controls */}
             <div className="action-pod zoom-pod">
               <button
                 type="button"
                 className="action-icon-btn"
                 onClick={() => setZoom((z) => Math.max(1, z - 2))}
-                title="Alejar zoom"
               >
                 −
               </button>
@@ -2528,14 +2869,12 @@ export const App: React.FC = () => {
                 value={zoom}
                 onChange={(e) => setZoom(Number(e.target.value))}
                 className="zoom-slider"
-                title={`Zoom actual: ${zoom * 100}%`}
               />
               <span className="zoom-readout">{zoom * 100}%</span>
               <button
                 type="button"
                 className="action-icon-btn"
                 onClick={() => setZoom((z) => Math.min(48, z + 2))}
-                title="Acercar zoom"
               >
                 ＋
               </button>
@@ -2543,7 +2882,6 @@ export const App: React.FC = () => {
                 type="button"
                 className="action-pill-btn"
                 onClick={() => fitCanvasToViewport()}
-                title="Ajustar y centrar el lienzo en la ventana"
               >
                 Ajustar
               </button>
@@ -2552,252 +2890,338 @@ export const App: React.FC = () => {
         </main>
 
         {/* RIGHT DOCK: LIVE ANIMATION PREVIEW, TAGS & SLICES */}
-        <aside className="dock-right">
-          <div className="dock-section">
-            <div className="dock-title-row">
-              <span>Vista Previa Animada</span>
-              <select
-                value={previewScale}
-                onChange={(e) => setPreviewScale(Number(e.target.value))}
-                className="subtool-select"
-              >
-                <option value={1}>1x</option>
-                <option value={2}>2x</option>
-                <option value={3}>3x</option>
-                <option value={4}>4x</option>
-                <option value={6}>6x</option>
-              </select>
-            </div>
-
-            <div className="live-preview-stage">
-              <canvas ref={previewCanvasRef} className="preview-mini-canvas" />
-            </div>
-
-            <div className="preview-controls-row">
-              <button
-                className={`btn-play ${isPlaying ? 'playing' : ''}`}
-                onClick={() => setIsPlaying((p) => !p)}
-              >
-                <ActionSvg name={isPlaying ? 'pause' : 'play'} size={12} />
-                <span>{isPlaying ? 'Pausar' : 'Reproducir'}</span>
-              </button>
-              <select
-                value={previewTagId}
-                onChange={(e) => {
-                  setPreviewTagId(e.target.value);
-                  setSeqPointer(0);
-                }}
-                className="subtool-select"
-                style={{ flex: 1 }}
-              >
-                <option value="all">Todo ({project.frames.length} f.)</option>
-                {project.tags.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.fromFrame + 1}..{t.toFrame + 1})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* ONION SKIN TUNING */}
-          <div className="dock-section">
-            <div className="dock-title-row">
-              <span>Papel Cebolla (Onion Skin)</span>
-              <input
-                type="checkbox"
-                checked={project.onionSkin.enabled}
-                onChange={(e) =>
-                  updateActiveProject((p) => ({
-                    ...p,
-                    onionSkin: { ...p.onionSkin, enabled: e.target.checked }
-                  }))
-                }
-              />
-            </div>
-            <div className="onion-grid">
-              <div>
-                <small>Anteriores (Rojo)</small>
-                <input
-                  type="number"
-                  min={0}
-                  max={5}
-                  value={project.onionSkin.prevFrames}
-                  onChange={(e) =>
-                    updateActiveProject((p) => ({
-                      ...p,
-                      onionSkin: { ...p.onionSkin, prevFrames: Number(e.target.value) || 0 }
-                    }))
-                  }
-                />
-              </div>
-              <div>
-                <small>Siguientes (Cian)</small>
-                <input
-                  type="number"
-                  min={0}
-                  max={5}
-                  value={project.onionSkin.nextFrames}
-                  onChange={(e) =>
-                    updateActiveProject((p) => ({
-                      ...p,
-                      onionSkin: { ...p.onionSkin, nextFrames: Number(e.target.value) || 0 }
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* ANIMATION TAGS MANAGER */}
-          <div className="dock-section">
-            <div className="dock-title-row">
-              <span>Etiquetas de Animación ({project.tags.length})</span>
-            </div>
-            <div className="tags-list">
-              {project.tags.map((tag) => (
-                <div
-                  key={tag.id}
-                  className={`tag-item ${previewTagId === tag.id ? 'active' : ''}`}
-                  onClick={() => {
-                    setPreviewTagId(tag.id);
-                    setActiveFrameIdx(tag.fromFrame);
-                  }}
+        {showRightDock && (
+          <aside className="dock-right">
+            <div className="dock-section">
+              <div className="dock-title-row">
+                <span>Vista Previa Animada</span>
+                <select
+                  value={previewScale}
+                  onChange={(e) => setPreviewScale(Number(e.target.value))}
+                  className="subtool-select"
                 >
-                  <span className="tag-dot" style={{ backgroundColor: tag.color }} />
-                  <div className="tag-info">
-                    <strong>{tag.name}</strong>
-                    <small>
-                      F{tag.fromFrame + 1}..F{tag.toFrame + 1} · {tag.direction}
-                    </small>
-                  </div>
-                  <button
-                    className="btn-icon-tiny"
-                    onClick={(e) => {
-                      e.stopPropagation();
+                  <option value={1}>1x</option>
+                  <option value={2}>2x</option>
+                  <option value={3}>3x</option>
+                  <option value={4}>4x</option>
+                  <option value={6}>6x</option>
+                </select>
+              </div>
+
+              <div className="live-preview-stage">
+                <canvas ref={previewCanvasRef} className="preview-mini-canvas" />
+              </div>
+
+              <div className="preview-controls-row">
+                <button
+                  className={`btn-play ${isPlaying ? 'playing' : ''}`}
+                  onClick={() => setIsPlaying((p) => !p)}
+                >
+                  <ActionSvg name={isPlaying ? 'pause' : 'play'} size={12} />
+                  <span>{isPlaying ? 'Pausar' : 'Reproducir'}</span>
+                </button>
+                <select
+                  value={previewTagId}
+                  onChange={(e) => {
+                    setPreviewTagId(e.target.value);
+                    setSeqPointer(0);
+                  }}
+                  className="subtool-select"
+                  style={{ flex: 1 }}
+                >
+                  <option value="all">Todo ({project.frames.length} f.)</option>
+                  {project.tags.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.fromFrame + 1}..{t.toFrame + 1})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="dock-section">
+              <div className="dock-title-row">
+                <span>Papel Cebolla (Onion Skin)</span>
+                <input
+                  type="checkbox"
+                  checked={project.onionSkin.enabled}
+                  onChange={(e) =>
+                    updateActiveProject((p) => ({
+                      ...p,
+                      onionSkin: { ...p.onionSkin, enabled: e.target.checked }
+                    }))
+                  }
+                />
+              </div>
+              <div className="onion-grid">
+                <div>
+                  <small>Anteriores (Rojo)</small>
+                  <input
+                    type="number"
+                    min={0}
+                    max={5}
+                    value={project.onionSkin.prevFrames}
+                    onChange={(e) =>
                       updateActiveProject((p) => ({
                         ...p,
-                        tags: p.tags.filter((t) => t.id !== tag.id)
-                      }));
-                    }}
-                  >
-                    ✕
-                  </button>
+                        onionSkin: { ...p.onionSkin, prevFrames: Number(e.target.value) || 0 }
+                      }))
+                    }
+                  />
                 </div>
-              ))}
-            </div>
-
-            <div className="new-tag-form">
-              <input
-                type="text"
-                placeholder="Nueva etiqueta (ej. Salto)"
-                value={newTagName}
-                onChange={(e) => setNewTagName(e.target.value)}
-              />
-              <div className="new-tag-row">
-                <input
-                  type="number"
-                  min={1}
-                  max={project.frames.length}
-                  value={newTagFrom}
-                  onChange={(e) => setNewTagFrom(Number(e.target.value) || 1)}
-                  title="Fotograma inicial"
-                />
-                <span>a</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={project.frames.length}
-                  value={newTagTo}
-                  onChange={(e) => setNewTagTo(Number(e.target.value) || 1)}
-                  title="Fotograma final"
-                />
-                <select
-                  value={newTagDir}
-                  onChange={(e) => setNewTagDir(e.target.value as AnimationDirection)}
-                >
-                  <option value="forward">→</option>
-                  <option value="reverse">←</option>
-                  <option value="pingpong">↔</option>
-                </select>
-                <button
-                  className="btn-mini"
-                  onClick={() => {
-                    if (!newTagName.trim()) return;
-                    const colors = ['#38BDF8', '#10B981', '#F59E0B', '#EC4899', '#A855F7'];
-                    const fromIdx = Math.max(0, Math.min(project.frames.length - 1, newTagFrom - 1));
-                    const toIdx = Math.max(fromIdx, Math.min(project.frames.length - 1, newTagTo - 1));
-                    updateActiveProject((p) => ({
-                      ...p,
-                      tags: [
-                        ...p.tags,
-                        {
-                          id: `tag-${Date.now()}`,
-                          name: newTagName.trim(),
-                          fromFrame: fromIdx,
-                          toFrame: toIdx,
-                          direction: newTagDir,
-                          color: colors[p.tags.length % colors.length],
-                          repeat: 0
-                        }
-                      ]
-                    }));
-                    setNewTagName('');
-                  }}
-                >
-                  ＋
-                </button>
+                <div>
+                  <small>Siguientes (Cian)</small>
+                  <input
+                    type="number"
+                    min={0}
+                    max={5}
+                    value={project.onionSkin.nextFrames}
+                    onChange={(e) =>
+                      updateActiveProject((p) => ({
+                        ...p,
+                        onionSkin: { ...p.onionSkin, nextFrames: Number(e.target.value) || 0 }
+                      }))
+                    }
+                  />
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* SLICES & HITBOXES */}
-          <div className="dock-section">
-            <div className="dock-title-row">
-              <span>Slices & Hitboxes ({project.slices.length})</span>
-              <button
-                className="btn-mini"
-                onClick={() => setActiveTool('slice')}
-                title="Arrastra en el lienzo con la herramienta Slice (K)"
-              >
-                Usar K
-              </button>
-            </div>
-            <div className="slices-list">
-              {project.slices.length === 0 ? (
-                <small className="empty-hint">
-                  Selecciona la herramienta Slice (K) y arrastra sobre el lienzo para definir hitboxes.
-                </small>
-              ) : (
-                project.slices.map((s) => (
-                  <div key={s.id} className="slice-item">
-                    <span>
-                      <strong>{s.name}</strong> ({s.x},{s.y} · {s.w}×{s.h})
-                    </span>
+            <div className="dock-section">
+              <div className="dock-title-row">
+                <span>Crear / Editar Animaciones ({project.tags.length})</span>
+              </div>
+              <div className="tags-list">
+                {project.tags.map((tag) => (
+                  <div
+                    key={tag.id}
+                    className={`tag-item ${previewTagId === tag.id ? 'active' : ''}`}
+                    onClick={() => {
+                      setPreviewTagId(tag.id);
+                      setActiveFrameIdx(tag.fromFrame);
+                    }}
+                  >
+                    <span className="tag-dot" style={{ backgroundColor: tag.color }} />
+                    <div className="tag-info">
+                      <strong>{tag.name}</strong>
+                      <small>
+                        F{tag.fromFrame + 1}..F{tag.toFrame + 1} · {tag.direction}
+                      </small>
+                    </div>
                     <button
                       className="btn-icon-tiny"
-                      onClick={() =>
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (previewTagId === tag.id) setPreviewTagId('all');
                         updateActiveProject((p) => ({
                           ...p,
-                          slices: p.slices.filter((item) => item.id !== s.id)
-                        }))
-                      }
+                          tags: p.tags.filter((t) => t.id !== tag.id)
+                        }));
+                      }}
                     >
                       ✕
                     </button>
                   </div>
-                ))
-              )}
+                ))}
+              </div>
+
+              <div className="new-tag-form">
+                <input
+                  type="text"
+                  placeholder="Nueva animación (ej. Salto)"
+                  value={newTagName}
+                  onChange={(e) => setNewTagName(e.target.value)}
+                />
+                <div className="new-tag-row">
+                  <input
+                    type="number"
+                    min={1}
+                    max={project.frames.length}
+                    value={newTagFrom}
+                    onChange={(e) => setNewTagFrom(Number(e.target.value) || 1)}
+                    title="Fotograma inicial"
+                  />
+                  <span>a</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={project.frames.length}
+                    value={newTagTo}
+                    onChange={(e) => setNewTagTo(Number(e.target.value) || 1)}
+                    title="Fotograma final"
+                  />
+                  <select
+                    value={newTagDir}
+                    onChange={(e) => setNewTagDir(e.target.value as AnimationDirection)}
+                  >
+                    <option value="forward">→</option>
+                    <option value="reverse">←</option>
+                    <option value="pingpong">↔</option>
+                  </select>
+                  <button
+                    className="btn-mini"
+                    onClick={() => {
+                      if (!newTagName.trim()) return;
+                      const colors = ['#38BDF8', '#10B981', '#F59E0B', '#EC4899', '#A855F7'];
+                      const fromIdx = Math.max(0, Math.min(project.frames.length - 1, newTagFrom - 1));
+                      const toIdx = Math.max(fromIdx, Math.min(project.frames.length - 1, newTagTo - 1));
+                      updateActiveProject((p) => ({
+                        ...p,
+                        tags: [
+                          ...p.tags,
+                          {
+                            id: `tag-${Date.now()}`,
+                            name: newTagName.trim(),
+                            fromFrame: fromIdx,
+                            toFrame: toIdx,
+                            direction: newTagDir,
+                            color: colors[p.tags.length % colors.length],
+                            repeat: 0
+                          }
+                        ]
+                      }));
+                      setNewTagName('');
+                    }}
+                  >
+                    ＋
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </aside>
+
+            <div className="dock-section">
+              <div className="dock-title-row">
+                <span>Slices & Hitboxes ({project.slices.length})</span>
+                <button
+                  className="btn-mini"
+                  onClick={() => setActiveTool('slice')}
+                >
+                  Usar K
+                </button>
+              </div>
+              <div className="slices-list">
+                {project.slices.length === 0 ? (
+                  <small className="empty-hint">
+                    Selecciona Hitbox (K) y arrastra sobre el lienzo para definir colisiones o pivotes.
+                  </small>
+                ) : (
+                  project.slices.map((s) => (
+                    <div key={s.id} className="slice-item">
+                      <span>
+                        <strong>{s.name}</strong> ({s.x},{s.y} · {s.w}×{s.h})
+                      </span>
+                      <button
+                        className="btn-icon-tiny"
+                        onClick={() =>
+                          updateActiveProject((p) => ({
+                            ...p,
+                            slices: p.slices.filter((item) => item.id !== s.id)
+                          }))
+                        }
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </aside>
+        )}
       </div>
 
-      {/* 4. REDESIGNED BOTTOM DOCK: LAYER & TIMELINE STUDIO */}
-      <section className="timeline-dock-v2">
-        {/* Dual Synchronized Studio Header Bar */}
+      {/* 4. GAP-FREE RESIZABLE TIMELINE & LAYER STUDIO DOCK V3 */}
+      <section
+        className="timeline-dock-v3"
+        style={{ height: `${timelineHeight}px` }}
+      >
+        {/* Top Draggable Resize Splitter Handle */}
+        <div
+          className="timeline-resize-handle"
+          onMouseDown={() => {
+            isResizingTimelineRef.current = true;
+          }}
+          title="Arrastra arriba o abajo para cambiar la altura de la línea de tiempo y ver más capas"
+        >
+          <span className="resize-grip-bar" />
+        </div>
+
+        {/* BAR 1: QUICK ANIMATION TAG SWITCHER & TIMELINE HEIGHT PRESETS */}
+        <div className="animation-tags-switcher-bar">
+          <div className="anim-pills-scroll">
+            <span className="anim-bar-title">🎬 Animaciones:</span>
+            <button
+              type="button"
+              className={`anim-tag-pill ${previewTagId === 'all' ? 'active' : ''}`}
+              onClick={() => {
+                setPreviewTagId('all');
+                setFocusActiveTagFrames(false);
+              }}
+            >
+              Todas ({project.frames.length} frames)
+            </button>
+            {project.tags.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                className={`anim-tag-pill ${previewTagId === tag.id ? 'active' : ''}`}
+                style={
+                  previewTagId === tag.id
+                    ? { borderColor: tag.color, boxShadow: `0 0 0 1px ${tag.color}` }
+                    : undefined
+                }
+                onClick={() => {
+                  setPreviewTagId(tag.id);
+                  setActiveFrameIdx(tag.fromFrame);
+                  setSeqPointer(0);
+                }}
+              >
+                <span className="anim-pill-dot" style={{ backgroundColor: tag.color }} />
+                <strong>{tag.name}</strong>
+                <small>F{tag.fromFrame + 1}–F{tag.toFrame + 1}</small>
+              </button>
+            ))}
+
+            {previewTagId !== 'all' && (
+              <label className="focus-tag-toggle" title="Muestra en la tabla únicamente los fotogramas de esta animación">
+                <input
+                  type="checkbox"
+                  checked={focusActiveTagFrames}
+                  onChange={(e) => setFocusActiveTagFrames(e.target.checked)}
+                />
+                <span>Enfocar solo esta animación</span>
+              </label>
+            )}
+          </div>
+
+          <div className="timeline-height-presets">
+            <span className="anim-bar-title">Altura Panel:</span>
+            <button
+              type="button"
+              className={`subtool-chip ${timelineHeight <= 195 ? 'active' : ''}`}
+              onClick={() => setTimelineHeight(185)}
+            >
+              Compacto
+            </button>
+            <button
+              type="button"
+              className={`subtool-chip ${timelineHeight > 195 && timelineHeight < 310 ? 'active' : ''}`}
+              onClick={() => setTimelineHeight(255)}
+            >
+              Medio
+            </button>
+            <button
+              type="button"
+              className={`subtool-chip ${timelineHeight >= 310 ? 'active' : ''}`}
+              onClick={() => setTimelineHeight(360)}
+            >
+              Expandido (Muchas Capas)
+            </button>
+          </div>
+        </div>
+
+        {/* BAR 2: DUAL LAYER & FRAME ACTION TOOLBAR */}
         <div className="timeline-header-split">
-          {/* Left Side: Layer Actions & Active Layer Inspector */}
           <div className="layer-studio-toolbar">
             <div className="layer-crud-btns">
               <button
@@ -2876,7 +3300,6 @@ export const App: React.FC = () => {
                       )
                     }));
                   }}
-                  title="Modo de fusión de la capa seleccionada"
                 >
                   <option value="normal">Fusión: Normal</option>
                   <option value="multiply">Multiplicar</option>
@@ -2888,7 +3311,7 @@ export const App: React.FC = () => {
                   <option value="subtract">Sustraer</option>
                   <option value="difference">Diferencia</option>
                 </select>
-                <div className="inspector-opacity" title="Opacidad de la capa seleccionada">
+                <div className="inspector-opacity">
                   <span>Opacidad:</span>
                   <input
                     type="range"
@@ -2911,7 +3334,6 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          {/* Right Side: Playback Transport, Frame & Cel Actions */}
           <div className="frame-studio-toolbar">
             <div className="transport-pod">
               <button
@@ -2936,7 +3358,6 @@ export const App: React.FC = () => {
                 type="button"
                 className={`tl-play-btn ${isPlaying ? 'playing' : ''}`}
                 onClick={() => setIsPlaying((p) => !p)}
-                title="Reproducir / Pausar Animación (Enter / Espacio)"
               >
                 <ActionSvg name={isPlaying ? 'pause' : 'play'} size={13} />
                 <span>{isPlaying ? 'Pausar' : 'Play'}</span>
@@ -2962,7 +3383,6 @@ export const App: React.FC = () => {
                 value={playbackSpeed}
                 onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
                 className="subtool-select"
-                title="Velocidad de reproducción"
               >
                 <option value={0.5}>0.5x</option>
                 <option value={1}>1.0x</option>
@@ -2991,7 +3411,6 @@ export const App: React.FC = () => {
                       )
                     }));
                   }}
-                  title="Duración de este fotograma en milisegundos"
                 />
                 <span>ms</span>
                 <button
@@ -3046,7 +3465,7 @@ export const App: React.FC = () => {
                 type="button"
                 className="tl-studio-btn"
                 onClick={() => handleToggleLinkCel(activeLayerId, activeFrameIdx)}
-                title="Vincular / Desvincular Celda Activa con el Fotograma Anterior (Linked Cel)"
+                title="Vincular / Desvincular Celda con el Fotograma Anterior"
               >
                 <ActionSvg name="link" size={13} />
                 <span>Vincular Celda</span>
@@ -3063,185 +3482,246 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        {/* 2D Matrix: Clean Layers on Left, Visual Cel Pills on Right */}
-        <div className="timeline-matrix-scroll">
-          <table className="timeline-table-v2">
-            <thead>
-              <tr>
-                <th className="layer-col-header-v2">
-                  <span>Capas ({project.layers.length})</span>
-                  <small>Estado · Nombre · Opacidad</small>
-                </th>
-                {project.frames.map((frame, fIdx) => {
-                  const matchingTag = project.tags.find(
-                    (t) => fIdx >= t.fromFrame && fIdx <= t.toFrame
-                  );
-                  return (
-                    <th
-                      key={frame.id}
-                      className={`frame-col-header-v2 ${fIdx === activeFrameIdx ? 'active' : ''}`}
-                      onClick={() => setActiveFrameIdx(fIdx)}
-                    >
-                      {matchingTag ? (
-                        <div
-                          className="frame-tag-ribbon-v2"
-                          style={{ backgroundColor: matchingTag.color }}
-                          title={`Etiqueta: ${matchingTag.name} (${matchingTag.direction})`}
-                        >
-                          {fIdx === matchingTag.fromFrame ? matchingTag.name : '━'}
-                        </div>
-                      ) : (
-                        <div className="frame-tag-placeholder" />
-                      )}
-                      <div className="frame-num-v2">#{fIdx + 1}</div>
-                      <div className="frame-ms-v2">{frame.durationMs}ms</div>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {[...project.layers].reverse().map((layer) => {
-                const isLayerActive = layer.id === activeLayerId;
+        {/* GAP-FREE SYNCHRONIZED FLEX-ROW MATRIX (CAPAS × FOTOGRAMAS) */}
+        <div className="timeline-matrix-scroll-v3">
+          {/* Header Row: Layer Search/Filter on Left + Frame Columns Immediately Next to It */}
+          <div className="tl-matrix-row tl-matrix-header-row">
+            <div className="tl-layer-pane tl-layer-header-pane">
+              <span className="tl-col-title">Capas ({project.layers.length})</span>
+              <input
+                type="text"
+                className="layer-search-input"
+                placeholder="🔍 Filtrar capa..."
+                value={layerSearchQuery}
+                onChange={(e) => setLayerSearchQuery(e.target.value)}
+              />
+              <div className="layer-color-filter-dots" title="Filtrar capas por etiqueta de color">
+                {LAYER_COLOR_TAGS.filter(Boolean).map((cHex) => (
+                  <button
+                    key={cHex}
+                    type="button"
+                    className={`color-filter-dot ${layerColorFilter === cHex ? 'active' : ''}`}
+                    style={{ backgroundColor: cHex }}
+                    onClick={() =>
+                      setLayerColorFilter((cur) => (cur === cHex ? '' : cHex))
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="tl-cels-track">
+              {visibleTimelineFrames.map(({ frame, fIdx }) => {
+                const matchingTag = project.tags.find(
+                  (t) => fIdx >= t.fromFrame && fIdx <= t.toFrame
+                );
                 return (
-                  <tr key={layer.id} className={isLayerActive ? 'active-layer-row-v2' : ''}>
-                    <td
-                      className="layer-meta-cell-v2"
-                      onClick={() => setActiveLayerId(layer.id)}
-                    >
-                      <button
-                        type="button"
-                        className={`layer-flag-v2 ${layer.visible ? 'on' : 'off'}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateActiveProject((prev) => ({
-                            ...prev,
-                            layers: prev.layers.map((l) =>
-                              l.id === layer.id ? { ...l, visible: !l.visible } : l
-                            )
-                          }));
-                        }}
-                        title={layer.visible ? 'Capa Visible (Clic para ocultar)' : 'Capa Oculta'}
+                  <div
+                    key={frame.id}
+                    className={`tl-frame-header-cell ${fIdx === activeFrameIdx ? 'active' : ''}`}
+                    onClick={() => setActiveFrameIdx(fIdx)}
+                  >
+                    {matchingTag ? (
+                      <div
+                        className="frame-tag-ribbon-v2"
+                        style={{ backgroundColor: matchingTag.color }}
+                        title={`Animación: ${matchingTag.name} (${matchingTag.direction})`}
                       >
-                        <ActionSvg name={layer.visible ? 'eyeOpen' : 'eyeClosed'} size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className={`layer-flag-v2 ${layer.locked ? 'on-warn' : 'off'}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateActiveProject((prev) => ({
-                            ...prev,
-                            layers: prev.layers.map((l) =>
-                              l.id === layer.id ? { ...l, locked: !l.locked } : l
-                            )
-                          }));
-                        }}
-                        title={layer.locked ? 'Capa Bloqueada' : 'Capa Desbloqueada'}
-                      >
-                        <ActionSvg name={layer.locked ? 'lock' : 'unlock'} size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        className={`layer-flag-v2 ${layer.continuous ? 'on-cyan' : 'off'}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateActiveProject((prev) => ({
-                            ...prev,
-                            layers: prev.layers.map((l) =>
-                              l.id === layer.id ? { ...l, continuous: !l.continuous } : l
-                            )
-                          }));
-                        }}
-                        title="Modo Continuo: vincula automáticamente nuevas celdas"
-                      >
-                        <ActionSvg name="link" size={13} />
-                      </button>
-
-                      <input
-                        type="text"
-                        className="layer-name-input-v2"
-                        value={layer.name}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          updateActiveProject((prev) => ({
-                            ...prev,
-                            layers: prev.layers.map((l) =>
-                              l.id === layer.id ? { ...l, name: val } : l
-                            )
-                          }));
-                        }}
-                      />
-
-                      <span className="layer-badge-info">
-                        {layer.blendMode !== 'normal' ? `${layer.blendMode} · ` : ''}
-                        {Math.round((layer.opacity / 255) * 100)}%
-                      </span>
-                    </td>
-
-                    {project.frames.map((frame, fIdx) => {
-                      const rawCel = project.cels[celKey(layer.id, frame.id)];
-                      const resolved = resolveCelClient(project, layer.id, frame.id);
-                      const isLinked = Boolean(rawCel?.linkedFrameId);
-                      const nextFrame = project.frames[fIdx + 1];
-                      const nextCel = nextFrame
-                        ? project.cels[celKey(layer.id, nextFrame.id)]
-                        : undefined;
-                      const isNextLinkedToSame =
-                        Boolean(nextCel?.linkedFrameId) &&
-                        getEffectiveFrameId(project, layer.id, nextFrame.id) ===
-                          getEffectiveFrameId(project, layer.id, frame.id);
-                      const isSelected = isLayerActive && fIdx === activeFrameIdx;
-
-                      let hasPixels = false;
-                      if (resolved?.pixelsBase64) {
-                        const bytes = base64ToBytes(
-                          resolved.pixelsBase64,
-                          project.width,
-                          project.height
-                        );
-                        for (let i = 3; i < bytes.length; i += 4) {
-                          if (bytes[i] > 0) {
-                            hasPixels = true;
-                            break;
-                          }
-                        }
-                      }
-
-                      return (
-                        <td
-                          key={frame.id}
-                          className={`cel-slot-v2 ${isSelected ? 'selected' : ''} ${
-                            isLinked ? 'is-linked' : ''
-                          } ${isNextLinkedToSame ? 'links-forward' : ''}`}
-                          onClick={() => {
-                            setActiveLayerId(layer.id);
-                            setActiveFrameIdx(fIdx);
-                          }}
-                          onDoubleClick={() => handleToggleLinkCel(layer.id, fIdx)}
-                          title={`Capa: ${layer.name} | Fotograma #${fIdx + 1}\n${
-                            isLinked
-                              ? 'Celda Vinculada (Doble clic para desvincular)'
-                              : 'Doble clic para vincular con el fotograma anterior'
-                          }`}
-                        >
-                          <div className="cel-visual-pill">
-                            {isLinked && <span className="cel-link-bridge-left" />}
-                            <span
-                              className={`cel-dot-node ${
-                                hasPixels ? 'filled' : 'empty'
-                              } ${isLinked ? 'linked-node' : ''}`}
-                            />
-                            {isNextLinkedToSame && <span className="cel-link-bridge-right" />}
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
+                        {fIdx === matchingTag.fromFrame ? matchingTag.name : '━'}
+                      </div>
+                    ) : (
+                      <div className="frame-tag-placeholder" />
+                    )}
+                    <div className="frame-num-v2">#{fIdx + 1}</div>
+                    <div className="frame-ms-v2">{frame.durationMs}ms</div>
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          </div>
+
+          {/* Layer Rows: Sticky Layer Controls + Immediate Adjacent Cel Slots (0px Gap!) */}
+          {visibleTimelineLayers.map((layer) => {
+            const isLayerActive = layer.id === activeLayerId;
+            const isSolo = soloLayerId === layer.id;
+
+            return (
+              <div
+                key={layer.id}
+                className={`tl-matrix-row ${isLayerActive ? 'active-layer-row-v3' : ''}`}
+              >
+                <div
+                  className="tl-layer-pane"
+                  onClick={() => setActiveLayerId(layer.id)}
+                >
+                  {/* Color Tag Dot */}
+                  <button
+                    type="button"
+                    className="layer-color-tag-btn"
+                    style={{
+                      backgroundColor: layer.colorTag || 'transparent',
+                      borderColor: layer.colorTag || 'var(--border-strong)'
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCycleLayerColorTag(layer.id);
+                    }}
+                    title="Clic para cambiar etiqueta de color de esta capa"
+                  />
+
+                  {/* Visibility Eye */}
+                  <button
+                    type="button"
+                    className={`layer-flag-v2 ${layer.visible ? 'on' : 'off'}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updateActiveProject((prev) => ({
+                        ...prev,
+                        layers: prev.layers.map((l) =>
+                          l.id === layer.id ? { ...l, visible: !l.visible } : l
+                        )
+                      }));
+                    }}
+                    title={layer.visible ? 'Visible (Clic para ocultar)' : 'Oculta'}
+                  >
+                    <ActionSvg name={layer.visible ? 'eyeOpen' : 'eyeClosed'} size={12} />
+                  </button>
+
+                  {/* Solo Mode Button ("S") */}
+                  <button
+                    type="button"
+                    className={`layer-flag-v2 solo-btn ${isSolo ? 'on-solo' : ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSoloLayerId((cur) => (cur === layer.id ? null : layer.id));
+                      setActiveLayerId(layer.id);
+                    }}
+                    title="Modo Solo (S): Aísla visualmente esta capa ocultando las demás temporalmente"
+                  >
+                    S
+                  </button>
+
+                  {/* Lock */}
+                  <button
+                    type="button"
+                    className={`layer-flag-v2 ${layer.locked ? 'on-warn' : 'off'}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updateActiveProject((prev) => ({
+                        ...prev,
+                        layers: prev.layers.map((l) =>
+                          l.id === layer.id ? { ...l, locked: !l.locked } : l
+                        )
+                      }));
+                    }}
+                    title={layer.locked ? 'Capa Bloqueada' : 'Capa Desbloqueada'}
+                  >
+                    <ActionSvg name={layer.locked ? 'lock' : 'unlock'} size={12} />
+                  </button>
+
+                  {/* Continuous Linked Cel Flag */}
+                  <button
+                    type="button"
+                    className={`layer-flag-v2 ${layer.continuous ? 'on-cyan' : 'off'}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updateActiveProject((prev) => ({
+                        ...prev,
+                        layers: prev.layers.map((l) =>
+                          l.id === layer.id ? { ...l, continuous: !l.continuous } : l
+                        )
+                      }));
+                    }}
+                    title="Modo Continuo: vincula automáticamente nuevas celdas"
+                  >
+                    <ActionSvg name="link" size={12} />
+                  </button>
+
+                  {/* Layer Name */}
+                  <input
+                    type="text"
+                    className="layer-name-input-v2"
+                    value={layer.name}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateActiveProject((prev) => ({
+                        ...prev,
+                        layers: prev.layers.map((l) =>
+                          l.id === layer.id ? { ...l, name: val } : l
+                        )
+                      }));
+                    }}
+                  />
+
+                  <span className="layer-badge-info">
+                    {Math.round((layer.opacity / 255) * 100)}%
+                  </span>
+                </div>
+
+                {/* Cels Track Immediately Adjacent to Layer Pane! */}
+                <div className="tl-cels-track">
+                  {visibleTimelineFrames.map(({ frame, fIdx }) => {
+                    const rawCel = project.cels[celKey(layer.id, frame.id)];
+                    const resolved = resolveCelClient(project, layer.id, frame.id);
+                    const isLinked = Boolean(rawCel?.linkedFrameId);
+                    const nextFrame = project.frames[fIdx + 1];
+                    const nextCel = nextFrame
+                      ? project.cels[celKey(layer.id, nextFrame.id)]
+                      : undefined;
+                    const isNextLinkedToSame =
+                      Boolean(nextCel?.linkedFrameId) &&
+                      getEffectiveFrameId(project, layer.id, nextFrame.id) ===
+                        getEffectiveFrameId(project, layer.id, frame.id);
+                    const isSelected = isLayerActive && fIdx === activeFrameIdx;
+
+                    let hasPixels = false;
+                    if (resolved?.pixelsBase64) {
+                      const bytes = base64ToBytes(
+                        resolved.pixelsBase64,
+                        project.width,
+                        project.height
+                      );
+                      for (let i = 3; i < bytes.length; i += 4) {
+                        if (bytes[i] > 0) {
+                          hasPixels = true;
+                          break;
+                        }
+                      }
+                    }
+
+                    return (
+                      <div
+                        key={frame.id}
+                        className={`tl-cel-cell ${isSelected ? 'selected' : ''} ${
+                          isLinked ? 'is-linked' : ''
+                        }`}
+                        onClick={() => {
+                          setActiveLayerId(layer.id);
+                          setActiveFrameIdx(fIdx);
+                        }}
+                        onDoubleClick={() => handleToggleLinkCel(layer.id, fIdx)}
+                        title={`Capa: ${layer.name} | Fotograma #${fIdx + 1}\n${
+                          isLinked
+                            ? 'Celda Vinculada (Doble clic para desvincular)'
+                            : 'Doble clic para vincular con el fotograma anterior'
+                        }`}
+                      >
+                        <div className="cel-visual-pill">
+                          {isLinked && <span className="cel-link-bridge-left" />}
+                          <span
+                            className={`cel-dot-node ${
+                              hasPixels ? 'filled' : 'empty'
+                            } ${isLinked ? 'linked-node' : ''}`}
+                          />
+                          {isNextLinkedToSame && <span className="cel-link-bridge-right" />}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Status Message Strip at bottom of Timeline */}
@@ -3249,13 +3729,20 @@ export const App: React.FC = () => {
           <span className="notif-indicator">●</span>
           <span className="notif-text">{statusMessage}</span>
           <span className="notif-right-hint">
-            Herramienta activa: <strong>{TOOL_LIST.find((t) => t.id === activeTool)?.label}</strong> · Capa:{' '}
-            <strong>{activeLayerObj?.name}</strong>
+            Herramienta: <strong>{activeToolObj.label}</strong> · Capa:{' '}
+            <strong>{activeLayerObj?.name}</strong> · Frame: <strong>#{activeFrameIdx + 1}</strong>
           </span>
         </div>
       </section>
 
       {/* MODALS */}
+      {showGuideModal && (
+        <QuickGuideModal
+          onClose={() => setShowGuideModal(false)}
+          onOpenCustomization={() => setShowPrefsModal(true)}
+        />
+      )}
+
       {showNewModal && (
         <NewProjectModal
           palettes={palettes}
@@ -3329,9 +3816,21 @@ export const App: React.FC = () => {
       {showPrefsModal && (
         <PreferencesModal
           preferences={preferences}
+          project={project}
           dataDirectory={dataDirectory}
           version={appVersion}
           onUpdatePreferences={(prefs) => setPreferences(prefs)}
+          onUpdateGridChecker={(size, colA, colB) =>
+            updateActiveProject((prev) => ({
+              ...prev,
+              grid: {
+                ...prev.grid,
+                checkerSize: size,
+                checkerColorA: colA,
+                checkerColorB: colB
+              }
+            }))
+          }
           onClose={() => setShowPrefsModal(false)}
         />
       )}
