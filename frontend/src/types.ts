@@ -225,18 +225,27 @@ export interface RecentProjectItem {
 export interface ArtistProfile {
   displayName: string;
   title: string;
+  motto?: string;
   bio: string;
+  specialtyTags?: string[];
+  currentGoal?: string;
   avatarDataUrl?: string;
   avatarPresetId?: string;
   bannerColor?: string;
+  bannerSecondaryColor?: string;
+  bannerPattern?: 'mosaic' | 'stars' | 'waves' | 'grid' | 'solid';
 }
 
 export interface CustomThemeColors {
   enabled: boolean;
+  name?: string;
+  bgDeep?: string;
+  bgPanel: string;
+  bgPanelAlt?: string;
+  bgCanvas: string;
+  borderStrong?: string;
   accent: string;
   accentSecondary: string;
-  bgPanel: string;
-  bgCanvas: string;
   textMain: string;
 }
 
@@ -247,6 +256,9 @@ export type StudioThemeId =
   | 'amber-crt'
   | 'jade-forest'
   | 'nebula-violet'
+  | 'crimson-moon'
+  | 'abyssal-ocean'
+  | 'espresso-warm'
   | 'daylight-ivory';
 
 export interface WorkspacePreferences {
@@ -254,6 +266,14 @@ export interface WorkspacePreferences {
   theme: StudioThemeId;
   accentColor?: string;
   customThemeColors?: CustomThemeColors;
+  savedUserThemes?: CustomThemeColors[];
+  gridColorOverride?: string;
+  openHubOnStartup?: boolean;
+  autosaveEnabled?: boolean;
+  autosaveIntervalSec: number;
+  autosaveOnCloseOrSwitch?: boolean;
+  maxUndoSteps?: number;
+  autoFitOnOpen?: boolean;
   showToolLabels?: boolean;
   showContextualTips?: boolean;
   showCrosshair?: boolean;
@@ -266,7 +286,6 @@ export interface WorkspacePreferences {
   defaultCanvasWidth: number;
   defaultCanvasHeight: number;
   defaultFps: number;
-  autosaveIntervalSec: number;
   pixelPerfectDefault: boolean;
   confirmBeforeDelete: boolean;
 }

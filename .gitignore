@@ -1,6 +1,28 @@
+# Dependencias y compilación
 node_modules/
 dist-backend/
 dist-frontend/
 release/
+
+# Trabajos personales del usuario, proyectos locales y datos de perfil
+*.tesela
+*.tesela.tmp
+*.tesela.bak
+tesela-workspace.json
+tesela-workspace.json.tmp
+user-data/
+userdata/
+projects/
+autosave/
+galeria/
+trabajos/
+mis-trabajos/
+backups/
+
+# Variables de entorno y registros locales
+.env
+.env.*
 *.log
+*.user
 .DS_Store
+Thumbs.db

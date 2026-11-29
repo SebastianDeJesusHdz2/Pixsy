@@ -11,6 +11,7 @@ import {
   ResizeSpriteModal
 } from './components/Modals';
 import { QuickGuideModal } from './components/QuickGuideModal';
+import { StudioHubView } from './components/StudioHubView';
 import {
   BUILT_IN_PALETTES,
   applyDropShadowClient,
@@ -249,6 +250,12 @@ export const App: React.FC = () => {
     showToolLabels: true,
     showContextualTips: true,
     showCrosshair: false,
+    openHubOnStartup: true,
+    autosaveEnabled: true,
+    autosaveIntervalSec: 15,
+    autosaveOnCloseOrSwitch: true,
+    maxUndoSteps: 60,
+    autoFitOnOpen: true,
     timelineHeight: 235,
     leftDockWidth: 248,
     rightDockWidth: 244,
@@ -258,7 +265,6 @@ export const App: React.FC = () => {
     defaultCanvasWidth: 32,
     defaultCanvasHeight: 32,
     defaultFps: 10,
-    autosaveIntervalSec: 30,
     pixelPerfectDefault: true,
     confirmBeforeDelete: true
   });
@@ -266,14 +272,27 @@ export const App: React.FC = () => {
   const [profile, setProfile] = useState<ArtistProfile>({
     displayName: 'Artista Pixel',
     title: 'Creador de Sprites & Animación 2D',
-    bio: 'Colección personal de sprites, personajes animados y tilesets creados en Tesela.',
+    motto: 'Cada píxel cuenta una historia.',
+    bio: 'Colección personal de sprites, personajes animados y escenas pixel art creados en Tesela.',
+    specialtyTags: ['Pixel Art', 'Sprites RPG', 'Animación 2D', 'Escenarios'],
+    currentGoal: 'Creando mi galería de personajes y mundos en Tesela',
     avatarPresetId: 'knight',
-    bannerColor: '#F59E0B'
+    bannerColor: '#F59E0B',
+    bannerSecondaryColor: '#38BDF8',
+    bannerPattern: 'mosaic'
   });
   const [recentProjects, setRecentProjects] = useState<RecentProjectItem[]>([]);
   const [dataDirectory, setDataDirectory] = useState<string>('');
-  const [appVersion, setAppVersion] = useState<string>('0.1.3');
+  const [appVersion, setAppVersion] = useState<string>('0.1.5');
   const [liveUpdateInfo, setLiveUpdateInfo] = useState<UpdateStatus | null>(null);
+
+  // View Mode: Startup Works Hub ('hub') vs Pixel Editor ('editor')
+  const [viewMode, setViewMode] = useState<'hub' | 'editor'>('hub');
+
+  // Autosave tracking
+  const [dirtyRevision, setDirtyRevision] = useState<number>(0);
+  const lastSavedRevisionRef = useRef<number>(0);
+  const [autosaveStatusText, setAutosaveStatusText] = useState<string>('✓ Autoguardado activo');
 
   // Resizable & Tabbed Docks State
   const [showLeftDock, setShowLeftDock] = useState<boolean>(true);
@@ -348,7 +367,7 @@ export const App: React.FC = () => {
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoverPixel, setHoverPixel] = useState<{ x: number; y: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>(
-    'Tesela v0.1.3 listo · Secciones en pestañas, bordes redimensionables y Perfil con Galería de Favoritos'
+    'Tesela v0.1.5 listo · Centro de Trabajos al inicio, Autoguardado inteligente y Estudio del Artista'
   );
 
   // Undo / Redo Stacks per project ID
@@ -409,9 +428,15 @@ export const App: React.FC = () => {
         setPalettes(res.builtInPalettes);
       }
       if (res.workspace?.preferences) {
-        const prefs = {
+        const prefs: WorkspacePreferences = {
           showToolLabels: true,
           showContextualTips: true,
+          openHubOnStartup: true,
+          autosaveEnabled: true,
+          autosaveIntervalSec: 15,
+          autosaveOnCloseOrSwitch: true,
+          maxUndoSteps: 60,
+          autoFitOnOpen: true,
           accentColor: '#F59E0B',
           timelineHeight: 235,
           leftDockWidth: 248,
@@ -423,6 +448,11 @@ export const App: React.FC = () => {
         };
         setPreferences(prefs);
         setPixelPerfect(prefs.pixelPerfectDefault);
+        if (prefs.openHubOnStartup === false) {
+          setViewMode('editor');
+        } else {
+          setViewMode('hub');
+        }
         if (prefs.timelineHeight) setTimelineHeight(prefs.timelineHeight);
         if (prefs.leftDockWidth) setLeftDockWidth(prefs.leftDockWidth);
         if (prefs.rightDockWidth) setRightDockWidth(prefs.rightDockWidth);
@@ -431,7 +461,7 @@ export const App: React.FC = () => {
         if (prefs.bottomDockCollapsed !== undefined) setBottomDockCollapsed(prefs.bottomDockCollapsed);
       }
       setDataDirectory(res.dataDirectory || '');
-      setAppVersion(res.version || '0.1.3');
+      setAppVersion(res.version || '0.1.5');
     });
 
     // Background GitHub Update check
@@ -506,7 +536,7 @@ export const App: React.FC = () => {
     (targetW = project.width, targetH = project.height) => {
       const container = viewportContainerRef.current;
       if (!container) {
-        setZoom(targetW <= 32 ? 14 : targetW <= 64 ? 8 : 4);
+        setZoom(targetW <= 32 ? 14 : targetW <= 64 ? 8 : targetW <= 128 ? 5 : 3);
         setPan({ x: 0, y: 0 });
         return;
       }
@@ -522,6 +552,8 @@ export const App: React.FC = () => {
     },
     [project.width, project.height, project.tiledMode]
   );
+
+  const maxHistorySteps = preferences.maxUndoSteps || 60;
 
   const updateActiveProject = useCallback(
     (updater: (prev: SpriteProject) => SpriteProject, recordHistory = false) => {
@@ -540,7 +572,7 @@ export const App: React.FC = () => {
           };
           setUndoMap((u) => ({
             ...u,
-            [current.id]: [...(u[current.id] || []).slice(-35), snap]
+            [current.id]: [...(u[current.id] || []).slice(-maxHistorySteps), snap]
           }));
           setRedoMap((r) => ({ ...r, [current.id]: [] }));
         }
@@ -550,11 +582,12 @@ export const App: React.FC = () => {
         copy[idx] = { ...nextProj, updatedAt: new Date().toISOString() };
         return copy;
       });
+      setDirtyRevision((rev) => rev + 1);
     },
-    [activeTabIdx]
+    [activeTabIdx, maxHistorySteps]
   );
 
-  // Persist workspace changes periodically
+  // Persist workspace metadata & state changes
   useEffect(() => {
     const timer = setTimeout(() => {
       api.saveWorkspace({
@@ -574,12 +607,70 @@ export const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, [project, preferences, profile, recentProjects, leftDockTab, rightDockTab, bottomDockCollapsed]);
 
+  // Background Autosave to Local Gallery (%LOCALAPPDATA%\Tesela\projects\) when autosaveEnabled !== false
+  useEffect(() => {
+    if (preferences.autosaveEnabled === false) {
+      setAutosaveStatusText('⏸ Autoguardado desactivado');
+      return;
+    }
+    if (dirtyRevision <= lastSavedRevisionRef.current) {
+      return;
+    }
+    const intervalMs = Math.max(4, preferences.autosaveIntervalSec || 15) * 1000;
+    const timer = setTimeout(async () => {
+      const res = await api.saveToGallery(project);
+      if (res.saved) {
+        lastSavedRevisionRef.current = dirtyRevision;
+        setRecentProjects(res.recentProjects);
+        const timeStr = new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+        setAutosaveStatusText(`✓ Autoguardado ${timeStr}`);
+      }
+    }, intervalMs);
+
+    return () => clearTimeout(timer);
+  }, [dirtyRevision, preferences.autosaveEnabled, preferences.autosaveIntervalSec, project]);
+
+  const flushAutosaveNow = useCallback(async () => {
+    if (
+      preferences.autosaveEnabled !== false &&
+      preferences.autosaveOnCloseOrSwitch !== false &&
+      dirtyRevision > lastSavedRevisionRef.current
+    ) {
+      const res = await api.saveToGallery(project);
+      if (res.saved) {
+        lastSavedRevisionRef.current = dirtyRevision;
+        setRecentProjects(res.recentProjects);
+        const timeStr = new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        });
+        setAutosaveStatusText(`✓ Autoguardado ${timeStr}`);
+      }
+    }
+  }, [
+    preferences.autosaveEnabled,
+    preferences.autosaveOnCloseOrSwitch,
+    dirtyRevision,
+    project
+  ]);
+
   const handleSaveCurrentToGallery = useCallback(
     async (markFavorite?: boolean) => {
       const res = await api.saveToGallery(project, markFavorite);
       if (res.saved) {
+        lastSavedRevisionRef.current = dirtyRevision;
         updateActiveProject(() => res.project);
         setRecentProjects(res.recentProjects);
+        const timeStr = new Date().toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+        setAutosaveStatusText(`✓ Guardado ${timeStr}`);
         setStatusMessage(
           markFavorite
             ? `♥ "${project.name}" guardado en tu galería de favoritos.`
@@ -587,7 +678,7 @@ export const App: React.FC = () => {
         );
       }
     },
-    [project, updateActiveProject]
+    [project, dirtyRevision, updateActiveProject]
   );
 
   const handleToggleFavoriteWork = useCallback(async (idOrPath: string) => {
@@ -595,34 +686,54 @@ export const App: React.FC = () => {
     setRecentProjects(res.recentProjects);
   }, []);
 
-  const handleDeleteGalleryWork = useCallback(async (idOrPath: string) => {
-    const res = await api.deleteGalleryWork(idOrPath);
-    setRecentProjects(res.recentProjects);
-    setStatusMessage('Trabajo quitado del historial de la galería.');
-  }, []);
+  const handleDeleteGalleryWork = useCallback(
+    async (idOrPath: string) => {
+      if (preferences.confirmBeforeDelete !== false) {
+        const target = recentProjects.find(
+          (r) => r.id === idOrPath || r.filePath === idOrPath
+        );
+        const ok = window.confirm(
+          `¿Quitar "${target?.name || 'este trabajo'}" de tu galería de proyectos?`
+        );
+        if (!ok) return;
+      }
+      const res = await api.deleteGalleryWork(idOrPath);
+      setRecentProjects(res.recentProjects);
+      setStatusMessage('Trabajo quitado del historial de la galería.');
+    },
+    [preferences.confirmBeforeDelete, recentProjects]
+  );
 
   const handleOpenGalleryWork = useCallback(
     async (filePath: string) => {
+      await flushAutosaveNow();
       const res = await api.openProjectByPath(filePath);
       if (res.opened && res.project) {
+        const openedProj = res.project;
         setProjects((prev) => {
-          const existingIdx = prev.findIndex((p) => p.id === res.project!.id);
+          const existingIdx = prev.findIndex((p) => p.id === openedProj.id);
           if (existingIdx >= 0) {
+            const copy = [...prev];
+            copy[existingIdx] = openedProj;
             setActiveTabIdx(existingIdx);
-            return prev;
+            return copy;
           }
           setActiveTabIdx(prev.length);
-          return [...prev, res.project!];
+          return [...prev, openedProj];
         });
-        setActiveLayerId(choosePreferredDrawingLayerId(res.project));
+        setActiveLayerId(choosePreferredDrawingLayerId(openedProj));
         setActiveFrameIdx(0);
         if (res.recentProjects) setRecentProjects(res.recentProjects);
-        setStatusMessage(`Abierto desde tu galería: ${res.project.name}`);
+        setViewMode('editor');
+        if (preferences.autoFitOnOpen !== false) {
+          setTimeout(() => fitCanvasToViewport(openedProj.width, openedProj.height), 40);
+        }
+        setStatusMessage(`Abierto desde tu galería: ${openedProj.name} (${openedProj.width}×${openedProj.height} px)`);
       } else if (res.error) {
         setStatusMessage(res.error);
       }
     },
-    []
+    [flushAutosaveNow, preferences.autoFitOnOpen, fitCanvasToViewport]
   );
 
   const handleUndo = useCallback(() => {
@@ -911,7 +1022,12 @@ export const App: React.FC = () => {
 
     if (grid.showPixelGrid && zoom >= 6) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+      if (preferences.gridColorOverride) {
+        const gc = hexToRgba(preferences.gridColorOverride);
+        ctx.strokeStyle = `rgba(${gc.r}, ${gc.g}, ${gc.b}, 0.22)`;
+      } else {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+      }
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let x = 0; x <= width * tileMultX; x++) {
@@ -1064,7 +1180,9 @@ export const App: React.FC = () => {
     selectionBounds,
     liveBufferTick,
     preferences.accentColor,
-    preferences.showCrosshair
+    preferences.showCrosshair,
+    preferences.gridColorOverride,
+    viewMode
   ]);
 
   // Render Live Preview Mini-Canvas
@@ -1103,7 +1221,7 @@ export const App: React.FC = () => {
       offCtx.putImageData(imgData, 0, 0);
       ctx.drawImage(off, 0, 0, pw, ph);
     }
-  }, [project, previewFrameIdx, previewScale, liveBufferTick, rightDockTab, showRightDock]);
+  }, [project, previewFrameIdx, previewScale, liveBufferTick, rightDockTab, showRightDock, viewMode]);
 
   const getCanvasPixelCoords = useCallback(
     (clientX: number, clientY: number): { x: number; y: number } => {
@@ -2239,8 +2357,11 @@ export const App: React.FC = () => {
         vars['--accent-hover'] = c.accent;
       }
       if (c.accentSecondary) vars['--accent-cyan'] = c.accentSecondary;
+      if (c.bgDeep) vars['--bg-deep'] = c.bgDeep;
       if (c.bgPanel) vars['--bg-panel'] = c.bgPanel;
+      if (c.bgPanelAlt) vars['--bg-panel-alt'] = c.bgPanelAlt;
       if (c.bgCanvas) vars['--bg-canvas'] = c.bgCanvas;
+      if (c.borderStrong) vars['--border-strong'] = c.borderStrong;
       if (c.textMain) vars['--text-main'] = c.textMain;
     }
     return vars as React.CSSProperties;
@@ -2251,12 +2372,85 @@ export const App: React.FC = () => {
     [recentProjects]
   );
 
+  const handleOpenFromDiskDialog = useCallback(async () => {
+    await flushAutosaveNow();
+    const res = await api.openProjectDialog();
+    if (res.opened && res.project) {
+      const opened = res.project;
+      setProjects((prev) => [...prev, opened]);
+      setActiveTabIdx(projects.length);
+      setActiveLayerId(choosePreferredDrawingLayerId(opened));
+      setActiveFrameIdx(0);
+      if (res.recentProjects) setRecentProjects(res.recentProjects);
+      setViewMode('editor');
+      if (preferences.autoFitOnOpen !== false) {
+        setTimeout(() => fitCanvasToViewport(opened.width, opened.height), 40);
+      }
+      setStatusMessage(`Abierto: ${res.filePath}`);
+    }
+  }, [flushAutosaveNow, projects.length, preferences.autoFitOnOpen, fitCanvasToViewport]);
+
+  const handleImportPngDialog = useCallback(async () => {
+    await flushAutosaveNow();
+    const res = await api.importPngDialog();
+    if (res.imported && res.project) {
+      const imported = res.project;
+      setProjects((prev) => [...prev, imported]);
+      setActiveTabIdx(projects.length);
+      setActiveLayerId(choosePreferredDrawingLayerId(imported));
+      setActiveFrameIdx(0);
+      setViewMode('editor');
+      if (preferences.autoFitOnOpen !== false) {
+        setTimeout(() => fitCanvasToViewport(imported.width, imported.height), 40);
+      }
+      setStatusMessage(`PNG importado: ${res.filePath}`);
+    }
+  }, [flushAutosaveNow, projects.length, preferences.autoFitOnOpen, fitCanvasToViewport]);
+
+  const handleCreateNewProjectAndOpen = useCallback(
+    async (params: {
+      name: string;
+      width: number;
+      height: number;
+      paletteId: string;
+      backgroundColor: string;
+      template: 'blank' | 'guardian';
+    }) => {
+      await flushAutosaveNow();
+      const created = await api.newProject(params);
+      setProjects((prev) => [...prev, created]);
+      setActiveTabIdx(projects.length);
+      setActiveLayerId(choosePreferredDrawingLayerId(created));
+      setActiveFrameIdx(0);
+      setShowNewModal(false);
+      setViewMode('editor');
+      if (preferences.autoFitOnOpen !== false) {
+        setTimeout(() => fitCanvasToViewport(created.width, created.height), 40);
+      }
+      if (preferences.autosaveEnabled !== false) {
+        api.saveToGallery(created).then((savedRes) => {
+          if (savedRes.saved) {
+            setRecentProjects(savedRes.recentProjects);
+          }
+        });
+      }
+      setStatusMessage(`Nuevo proyecto creado: ${created.name} (${created.width}×${created.height} px)`);
+    },
+    [
+      flushAutosaveNow,
+      projects.length,
+      preferences.autoFitOnOpen,
+      preferences.autosaveEnabled,
+      fitCanvasToViewport
+    ]
+  );
+
   return (
     <div
       className={`studio-shell theme-${preferences.theme}`}
       style={customThemeStyle}
     >
-      {/* 1. TOP MENU & COMMAND BAR + ARTIST PROFILE PILL + LIVE GITHUB UPDATER */}
+      {/* 1. TOP MENU & COMMAND BAR + HUB TOGGLE + AUTOSAVE BADGE + ARTIST PROFILE PILL */}
       <header className="studio-topbar">
         <div className="brand-pill">
           <span className="brand-tesela-icon">❖</span>
@@ -2266,22 +2460,33 @@ export const App: React.FC = () => {
 
         <div className="topbar-actions">
           <div className="btn-cluster">
-            <button className="top-btn" onClick={() => setShowNewModal(true)} title="Nuevo Sprite (Ctrl+N)">
+            <button
+              type="button"
+              className={`top-btn top-btn-hub-switch ${viewMode === 'hub' ? 'active-hub' : ''}`}
+              onClick={async () => {
+                if (viewMode === 'editor') {
+                  await flushAutosaveNow();
+                  setViewMode('hub');
+                } else {
+                  setViewMode('editor');
+                }
+              }}
+              title={
+                viewMode === 'hub'
+                  ? 'Ir al Editor de Píxeles con el trabajo activo'
+                  : 'Volver al Centro de Trabajos y Estudio del Artista (guarda automáticamente)'
+              }
+            >
+              <span>{viewMode === 'hub' ? '🎨 Ir al Editor' : '🏠 Mis Trabajos'}</span>
+            </button>
+
+            <button className="top-btn" onClick={() => setShowNewModal(true)} title="Nuevo Sprite o Pixel Art (Ctrl+N)">
               <ActionSvg name="newFile" size={14} />
               <span>Nuevo</span>
             </button>
             <button
               className="top-btn"
-              onClick={async () => {
-                const res = await api.openProjectDialog();
-                if (res.opened && res.project) {
-                  setProjects((prev) => [...prev, res.project!]);
-                  setActiveTabIdx(projects.length);
-                  setActiveLayerId(choosePreferredDrawingLayerId(res.project));
-                  if (res.recentProjects) setRecentProjects(res.recentProjects);
-                  setStatusMessage(`Abierto: ${res.filePath}`);
-                }
-              }}
+              onClick={handleOpenFromDiskDialog}
               title="Abrir archivo .tesela"
             >
               <ActionSvg name="open" size={14} />
@@ -2289,15 +2494,7 @@ export const App: React.FC = () => {
             </button>
             <button
               className="top-btn"
-              onClick={async () => {
-                const res = await api.importPngDialog();
-                if (res.imported && res.project) {
-                  setProjects((prev) => [...prev, res.project!]);
-                  setActiveTabIdx(projects.length);
-                  setActiveLayerId(choosePreferredDrawingLayerId(res.project));
-                  setStatusMessage(`PNG importado: ${res.filePath}`);
-                }
-              }}
+              onClick={handleImportPngDialog}
               title="Importar imagen PNG como Sprite"
             >
               <ActionSvg name="importImg" size={14} />
@@ -2308,6 +2505,7 @@ export const App: React.FC = () => {
               onClick={async () => {
                 const res = await api.saveProjectDialog(project, false);
                 if (res.saved && res.project) {
+                  lastSavedRevisionRef.current = dirtyRevision;
                   updateActiveProject(() => res.project!);
                   if (res.recentProjects) setRecentProjects(res.recentProjects);
                   setStatusMessage(`Guardado en: ${res.filePath}`);
@@ -2336,67 +2534,78 @@ export const App: React.FC = () => {
             </button>
           </div>
 
-          <div className="btn-cluster">
-            <button
-              className="top-btn"
-              onClick={handleUndo}
-              disabled={!(undoMap[project.id]?.length > 0)}
-              title="Deshacer (Ctrl+Z)"
-            >
-              <ActionSvg name="undo" size={14} />
-            </button>
-            <button
-              className="top-btn"
-              onClick={handleRedo}
-              disabled={!(redoMap[project.id]?.length > 0)}
-              title="Rehacer (Ctrl+Y)"
-            >
-              <ActionSvg name="redo" size={14} />
-            </button>
-            <button
-              className="top-btn"
-              onClick={() =>
-                transformActiveCel((b, w, h) => flipBufferHorizontalClient(b, w, h, selectionBounds))
-              }
-              title="Voltear Horizontalmente"
-            >
-              <ActionSvg name="flipH" size={14} />
-            </button>
-            <button
-              className="top-btn"
-              onClick={() =>
-                transformActiveCel((b, w, h) => flipBufferVerticalClient(b, w, h, selectionBounds))
-              }
-              title="Voltear Verticalmente"
-            >
-              <ActionSvg name="flipV" size={14} />
-            </button>
-            <button
-              className="top-btn"
-              onClick={() => transformActiveCel((b, w, h) => rotateBuffer90Client(b, w, h, true))}
-              title="Rotar 90°"
-            >
-              <ActionSvg name="rotateCW" size={14} />
-            </button>
-            <button
-              className="top-btn"
-              onClick={() => setShowResizeModal(true)}
-              title="Cambiar tamaño de Sprite o Lienzo"
-            >
-              <ActionSvg name="canvas" size={14} />
-              <span>{project.width}×{project.height}</span>
-            </button>
-            <button
-              className="top-btn"
-              onClick={() => setShowFxModal(true)}
-              title="Efectos Pixel Art: Contorno 1px, Sombra Paralela, HSB"
-            >
-              <ActionSvg name="fx" size={14} />
-              <span>FX</span>
-            </button>
-          </div>
+          {viewMode === 'editor' && (
+            <div className="btn-cluster">
+              <button
+                className="top-btn"
+                onClick={handleUndo}
+                disabled={!(undoMap[project.id]?.length > 0)}
+                title="Deshacer (Ctrl+Z)"
+              >
+                <ActionSvg name="undo" size={14} />
+              </button>
+              <button
+                className="top-btn"
+                onClick={handleRedo}
+                disabled={!(redoMap[project.id]?.length > 0)}
+                title="Rehacer (Ctrl+Y)"
+              >
+                <ActionSvg name="redo" size={14} />
+              </button>
+              <button
+                className="top-btn"
+                onClick={() =>
+                  transformActiveCel((b, w, h) => flipBufferHorizontalClient(b, w, h, selectionBounds))
+                }
+                title="Voltear Horizontalmente"
+              >
+                <ActionSvg name="flipH" size={14} />
+              </button>
+              <button
+                className="top-btn"
+                onClick={() =>
+                  transformActiveCel((b, w, h) => flipBufferVerticalClient(b, w, h, selectionBounds))
+                }
+                title="Voltear Verticalmente"
+              >
+                <ActionSvg name="flipV" size={14} />
+              </button>
+              <button
+                className="top-btn"
+                onClick={() => transformActiveCel((b, w, h) => rotateBuffer90Client(b, w, h, true))}
+                title="Rotar 90°"
+              >
+                <ActionSvg name="rotateCW" size={14} />
+              </button>
+              <button
+                className="top-btn"
+                onClick={() => setShowResizeModal(true)}
+                title="Cambiar tamaño de Sprite o Lienzo"
+              >
+                <ActionSvg name="canvas" size={14} />
+                <span>{project.width}×{project.height}</span>
+              </button>
+              <button
+                className="top-btn"
+                onClick={() => setShowFxModal(true)}
+                title="Efectos Pixel Art: Contorno 1px, Sombra Paralela, HSB"
+              >
+                <ActionSvg name="fx" size={14} />
+                <span>FX</span>
+              </button>
+            </div>
+          )}
 
           <div className="btn-cluster">
+            <button
+              type="button"
+              className={`autosave-pill-badge ${preferences.autosaveEnabled === false ? 'is-off' : ''}`}
+              onClick={() => setShowPrefsModal(true)}
+              title="Estado de Autoguardado (Clic para configurar intervalo o activar/desactivar)"
+            >
+              {autosaveStatusText}
+            </button>
+
             {liveUpdateInfo?.available && (
               <button
                 className="top-btn top-btn-update-ready"
@@ -2428,10 +2637,10 @@ export const App: React.FC = () => {
             <button
               className="top-btn"
               onClick={() => setShowPrefsModal(true)}
-              title="Personalizar Tema, Colores de Interfaz y Actualizador GitHub"
+              title="Personalizar Tema, Colores de Interfaz, Autoguardado y Actualizador GitHub"
             >
               <ActionSvg name="settings" size={14} />
-              <span>Temas</span>
+              <span>Opciones y Temas</span>
             </button>
 
             {/* COMPACT ARTIST PROFILE & FAVORITES PILL */}
@@ -2449,8 +2658,32 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* 2. CONTEXTUAL SUB-TOOLBAR */}
-      <div className="studio-subtoolbar">
+      {viewMode === 'hub' ? (
+        <StudioHubView
+          profile={profile}
+          recentProjects={recentProjects}
+          palettes={palettes}
+          preferences={preferences}
+          activeProject={project}
+          currentSpriteDataUrl={currentSpriteDataUrl}
+          version={appVersion}
+          onUpdateProfile={(next) => setProfile(next)}
+          onUpdatePreferences={(next) => setPreferences(next)}
+          onOpenWork={(fp) => handleOpenGalleryWork(fp)}
+          onResumeActiveProject={() => setViewMode('editor')}
+          onCreateQuickProject={(params) => handleCreateNewProjectAndOpen(params)}
+          onOpenNewProjectModal={() => setShowNewModal(true)}
+          onOpenFileFromDisk={handleOpenFromDiskDialog}
+          onImportPngFromDisk={handleImportPngDialog}
+          onToggleFavorite={(idOrPath) => handleToggleFavoriteWork(idOrPath)}
+          onDeleteWork={(idOrPath) => handleDeleteGalleryWork(idOrPath)}
+          onOpenPreferencesModal={() => setShowPrefsModal(true)}
+          onOpenGuideModal={() => setShowGuideModal(true)}
+        />
+      ) : (
+        <>
+          {/* 2. CONTEXTUAL SUB-TOOLBAR */}
+          <div className="studio-subtoolbar">
         <div className="subtool-group quick-jump-subtool">
           <span className="subtool-label">Capa:</span>
           <select
@@ -3057,53 +3290,72 @@ export const App: React.FC = () => {
         {/* RIGHT DOCK: TABBED & RESIZABLE INSPECTOR (OR COLLAPSED EAR) */}
         {showRightDock ? (
           <aside className="dock-right" style={{ width: `${rightDockWidth}px` }}>
-            {/* Left Vertical Resizer Handle for Right Dock */}
+            {/* Left Vertical Resizer Handle for Right Dock + Permanent Floating Collapse Pill */}
             <div
               className="dock-vertical-resizer left-edge"
               onMouseDown={() => {
                 isResizingRightRef.current = true;
               }}
               title="Arrastra para agrandar o encoger el panel derecho"
-            />
+            >
+              <button
+                type="button"
+                className="splitter-floating-collapse-btn right-rail-pill"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowRightDock(false);
+                }}
+                title="Colapsar Panel Derecho (▶)"
+              >
+                ▶
+              </button>
+            </div>
 
             {/* TOP TABS FOR RIGHT DOCK (Save sections into tabs!) */}
             <div className="dock-tabs-header">
               <button
                 type="button"
-                className="dock-collapse-icon-btn"
+                className="dock-collapse-icon-btn pinned-collapse-btn"
                 onClick={() => setShowRightDock(false)}
-                title="Guardar / Ocultar Panel Derecho para ampliar el lienzo"
+                title="Colapsar / Ocultar Panel Derecho (Siempre accesible aunque encogas la sección)"
               >
                 ▶
               </button>
-              <button
-                type="button"
-                className={`dock-tab-btn ${rightDockTab === 'preview' ? 'active' : ''}`}
-                onClick={() => setRightDockTab('preview')}
-              >
-                ▶ Previa
-              </button>
-              <button
-                type="button"
-                className={`dock-tab-btn ${rightDockTab === 'tags' ? 'active' : ''}`}
-                onClick={() => setRightDockTab('tags')}
-              >
-                🎬 Clips
-              </button>
-              <button
-                type="button"
-                className={`dock-tab-btn ${rightDockTab === 'slices' ? 'active' : ''}`}
-                onClick={() => setRightDockTab('slices')}
-              >
-                ⊞ Hitbox
-              </button>
-              <button
-                type="button"
-                className={`dock-tab-btn ${rightDockTab === 'profile' ? 'active' : ''}`}
-                onClick={() => setRightDockTab('profile')}
-              >
-                ♥ Galería
-              </button>
+              <div className="dock-tabs-scroll-strip">
+                <button
+                  type="button"
+                  className={`dock-tab-btn ${rightDockTab === 'preview' ? 'active' : ''}`}
+                  onClick={() => setRightDockTab('preview')}
+                  title="Vista Previa Animada y Papel Cebolla"
+                >
+                  ▶ <span className="dock-tab-label">Previa</span>
+                </button>
+                <button
+                  type="button"
+                  className={`dock-tab-btn ${rightDockTab === 'tags' ? 'active' : ''}`}
+                  onClick={() => setRightDockTab('tags')}
+                  title="Clips y Etiquetas de Animación"
+                >
+                  🎬 <span className="dock-tab-label">Clips</span>
+                </button>
+                <button
+                  type="button"
+                  className={`dock-tab-btn ${rightDockTab === 'slices' ? 'active' : ''}`}
+                  onClick={() => setRightDockTab('slices')}
+                  title="Slices y Hitboxes"
+                >
+                  ⊞ <span className="dock-tab-label">Hitbox</span>
+                </button>
+                <button
+                  type="button"
+                  className={`dock-tab-btn ${rightDockTab === 'profile' ? 'active' : ''}`}
+                  onClick={() => setRightDockTab('profile')}
+                  title="Galería Rápida de Mis Trabajos"
+                >
+                  ♥ <span className="dock-tab-label">Galería</span>
+                </button>
+              </div>
             </div>
 
             <div className="dock-content-body">
@@ -3438,6 +3690,18 @@ export const App: React.FC = () => {
             title="Arrastra para agrandar o encoger la sección inferior"
           >
             <span className="resize-grip-bar" />
+            <button
+              type="button"
+              className="splitter-floating-collapse-btn bottom-rail-pill"
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setBottomDockCollapsed(true);
+              }}
+              title="Colapsar Panel Inferior (▾)"
+            >
+              ▾
+            </button>
           </div>
         )}
 
@@ -4086,6 +4350,8 @@ export const App: React.FC = () => {
           </div>
         )}
       </section>
+      </>
+      )}
 
       {/* MODALS */}
       {showProfileModal && (
@@ -4114,15 +4380,7 @@ export const App: React.FC = () => {
         <NewProjectModal
           palettes={palettes}
           onClose={() => setShowNewModal(false)}
-          onCreate={async (params) => {
-            const created = await api.newProject(params);
-            setProjects((prev) => [...prev, created]);
-            setActiveTabIdx(projects.length);
-            setActiveLayerId(choosePreferredDrawingLayerId(created));
-            setActiveFrameIdx(0);
-            setShowNewModal(false);
-            setStatusMessage(`Nuevo proyecto creado: ${created.name} (${created.width}×${created.height} px)`);
-          }}
+          onCreate={(params) => handleCreateNewProjectAndOpen(params)}
         />
       )}
 

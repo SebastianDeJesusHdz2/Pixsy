@@ -31,9 +31,10 @@ import {
   generateSpritesheet
 } from '../backend/codecs';
 import { DataStore } from '../backend/datastore';
+import { getAllSampleGalleryWorks } from '../backend/sampleWorks';
 
 function runTests(): void {
-  console.log('Iniciando suite de pruebas automatizadas de Tesela v0.1.1...');
+  console.log('Iniciando suite de pruebas automatizadas de Tesela v0.1.5...');
 
   // 1. Hue-Shifted Shading Ramp Generator
   const ramp = generateShadingRamp('#F05B4F', 7, 18);
@@ -156,12 +157,19 @@ function runTests(): void {
   const extractedColors = extractPaletteFromProject(knightProj);
   assert.ok(extractedColors.length >= 8, 'Debe extraer los colores únicos usados en los cels del proyecto');
 
-  // 10. Atomic DataStore & PNG Import
+  // 10. Atomic DataStore, 6 Sample Works Seeding & PNG Import (v0.1.5)
+  const sampleWorks = getAllSampleGalleryWorks();
+  assert.strictEqual(sampleWorks.length, 6, 'Debe generar las 6 obras complejas de la colección inicial');
+  assert.ok(sampleWorks.some((w) => w.width === 128 && w.height === 80), 'Debe incluir el escenario panorámico 128x80');
+  assert.ok(sampleWorks.some((w) => w.width === 64 && w.height === 64), 'Debe incluir obras 64x64 de múltiples capas');
+
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tesela-test-'));
   try {
     const store = new DataStore(tmpDir);
     const ws = store.loadWorkspace();
-    assert.strictEqual(ws.activeProject.name, 'Guardián de Tesela');
+    assert.ok(ws.recentProjects.length >= 6, 'El DataStore debe inicializar las 6 obras en la galería local');
+    assert.strictEqual(ws.preferences.openHubOnStartup, true, 'Debe abrir en el Centro de Trabajos al inicio');
+    assert.strictEqual(ws.preferences.autosaveEnabled, true, 'El autoguardado debe estar activo por defecto');
 
     const blank = createBlankProject('Prueba Guardado', 24, 24);
     const firstKey = celKey(blank.layers[0].id, blank.frames[0].id);

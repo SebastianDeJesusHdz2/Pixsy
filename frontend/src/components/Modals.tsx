@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../api';
 import {
   PalettePreset,
+  SavedUserTheme,
   SpriteProject,
   SpritesheetExportOptions,
   SpritesheetLayout,
   UpdateStatus,
   WorkspacePreferences
 } from '../types';
+import { ALL_CANVAS_SIZE_PRESETS, CanvasSizePreset } from './StudioHubView';
 
 interface NewProjectModalProps {
   palettes: PalettePreset[];
@@ -27,74 +29,113 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
   onClose,
   onCreate
 }) => {
-  const [name, setName] = useState('Nuevo Sprite');
+  const [name, setName] = useState('Nuevo Sprite o Pixel Art');
   const [width, setWidth] = useState(32);
   const [height, setHeight] = useState(32);
+  const [sizeCategory, setSizeCategory] = useState<'all' | CanvasSizePreset['category']>('all');
   const [paletteId, setPaletteId] = useState(palettes[0]?.id || 'tesela-32');
   const [bgType, setBgType] = useState<'transparent' | 'solid'>('transparent');
   const [bgColor, setBgColor] = useState('#181C26');
   const [template, setTemplate] = useState<'blank' | 'guardian'>('blank');
 
-  const presets = [
-    { label: '16×16 · Icono / Tile', w: 16, h: 16 },
-    { label: '24×24 · Objeto RPG', w: 24, h: 24 },
-    { label: '32×32 · Personaje Estándar', w: 32, h: 32 },
-    { label: '48×48 · Tile Isométrico', w: 48, h: 48 },
-    { label: '64×64 · Retrato / Jefe', w: 64, h: 64 },
-    { label: '128×128 · Escena Completa', w: 128, h: 128 }
-  ];
+  const filteredPresets =
+    sizeCategory === 'all'
+      ? ALL_CANVAS_SIZE_PRESETS
+      : ALL_CANVAS_SIZE_PRESETS.filter((p) => p.category === sizeCategory);
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-card modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Crear Nuevo Sprite</h3>
+          <h3>Crear Nuevo Sprite o Ilustración Pixel Art</h3>
           <button className="btn-icon" onClick={onClose} title="Cerrar">✕</button>
         </div>
         <div className="modal-body">
-          <div className="form-row">
-            <label>Plantilla Inicial</label>
-            <div className="segmented-group">
-              <button
-                type="button"
-                className={template === 'blank' ? 'active' : ''}
-                onClick={() => setTemplate('blank')}
-              >
-                Lienzo en Blanco
-              </button>
-              <button
-                type="button"
-                className={template === 'guardian' ? 'active' : ''}
-                onClick={() => {
-                  setTemplate('guardian');
-                  setName('Guardián de Tesela');
-                  setWidth(32);
-                  setHeight(32);
-                }}
-              >
-                Guardián Animado (Demo 6 Frames)
-              </button>
+          <div className="form-grid-2">
+            <div className="form-row">
+              <label>Nombre del Trabajo</label>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ej. Caballero_Run o Paisaje_Cyberpunk"
+              />
             </div>
-          </div>
 
-          <div className="form-row">
-            <label>Nombre del Sprite</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ej. Caballero_Run"
-            />
+            <div className="form-row">
+              <label>Plantilla Inicial</label>
+              <div className="segmented-group">
+                <button
+                  type="button"
+                  className={template === 'blank' ? 'active' : ''}
+                  onClick={() => setTemplate('blank')}
+                >
+                  Lienzo en Blanco
+                </button>
+                <button
+                  type="button"
+                  className={template === 'guardian' ? 'active' : ''}
+                  onClick={() => {
+                    setTemplate('guardian');
+                    setName('Guardián de Tesela');
+                    setWidth(32);
+                    setHeight(32);
+                  }}
+                >
+                  Guardián Animado (Demo 6 Frames)
+                </button>
+              </div>
+            </div>
           </div>
 
           {template === 'blank' && (
             <>
               <div className="form-row">
-                <label>Tamaños Rápidos</label>
-                <div className="preset-grid">
-                  {presets.map((p) => (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' }}>
+                  <label style={{ marginBottom: 0 }}>Catálogo Completo de Tamaños de Sprites y Pixel Art ({ALL_CANVAS_SIZE_PRESETS.length} formatos)</label>
+                  <div className="hub-cat-pills">
                     <button
-                      key={p.label}
+                      type="button"
+                      className={`hub-cat-pill ${sizeCategory === 'all' ? 'active' : ''}`}
+                      onClick={() => setSizeCategory('all')}
+                    >
+                      Todos
+                    </button>
+                    <button
+                      type="button"
+                      className={`hub-cat-pill ${sizeCategory === 'micro' ? 'active' : ''}`}
+                      onClick={() => setSizeCategory('micro')}
+                    >
+                      Micro / Iconos
+                    </button>
+                    <button
+                      type="button"
+                      className={`hub-cat-pill ${sizeCategory === 'sprite' ? 'active' : ''}`}
+                      onClick={() => setSizeCategory('sprite')}
+                    >
+                      Sprites Personajes
+                    </button>
+                    <button
+                      type="button"
+                      className={`hub-cat-pill ${sizeCategory === 'tile' ? 'active' : ''}`}
+                      onClick={() => setSizeCategory('tile')}
+                    >
+                      Tiles & Isométrico
+                    </button>
+                    <button
+                      type="button"
+                      className={`hub-cat-pill ${sizeCategory === 'pixelart' ? 'active' : ''}`}
+                      onClick={() => setSizeCategory('pixelart')}
+                    >
+                      Escenas & Pixel Art HD
+                    </button>
+                  </div>
+                </div>
+
+                <div className="preset-grid preset-grid-scroll">
+                  {filteredPresets.map((p) => (
+                    <button
+                      key={`${p.label}-${p.w}x${p.h}`}
                       type="button"
                       className={`preset-chip ${width === p.w && height === p.h ? 'active' : ''}`}
                       onClick={() => {
@@ -102,32 +143,46 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
                         setHeight(p.h);
                       }}
                     >
-                      {p.label}
+                      <strong>{p.label}</strong> · {p.subtitle}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="form-grid-2">
+              <div className="form-grid-2" style={{ alignItems: 'flex-end' }}>
                 <div className="form-row">
-                  <label>Ancho (px)</label>
+                  <label>Ancho Personalizado (1 – 1024 px)</label>
                   <input
                     type="number"
                     min={1}
-                    max={512}
+                    max={1024}
                     value={width}
-                    onChange={(e) => setWidth(Math.max(1, Math.min(512, Number(e.target.value) || 1)))}
+                    onChange={(e) => setWidth(Math.max(1, Math.min(1024, Number(e.target.value) || 1)))}
                   />
                 </div>
                 <div className="form-row">
-                  <label>Alto (px)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={512}
-                    value={height}
-                    onChange={(e) => setHeight(Math.max(1, Math.min(512, Number(e.target.value) || 1)))}
-                  />
+                  <label>Alto Personalizado (1 – 1024 px)</label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <input
+                      type="number"
+                      min={1}
+                      max={1024}
+                      value={height}
+                      style={{ flex: 1 }}
+                      onChange={(e) => setHeight(Math.max(1, Math.min(1024, Number(e.target.value) || 1)))}
+                    />
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => {
+                        setWidth(height);
+                        setHeight(width);
+                      }}
+                      title="Intercambiar orientación Horizontal ↔ Vertical"
+                    >
+                      ⇄ {width}×{height}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -180,7 +235,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
               })
             }
           >
-            Crear Sprite
+            Crear Lienzo ({width}×{height} px)
           </button>
         </div>
       </div>
@@ -920,6 +975,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
     currentVersion: version,
     latestVersion: version
   });
+  const [newThemeName, setNewThemeName] = useState('Mi Tema Personal');
 
   const handleCheckUpdates = async () => {
     setUpdateStatus((prev) => ({ ...prev, checking: true }));
@@ -933,29 +989,63 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
     { label: 'Verde Jade', hex: '#10B981' },
     { label: 'Coral Intenso', hex: '#F43F5E' },
     { label: 'Violeta Indie', hex: '#A855F7' },
-    { label: 'Rosa Neón', hex: '#EC4899' }
+    { label: 'Rosa Neón', hex: '#EC4899' },
+    { label: 'Oro Real', hex: '#EAB308' },
+    { label: 'Lima Cibernético', hex: '#84CC16' },
+    { label: 'Turquesa Abisal', hex: '#06B6D4' },
+    { label: 'Naranja Magma', hex: '#F97316' }
   ];
 
   const checkerPresets = [
     { label: 'Oscuro Studio', a: '#1E222D', b: '#151821' },
     { label: 'Grafito Neutro', a: '#2A2A2A', b: '#1F1F1F' },
     { label: 'Clásico Claro', a: '#CCCCCC', b: '#999999' },
-    { label: 'Cobalto Suave', a: '#19253D', b: '#101829' }
+    { label: 'Cobalto Suave', a: '#19253D', b: '#101829' },
+    { label: 'Jade Profundo', a: '#112520', b: '#0B1714' },
+    { label: 'Vino Nocturno', a: '#2A141D', b: '#1C0D13' }
   ];
+
+  const currentCustomColors = {
+    enabled: Boolean(preferences.customThemeColors?.enabled),
+    accent: preferences.customThemeColors?.accent || preferences.accentColor || '#F59E0B',
+    accentSecondary: preferences.customThemeColors?.accentSecondary || '#38BDF8',
+    bgDeep: preferences.customThemeColors?.bgDeep || '#0B0D13',
+    bgPanel: preferences.customThemeColors?.bgPanel || '#131722',
+    bgPanelAlt: preferences.customThemeColors?.bgPanelAlt || '#191E2B',
+    bgCanvas: preferences.customThemeColors?.bgCanvas || '#0E1017',
+    borderStrong: preferences.customThemeColors?.borderStrong || '#36405A',
+    textMain: preferences.customThemeColors?.textMain || '#EDF2FF'
+  };
+
+  const handleSaveCustomTheme = () => {
+    const entry: SavedUserTheme = {
+      id: `user-theme-${Date.now()}`,
+      name: newThemeName.trim() || `Tema ${(preferences.savedUserThemes?.length || 0) + 1}`,
+      colors: {
+        ...currentCustomColors,
+        enabled: true
+      }
+    };
+    onUpdatePreferences({
+      ...preferences,
+      customThemeColors: entry.colors,
+      savedUserThemes: [...(preferences.savedUserThemes || []), entry]
+    });
+  };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Personalización del Estudio, Lienzo y Actualizador · Tesela v{version}</h3>
+          <h3>Opciones del Estudio, Autoguardado, Temas de Color y Actualizador · Tesela v{version}</h3>
           <button className="btn-icon" onClick={onClose}>✕</button>
         </div>
         <div className="modal-body">
           <div className="form-grid-2">
             <div className="fx-section">
-              <h4>1. Tema Visual y Color de Acento</h4>
+              <h4>1. Temas del Estudio y Laboratorio de Color UI</h4>
               <div className="form-row">
-                <label>Tema General del Estudio (7 Estilos)</label>
+                <label>Tema General del Estudio (10 Estilos Integrados)</label>
                 <select
                   value={preferences.theme}
                   onChange={(e) =>
@@ -965,18 +1055,21 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                     })
                   }
                 >
-                  <option value="obsidian">Obsidiana Studio (Oscuro Cálido)</option>
-                  <option value="graphite">Grafito Técnico (Gris Neutro)</option>
-                  <option value="midnight">Medianoche Cobalto (Azul Profundo)</option>
-                  <option value="jade-forest">Bosque Jade (Esmeralda Nocturno)</option>
-                  <option value="nebula-violet">Nebulosa Violeta (Indie Synth)</option>
-                  <option value="daylight-ivory">Marfil Claro (Modo Día Luminoso)</option>
-                  <option value="amber-crt">Ámbar Retro CRT</option>
+                  <option value="obsidian">1. Obsidiana Studio (Oscuro Cálido)</option>
+                  <option value="graphite">2. Grafito Técnico (Gris Neutro)</option>
+                  <option value="midnight">3. Medianoche Cobalto (Azul Profundo)</option>
+                  <option value="jade-forest">4. Bosque Jade (Esmeralda Nocturno)</option>
+                  <option value="nebula-violet">5. Nebulosa Violeta (Indie Synth)</option>
+                  <option value="crimson-moon">6. Luna Carmesí (Rojo Gótico / Rubí)</option>
+                  <option value="abyssal-ocean">7. Océano Abisal (Turquesa Marino)</option>
+                  <option value="espresso-warm">8. Espresso Cálido (Sepia / Café)</option>
+                  <option value="daylight-ivory">9. Marfil Claro (Modo Día Luminoso)</option>
+                  <option value="amber-crt">10. Ámbar Retro CRT (Fósforo Clásico)</option>
                 </select>
               </div>
 
               <div className="form-row" style={{ marginTop: '10px' }}>
-                <label>Color de Acento Personalizado</label>
+                <label>Color de Acento Rápido (10 Presets + Selector Libre)</label>
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
                   {accentPresets.map((ac) => (
                     <button
@@ -989,7 +1082,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       onClick={() =>
                         onUpdatePreferences({
                           ...preferences,
-                          accentColor: ac.hex
+                          accentColor: ac.hex,
+                          customThemeColors: preferences.customThemeColors
+                            ? { ...preferences.customThemeColors, accent: ac.hex }
+                            : undefined
                         })
                       }
                       title={ac.label}
@@ -1001,7 +1097,10 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                     onChange={(e) =>
                       onUpdatePreferences({
                         ...preferences,
-                        accentColor: e.target.value.toUpperCase()
+                        accentColor: e.target.value.toUpperCase(),
+                        customThemeColors: preferences.customThemeColors
+                          ? { ...preferences.customThemeColors, accent: e.target.value.toUpperCase() }
+                          : undefined
                       })
                     }
                     title="Elegir cualquier color de acento personalizado"
@@ -1018,91 +1117,429 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       onUpdatePreferences({
                         ...preferences,
                         customThemeColors: {
-                          enabled: e.target.checked,
-                          accent: preferences.customThemeColors?.accent || preferences.accentColor || '#F59E0B',
-                          accentSecondary: preferences.customThemeColors?.accentSecondary || '#38BDF8',
-                          bgPanel: preferences.customThemeColors?.bgPanel || '#131722',
-                          bgCanvas: preferences.customThemeColors?.bgCanvas || '#0E1017',
-                          textMain: preferences.customThemeColors?.textMain || '#EDF2FF'
+                          ...currentCustomColors,
+                          enabled: e.target.checked
                         }
                       })
                     }
                   />
-                  <strong>Paleta de Colores de Interfaz 100% Personalizada</strong>
+                  <strong>Editor Avanzado de 8 Canales de Color de la Interfaz</strong>
                 </label>
 
                 {preferences.customThemeColors?.enabled && (
-                  <div className="custom-ui-colors-grid">
-                    <div>
-                      <small>Fondo Paneles</small>
-                      <input
-                        type="color"
-                        value={preferences.customThemeColors.bgPanel}
-                        onChange={(e) =>
-                          onUpdatePreferences({
-                            ...preferences,
-                            customThemeColors: {
-                              ...preferences.customThemeColors!,
-                              bgPanel: e.target.value
-                            }
-                          })
-                        }
-                      />
+                  <>
+                    <div className="custom-ui-colors-grid eight-channels">
+                      <div>
+                        <small>Fondo Base</small>
+                        <input
+                          type="color"
+                          value={currentCustomColors.bgDeep}
+                          onChange={(e) =>
+                            onUpdatePreferences({
+                              ...preferences,
+                              customThemeColors: {
+                                ...currentCustomColors,
+                                bgDeep: e.target.value
+                              }
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <small>Paneles</small>
+                        <input
+                          type="color"
+                          value={currentCustomColors.bgPanel}
+                          onChange={(e) =>
+                            onUpdatePreferences({
+                              ...preferences,
+                              customThemeColors: {
+                                ...currentCustomColors,
+                                bgPanel: e.target.value
+                              }
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <small>Cabeceras</small>
+                        <input
+                          type="color"
+                          value={currentCustomColors.bgPanelAlt}
+                          onChange={(e) =>
+                            onUpdatePreferences({
+                              ...preferences,
+                              customThemeColors: {
+                                ...currentCustomColors,
+                                bgPanelAlt: e.target.value
+                              }
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <small>Lienzo</small>
+                        <input
+                          type="color"
+                          value={currentCustomColors.bgCanvas}
+                          onChange={(e) =>
+                            onUpdatePreferences({
+                              ...preferences,
+                              customThemeColors: {
+                                ...currentCustomColors,
+                                bgCanvas: e.target.value
+                              }
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <small>Bordes</small>
+                        <input
+                          type="color"
+                          value={currentCustomColors.borderStrong}
+                          onChange={(e) =>
+                            onUpdatePreferences({
+                              ...preferences,
+                              customThemeColors: {
+                                ...currentCustomColors,
+                                borderStrong: e.target.value
+                              }
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <small>Acento 1°</small>
+                        <input
+                          type="color"
+                          value={currentCustomColors.accent}
+                          onChange={(e) =>
+                            onUpdatePreferences({
+                              ...preferences,
+                              accentColor: e.target.value.toUpperCase(),
+                              customThemeColors: {
+                                ...currentCustomColors,
+                                accent: e.target.value.toUpperCase()
+                              }
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <small>Acento 2°</small>
+                        <input
+                          type="color"
+                          value={currentCustomColors.accentSecondary}
+                          onChange={(e) =>
+                            onUpdatePreferences({
+                              ...preferences,
+                              customThemeColors: {
+                                ...currentCustomColors,
+                                accentSecondary: e.target.value
+                              }
+                            })
+                          }
+                        />
+                      </div>
+                      <div>
+                        <small>Texto Principal</small>
+                        <input
+                          type="color"
+                          value={currentCustomColors.textMain}
+                          onChange={(e) =>
+                            onUpdatePreferences({
+                              ...preferences,
+                              customThemeColors: {
+                                ...currentCustomColors,
+                                textMain: e.target.value
+                              }
+                            })
+                          }
+                        />
+                      </div>
                     </div>
-                    <div>
-                      <small>Fondo Lienzo</small>
+
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '8px', alignItems: 'center' }}>
                       <input
-                        type="color"
-                        value={preferences.customThemeColors.bgCanvas}
-                        onChange={(e) =>
-                          onUpdatePreferences({
-                            ...preferences,
-                            customThemeColors: {
-                              ...preferences.customThemeColors!,
-                              bgCanvas: e.target.value
-                            }
-                          })
-                        }
+                        type="text"
+                        value={newThemeName}
+                        onChange={(e) => setNewThemeName(e.target.value)}
+                        placeholder="Nombre para guardar tu tema..."
+                        style={{ flex: 1 }}
                       />
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={handleSaveCustomTheme}
+                      >
+                        + Guardar en Mis Temas
+                      </button>
                     </div>
-                    <div>
-                      <small>Acento 2°</small>
-                      <input
-                        type="color"
-                        value={preferences.customThemeColors.accentSecondary}
-                        onChange={(e) =>
-                          onUpdatePreferences({
-                            ...preferences,
-                            customThemeColors: {
-                              ...preferences.customThemeColors!,
-                              accentSecondary: e.target.value
+                  </>
+                )}
+
+                {preferences.savedUserThemes && preferences.savedUserThemes.length > 0 && (
+                  <div className="saved-user-themes-strip" style={{ marginTop: '8px' }}>
+                    <small style={{ display: 'block', marginBottom: '4px', color: 'var(--text-muted)' }}>
+                      Mis Temas Guardados ({preferences.savedUserThemes.length}):
+                    </small>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {preferences.savedUserThemes.map((ut) => (
+                        <div key={ut.id} className="saved-theme-pill">
+                          <button
+                            type="button"
+                            className="saved-theme-apply-btn"
+                            onClick={() =>
+                              onUpdatePreferences({
+                                ...preferences,
+                                accentColor: ut.colors.accent,
+                                customThemeColors: { ...ut.colors, enabled: true }
+                              })
                             }
-                          })
-                        }
-                      />
-                    </div>
-                    <div>
-                      <small>Texto</small>
-                      <input
-                        type="color"
-                        value={preferences.customThemeColors.textMain}
-                        onChange={(e) =>
-                          onUpdatePreferences({
-                            ...preferences,
-                            customThemeColors: {
-                              ...preferences.customThemeColors!,
-                              textMain: e.target.value
+                          >
+                            <span
+                              className="saved-theme-dot"
+                              style={{ backgroundColor: ut.colors.accent }}
+                            />
+                            {ut.name}
+                          </button>
+                          <button
+                            type="button"
+                            className="saved-theme-del-btn"
+                            onClick={() =>
+                              onUpdatePreferences({
+                                ...preferences,
+                                savedUserThemes: preferences.savedUserThemes?.filter((x) => x.id !== ut.id)
+                              })
                             }
-                          })
-                        }
-                      />
+                            title="Eliminar tema personalizado"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
               </div>
 
-              <h4 style={{ marginTop: '14px' }}>2. Comodidad e Interfaz Amigable</h4>
+              <h4 style={{ marginTop: '14px' }}>2. Guardado Automático y Comportamiento al Abrir</h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={preferences.openHubOnStartup !== false}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        openHubOnStartup: e.target.checked
+                      })
+                    }
+                  />
+                  <strong>Abrir siempre en el Centro de Trabajos al iniciar Tesela</strong> (muestra tus proyectos antes de entrar al editor)
+                </label>
+
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={preferences.autosaveEnabled !== false}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        autosaveEnabled: e.target.checked
+                      })
+                    }
+                  />
+                  <strong>Guardar automáticamente mis trabajos en segundo plano</strong> (evita perder avances si olvidas guardar)
+                </label>
+
+                {preferences.autosaveEnabled !== false && (
+                  <div className="form-grid-2" style={{ paddingLeft: '18px' }}>
+                    <div className="form-row">
+                      <label>Intervalo de Autoguardado</label>
+                      <select
+                        value={preferences.autosaveIntervalSec || 15}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            autosaveIntervalSec: Number(e.target.value)
+                          })
+                        }
+                      >
+                        <option value={5}>Cada 5 segundos (Ultra Seguro)</option>
+                        <option value={10}>Cada 10 segundos</option>
+                        <option value={15}>Cada 15 segundos (Recomendado)</option>
+                        <option value={30}>Cada 30 segundos</option>
+                        <option value={60}>Cada 60 segundos</option>
+                      </select>
+                    </div>
+                    <div className="form-row" style={{ justifyContent: 'center' }}>
+                      <label className="checkbox-line">
+                        <input
+                          type="checkbox"
+                          checked={preferences.autosaveOnCloseOrSwitch !== false}
+                          onChange={(e) =>
+                            onUpdatePreferences({
+                              ...preferences,
+                              autosaveOnCloseOrSwitch: e.target.checked
+                            })
+                          }
+                        />
+                        Guardar al cambiar de pestaña o volver al Inicio
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={preferences.autoFitOnOpen !== false}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        autoFitOnOpen: e.target.checked
+                      })
+                    }
+                  />
+                  Encuadrar y ajustar zoom automáticamente al abrir un trabajo
+                </label>
+
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={preferences.confirmBeforeDelete !== false}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        confirmBeforeDelete: e.target.checked
+                      })
+                    }
+                  />
+                  Pedir confirmación antes de eliminar un proyecto de la galería
+                </label>
+              </div>
+            </div>
+
+            <div className="fx-section">
+              <h4>3. Personalización del Lienzo, Cuadrícula e Historial</h4>
+              <div className="form-row">
+                <label>Estilo del Tablero de Ajedrez (Fondo Transparente)</label>
+                <div className="preset-grid" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+                  {checkerPresets.map((cp) => (
+                    <button
+                      key={cp.label}
+                      type="button"
+                      className="preset-chip"
+                      onClick={() =>
+                        onUpdateGridChecker(project.grid.checkerSize || 4, cp.a, cp.b)
+                      }
+                    >
+                      {cp.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="form-grid-2" style={{ marginTop: '8px' }}>
+                <div className="form-row">
+                  <label>Tamaño de Cuadro (px)</label>
+                  <select
+                    value={project.grid.checkerSize || 4}
+                    onChange={(e) =>
+                      onUpdateGridChecker(
+                        Number(e.target.value),
+                        project.grid.checkerColorA,
+                        project.grid.checkerColorB
+                      )
+                    }
+                  >
+                    <option value={1}>1×1 px</option>
+                    <option value={2}>2×2 px</option>
+                    <option value={4}>4×4 px (Estándar)</option>
+                    <option value={8}>8×8 px</option>
+                    <option value={16}>16×16 px</option>
+                  </select>
+                </div>
+                <div className="form-row">
+                  <label>Colores A / B del Tablero y Cuadrícula</label>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <input
+                      type="color"
+                      value={project.grid.checkerColorA || '#1E222D'}
+                      onChange={(e) =>
+                        onUpdateGridChecker(
+                          project.grid.checkerSize || 4,
+                          e.target.value,
+                          project.grid.checkerColorB
+                        )
+                      }
+                      title="Color A del tablero transparente"
+                    />
+                    <input
+                      type="color"
+                      value={project.grid.checkerColorB || '#151821'}
+                      onChange={(e) =>
+                        onUpdateGridChecker(
+                          project.grid.checkerSize || 4,
+                          project.grid.checkerColorA,
+                          e.target.value
+                        )
+                      }
+                      title="Color B del tablero transparente"
+                    />
+                    <input
+                      type="color"
+                      value={preferences.gridColorOverride || '#38BDF8'}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          gridColorOverride: e.target.value
+                        })
+                      }
+                      title="Color de línea de la cuadrícula de píxeles"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="form-grid-2" style={{ marginTop: '8px' }}>
+                <div className="form-row">
+                  <label>Capacidad de Historial (Ctrl+Z)</label>
+                  <select
+                    value={preferences.maxUndoSteps || 60}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        maxUndoSteps: Number(e.target.value)
+                      })
+                    }
+                  >
+                    <option value={30}>30 pasos (Ligero)</option>
+                    <option value={60}>60 pasos (Estándar)</option>
+                    <option value={100}>100 pasos (Extendido)</option>
+                    <option value={150}>150 pasos (Máximo)</option>
+                  </select>
+                </div>
+                <div className="form-row" style={{ justifyContent: 'flex-end' }}>
+                  <label className="checkbox-line">
+                    <input
+                      type="checkbox"
+                      checked={preferences.pixelPerfectDefault}
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          pixelPerfectDefault: e.target.checked
+                        })
+                      }
+                    />
+                    Trazo Pixel-Perfect por defecto
+                  </label>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
                 <label className="checkbox-line">
                   <input
                     type="checkbox"
@@ -1142,94 +1579,11 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                   />
                   Mostrar cruz guía de precisión (Crosshair) sobre el lienzo
                 </label>
-                <label className="checkbox-line">
-                  <input
-                    type="checkbox"
-                    checked={preferences.pixelPerfectDefault}
-                    onChange={(e) =>
-                      onUpdatePreferences({
-                        ...preferences,
-                        pixelPerfectDefault: e.target.checked
-                      })
-                    }
-                  />
-                  Activar trazo Pixel-Perfect por defecto
-                </label>
               </div>
-            </div>
 
-            <div className="fx-section">
-              <h4>3. Personalización del Lienzo (Fondo Transparente)</h4>
+              <h4 style={{ marginTop: '14px' }}>4. Almacenamiento Local Privado y Actualizador GitHub</h4>
               <div className="form-row">
-                <label>Estilo del Tablero de Ajedrez</label>
-                <div className="preset-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-                  {checkerPresets.map((cp) => (
-                    <button
-                      key={cp.label}
-                      type="button"
-                      className="preset-chip"
-                      onClick={() =>
-                        onUpdateGridChecker(project.grid.checkerSize || 4, cp.a, cp.b)
-                      }
-                    >
-                      {cp.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="form-grid-2" style={{ marginTop: '8px' }}>
-                <div className="form-row">
-                  <label>Tamaño de Cuadro (px)</label>
-                  <select
-                    value={project.grid.checkerSize || 4}
-                    onChange={(e) =>
-                      onUpdateGridChecker(
-                        Number(e.target.value),
-                        project.grid.checkerColorA,
-                        project.grid.checkerColorB
-                      )
-                    }
-                  >
-                    <option value={1}>1×1 px</option>
-                    <option value={2}>2×2 px</option>
-                    <option value={4}>4×4 px (Estándar)</option>
-                    <option value={8}>8×8 px</option>
-                    <option value={16}>16×16 px</option>
-                  </select>
-                </div>
-                <div className="form-row">
-                  <label>Colores A / B del Tablero</label>
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <input
-                      type="color"
-                      value={project.grid.checkerColorA || '#1E222D'}
-                      onChange={(e) =>
-                        onUpdateGridChecker(
-                          project.grid.checkerSize || 4,
-                          e.target.value,
-                          project.grid.checkerColorB
-                        )
-                      }
-                    />
-                    <input
-                      type="color"
-                      value={project.grid.checkerColorB || '#151821'}
-                      onChange={(e) =>
-                        onUpdateGridChecker(
-                          project.grid.checkerSize || 4,
-                          project.grid.checkerColorA,
-                          e.target.value
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <h4 style={{ marginTop: '14px' }}>4. Almacenamiento Local y Actualizador GitHub</h4>
-              <div className="form-row">
-                <label>Carpeta de Datos Locales y Autosave</label>
+                <label>Carpeta Local de Proyectos y Autosave (Ignorada en Git)</label>
                 <div className="code-badge">{dataDirectory}</div>
                 <button
                   type="button"
@@ -1237,12 +1591,12 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                   style={{ marginTop: '6px' }}
                   onClick={() => api.openDataFolder()}
                 >
-                  Abrir Carpeta de Datos Locales
+                  Abrir Carpeta de Mis Trabajos Locales
                 </button>
               </div>
 
               <div className="form-row" style={{ marginTop: '12px' }}>
-                <label>Actualizador Conectado a GitHub Releases</label>
+                <label>Actualizador Conectado a GitHub Releases (Windows & Linux)</label>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <button
                     type="button"

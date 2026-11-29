@@ -209,43 +209,45 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
     <aside className="dock-left" style={{ width: `${width}px` }}>
       {/* TOP DOCK SECTION TABS BAR (Save sections into tabs so they never clutter!) */}
       <div className="dock-tabs-header">
+        <div className="dock-tabs-scroll-strip">
+          <button
+            type="button"
+            className={`dock-tab-btn ${activeTab === 'color' ? 'active' : ''}`}
+            onClick={() => onChangeTab('color')}
+            title="Ver Selector de Color 2D"
+          >
+            🎨 <span className="dock-tab-label">Color</span>
+          </button>
+          <button
+            type="button"
+            className={`dock-tab-btn ${activeTab === 'palette' ? 'active' : ''}`}
+            onClick={() => onChangeTab('palette')}
+            title="Ver Paleta Completa"
+          >
+            ▦ <span className="dock-tab-label">Paleta</span>
+          </button>
+          <button
+            type="button"
+            className={`dock-tab-btn ${activeTab === 'ramps' ? 'active' : ''}`}
+            onClick={() => onChangeTab('ramps')}
+            title="Ver Rampas de Sombreado"
+          >
+            ◐ <span className="dock-tab-label">Rampas</span>
+          </button>
+          <button
+            type="button"
+            className={`dock-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
+            onClick={() => onChangeTab('all')}
+            title="Ver todas las secciones apiladas (con opción de plegar cada una)"
+          >
+            ⊞ <span className="dock-tab-label">Todo</span>
+          </button>
+        </div>
         <button
           type="button"
-          className={`dock-tab-btn ${activeTab === 'color' ? 'active' : ''}`}
-          onClick={() => onChangeTab('color')}
-          title="Ver Selector de Color 2D"
-        >
-          🎨 Color
-        </button>
-        <button
-          type="button"
-          className={`dock-tab-btn ${activeTab === 'palette' ? 'active' : ''}`}
-          onClick={() => onChangeTab('palette')}
-          title="Ver Paleta Completa"
-        >
-          ▦ Paleta
-        </button>
-        <button
-          type="button"
-          className={`dock-tab-btn ${activeTab === 'ramps' ? 'active' : ''}`}
-          onClick={() => onChangeTab('ramps')}
-          title="Ver Rampas de Sombreado"
-        >
-          ◐ Rampas
-        </button>
-        <button
-          type="button"
-          className={`dock-tab-btn ${activeTab === 'all' ? 'active' : ''}`}
-          onClick={() => onChangeTab('all')}
-          title="Ver todas las secciones apiladas (con opción de plegar cada una)"
-        >
-          ⊞ Todo
-        </button>
-        <button
-          type="button"
-          className="dock-collapse-icon-btn"
+          className="dock-collapse-icon-btn pinned-collapse-btn"
           onClick={onCollapseDock}
-          title="Guardar / Ocultar Panel Izquierdo para ampliar el lienzo"
+          title="Colapsar / Ocultar Panel Izquierdo (Siempre accesible aunque encogas la sección)"
         >
           ◀
         </button>
@@ -776,12 +778,25 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
         )}
       </div>
 
-      {/* RIGHT VERTICAL RESIZE HANDLE FOR LEFT DOCK */}
+      {/* RIGHT VERTICAL RESIZE HANDLE FOR LEFT DOCK + PERMANENT FLOATING COLLAPSE PILL */}
       <div
         className="dock-vertical-resizer right-edge"
         onMouseDown={onStartResizeWidth}
         title="Arrastra para agrandar o encoger el panel izquierdo"
-      />
+      >
+        <button
+          type="button"
+          className="splitter-floating-collapse-btn left-rail-pill"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onCollapseDock();
+          }}
+          title="Colapsar Panel Izquierdo (◀)"
+        >
+          ◀
+        </button>
+      </div>
     </aside>
   );
 };

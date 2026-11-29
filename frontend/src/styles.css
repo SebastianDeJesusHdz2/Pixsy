@@ -3018,3 +3018,748 @@ body,
   font-size: 10px;
   color: var(--text-muted);
 }
+
+/* ==========================================================================
+   V0.1.5: 10 STUDIO THEMES, PINNED COLLAPSE RAILS, STARTUP WORKS HUB & ARTIST STUDIO
+   ========================================================================== */
+
+.theme-crimson-moon {
+  --bg-deep: #11080c;
+  --bg-panel: #1b0e14;
+  --bg-panel-alt: #25131c;
+  --bg-elevated: #311925;
+  --bg-canvas: #0d0609;
+  --border-subtle: #351a26;
+  --border-strong: #54283b;
+  --text-main: #ffeef4;
+  --text-muted: #c28ea3;
+  --accent: #f43f5e;
+  --accent-hover: #fb7185;
+  --accent-cyan: #f59e0b;
+  --accent-emerald: #10b981;
+}
+
+.theme-abyssal-ocean {
+  --bg-deep: #061017;
+  --bg-panel: #0b1a24;
+  --bg-panel-alt: #102432;
+  --bg-elevated: #173144;
+  --bg-canvas: #040c12;
+  --border-subtle: #193549;
+  --border-strong: #27516e;
+  --text-main: #e6f8ff;
+  --text-muted: #82b3cc;
+  --accent: #06b6d4;
+  --accent-hover: #22d3ee;
+  --accent-cyan: #38bdf8;
+  --accent-emerald: #34d399;
+}
+
+.theme-espresso-warm {
+  --bg-deep: #14100d;
+  --bg-panel: #1f1914;
+  --bg-panel-alt: #2a211b;
+  --bg-elevated: #382c24;
+  --bg-canvas: #100c0a;
+  --border-subtle: #3b2e25;
+  --border-strong: #594537;
+  --text-main: #f7efe8;
+  --text-muted: #bba696;
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --accent-cyan: #fb923c;
+  --accent-emerald: #34d399;
+}
+
+/* FIXED COLLAPSIBLE DOCK TABS & SPLITTER RAIL FLOATING COLLAPSE PILLS */
+.dock-tabs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 2px 4px;
+  gap: 3px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.dock-tabs-scroll-strip {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dock-tabs-scroll-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.dock-tabs-scroll-strip .dock-tab-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 3px 4px;
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pinned-collapse-btn {
+  width: 24px !important;
+  min-width: 24px !important;
+  height: 24px !important;
+  flex: 0 0 24px !important;
+  background: var(--bg-elevated) !important;
+  color: var(--accent) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 5px;
+  font-weight: 900;
+  z-index: 5;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.pinned-collapse-btn:hover {
+  background: var(--accent) !important;
+  color: #0b0d13 !important;
+  border-color: var(--accent) !important;
+}
+
+/* PERMANENT FLOATING COLLAPSE PILL ON SPLITTER RAILS */
+.dock-vertical-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+  z-index: 30;
+  background: transparent;
+  transition: background 0.12s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splitter-floating-collapse-btn {
+  position: absolute;
+  width: 16px;
+  height: 36px;
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  z-index: 35;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  opacity: 0.85;
+  transition: all 0.12s;
+}
+
+.splitter-floating-collapse-btn:hover {
+  opacity: 1;
+  background: var(--accent);
+  color: #0b0d13;
+  border-color: var(--accent);
+  transform: scale(1.08);
+}
+
+.left-rail-pill {
+  right: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.right-rail-pill {
+  left: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.bottom-rail-pill {
+  position: absolute;
+  right: 115px;
+  top: -7px;
+  width: 28px;
+  height: 14px;
+  font-size: 9px;
+}
+
+/* TOPBAR HUB SWITCH & AUTOSAVE PILL BADGE */
+.top-btn-hub-switch {
+  background: var(--bg-elevated) !important;
+  border-color: var(--accent) !important;
+  color: var(--accent) !important;
+  font-weight: 800 !important;
+}
+
+.top-btn-hub-switch.active-hub {
+  background: var(--accent) !important;
+  color: #0b0d13 !important;
+}
+
+.autosave-pill-badge {
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--accent-emerald);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 14px;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.autosave-pill-badge.is-off {
+  background: rgba(244, 63, 94, 0.14);
+  color: #f43f5e;
+  border-color: rgba(244, 63, 94, 0.4);
+}
+
+/* SAVED USER THEMES PILLS & 8-CHANNEL GRID */
+.saved-theme-pill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.saved-theme-apply-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  color: var(--text-main);
+  border: none;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.saved-theme-apply-btn:hover {
+  color: var(--accent);
+}
+
+.saved-theme-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.saved-theme-del-btn {
+  background: transparent;
+  color: var(--text-muted);
+  border: none;
+  border-left: 1px solid var(--border-subtle);
+  padding: 3px 6px;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.saved-theme-del-btn:hover {
+  color: #f43f5e;
+}
+
+.preset-grid-scroll {
+  max-height: 175px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* ==========================================================================
+   STARTUP WORKS HUB & ARTIST STUDIO VIEW (StudioHubView)
+   ========================================================================== */
+
+.studio-hub-root {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px 22px;
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.hub-artist-hero {
+  border: 1px solid var(--border-strong);
+  border-left: 5px solid var(--accent);
+  border-radius: 10px;
+  padding: 16px 18px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hub-artist-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.hub-artist-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 280px;
+}
+
+.hub-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.hub-avatar-edit-pill {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  background: var(--bg-elevated);
+  color: var(--accent);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  padding: 1px 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hub-artist-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hub-artist-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hub-artist-title-row h1 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: 0.2px;
+}
+
+.hub-artist-rank-badge {
+  color: #0b0d13;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 12px;
+}
+
+.hub-motto-quote {
+  margin: 0;
+  font-style: italic;
+  color: var(--accent-cyan);
+  font-size: 12px;
+}
+
+.hub-bio-line {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.hub-goal-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(11, 13, 19, 0.55);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 11px;
+  width: fit-content;
+}
+
+.hub-specialty-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.hub-spec-tag {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--accent);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 12px;
+  padding: 1px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.hub-artist-metrics-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.hub-stats-grid {
+  display: flex;
+  gap: 8px;
+}
+
+.hub-stat-box {
+  background: rgba(11, 13, 19, 0.65);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 6px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 78px;
+}
+
+.hub-stat-box strong {
+  font-size: 16px;
+  color: var(--text-main);
+}
+
+.hub-stat-box small {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.hub-stat-box.fav strong {
+  color: #f43f5e;
+}
+
+.hub-hero-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hub-artist-editor-panel {
+  background: rgba(11, 13, 19, 0.78);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.hub-editor-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.hub-tags-editor-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.hub-editable-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  color: var(--accent);
+  border-radius: 12px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hub-editable-tag button {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 10px;
+  padding: 0;
+}
+
+.hub-tag-add-inline {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.hub-tag-add-inline input {
+  width: 140px;
+  padding: 3px 7px !important;
+  font-size: 11px !important;
+}
+
+/* SPLIT WORKSPACE: LEFT GALLERY (63%) + RIGHT LAUNCHPAD (37%) */
+.hub-split-workspace {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.hub-works-column,
+.hub-launchpad-column {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hub-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hub-section-header h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.hub-section-header small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.hub-header-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hub-gallery-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hub-works-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 12px;
+}
+
+.hub-work-card {
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.12s, border-color 0.12s;
+}
+
+.hub-work-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.hub-work-card.is-fav {
+  border-color: rgba(244, 63, 94, 0.55);
+}
+
+.hub-work-thumb-box {
+  position: relative;
+  height: 128px;
+  background: repeating-conic-gradient(#1b1f2a 0% 25%, #13161f 0% 50%) 50% / 14px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  cursor: pointer;
+}
+
+.hub-work-thumb-img {
+  max-width: 100%;
+  max-height: 108px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.hub-anim-pill {
+  position: absolute;
+  bottom: 5px;
+  right: 6px;
+  background: rgba(11, 13, 19, 0.84);
+  color: var(--accent);
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.hub-work-body {
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hub-work-title-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hub-work-title-line strong {
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hub-work-title-line strong:hover {
+  color: var(--accent);
+}
+
+.hub-work-submeta {
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.hub-work-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+/* RIGHT LAUNCHPAD & 21+ CANVAS SIZE PRESETS */
+.hub-quick-create-card {
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hub-cat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hub-cat-pill {
+  background: var(--bg-deep);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hub-cat-pill.active {
+  background: var(--accent);
+  color: #0b0d13;
+  border-color: var(--accent);
+}
+
+.hub-size-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  max-height: 215px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+.hub-size-chip {
+  background: var(--bg-deep);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  cursor: pointer;
+  text-align: left;
+}
+
+.hub-size-chip strong {
+  font-size: 11px;
+  color: var(--accent-cyan);
+}
+
+.hub-size-chip small {
+  font-size: 9.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.hub-size-chip.active {
+  border-color: var(--accent);
+  background: var(--bg-elevated);
+}
+
+.hub-size-chip.active strong {
+  color: var(--accent);
+}
+
+.hub-create-launch-btn {
+  width: 100%;
+  padding: 9px 14px;
+  font-size: 12.5px;
+}
+
+.hub-autosave-card {
+  background: var(--bg-panel-alt);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.hub-autosave-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hub-autosave-suboptions {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+}
+

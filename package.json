@@ -1,8 +1,8 @@
 {
   "name": "tesela",
   "productName": "Tesela",
-  "version": "0.1.3",
-  "description": "Estudio nativo de creación y animación de sprites y pixel art para Windows y Linux, con motor propio de capas, línea de tiempo, papel cebolla, sombreado, modo mosaico y exportación PNG/GIF/Spritesheet.",
+  "version": "0.1.5",
+  "description": "Estudio nativo de creación y animación de sprites y pixel art para Windows y Linux, con Centro de Trabajos al inicio, autoguardado inteligente, motor propio de capas, línea de tiempo, papel cebolla, sombreado, modo mosaico y exportación PNG/GIF/Spritesheet.",
   "main": "dist-backend/backend/main.js",
   "author": "SebastianDeJesusHdz2",
   "license": "MIT",

@@ -16,6 +16,7 @@ import {
   createStarterAnimatedKnightProject
 } from './rasterEngine';
 import { decodePng, exportProjectSinglePng } from './codecs';
+import { getAllSampleGalleryWorks } from './sampleWorks';
 
 export function resolveDefaultDataDirectory(): string {
   if (process.platform === 'win32') {
@@ -30,6 +31,12 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   language: 'es',
   theme: 'obsidian',
   accentColor: '#F59E0B',
+  openHubOnStartup: true,
+  autosaveEnabled: true,
+  autosaveIntervalSec: 15,
+  autosaveOnCloseOrSwitch: true,
+  maxUndoSteps: 50,
+  autoFitOnOpen: true,
   showToolLabels: true,
   showContextualTips: true,
   showCrosshair: false,
@@ -42,17 +49,21 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   defaultCanvasWidth: 32,
   defaultCanvasHeight: 32,
   defaultFps: 10,
-  autosaveIntervalSec: 30,
   pixelPerfectDefault: true,
   confirmBeforeDelete: true
 };
 
 export const DEFAULT_PROFILE: ArtistProfile = {
   displayName: 'Artista Pixel',
-  title: 'Creador de Sprites & Animación 2D',
-  bio: 'Colección personal de sprites, personajes animados y tilesets creados en Tesela.',
+  title: 'Maestro de Sprites & Pixel Art',
+  motto: 'Cada píxel cuenta una historia.',
+  bio: 'Estudio personal de creación de personajes animados, escenas retro y tilesets en Tesela.',
+  specialtyTags: ['Pixel Art', 'Animación 2D', 'Fantasía & Sci-Fi', 'Game Dev'],
+  currentGoal: 'Creando mi colección de sprites y escenas animadas',
   avatarPresetId: 'knight',
-  bannerColor: '#F59E0B'
+  bannerColor: '#F59E0B',
+  bannerSecondaryColor: '#38BDF8',
+  bannerPattern: 'mosaic'
 };
 
 export class DataStore {
@@ -88,34 +99,53 @@ export class DataStore {
     }
   }
 
+  private ensureSampleWorksSeeded(existingRecents: RecentProjectItem[]): RecentProjectItem[] {
+    const sampleWorks = getAllSampleGalleryWorks();
+    const list = [...existingRecents];
+
+    for (const work of sampleWorks) {
+      const fileName = `${work.id}.tesela`;
+      const targetPath = path.join(this.projectsDir, fileName);
+      if (!fs.existsSync(targetPath)) {
+        work.filePath = targetPath;
+        fs.writeFileSync(targetPath, JSON.stringify(work, null, 2), 'utf8');
+      }
+      const alreadyInList = list.some(
+        (r) => r.id === work.id || r.filePath === targetPath
+      );
+      if (!alreadyInList) {
+        list.push({
+          id: work.id,
+          name: work.name,
+          filePath: targetPath,
+          width: work.width,
+          height: work.height,
+          frameCount: work.frames.length,
+          layerCount: work.layers.length,
+          updatedAt: new Date().toISOString(),
+          previewPngBase64: this.buildPreviewBase64(work),
+          favorite: work.id === 'proj-crimson-dragon' || work.id === 'proj-jade-sanctuary' || work.id === 'proj-cyber-samurai'
+        });
+      }
+    }
+    return list;
+  }
+
   public loadWorkspace(): AppWorkspaceData {
     this.ensureDirectories();
     if (!fs.existsSync(this.workspaceFilePath)) {
-      const starter = createStarterAnimatedKnightProject();
-      const starterPath = path.join(this.projectsDir, 'guardian-de-tesela.tesela');
-      starter.filePath = starterPath;
-      fs.writeFileSync(starterPath, JSON.stringify(starter, null, 2), 'utf8');
-
-      const starterItem: RecentProjectItem = {
-        id: starter.id,
-        name: starter.name,
-        filePath: starterPath,
-        width: starter.width,
-        height: starter.height,
-        frameCount: starter.frames.length,
-        layerCount: starter.layers.length,
-        updatedAt: new Date().toISOString(),
-        previewPngBase64: this.buildPreviewBase64(starter),
-        favorite: true
-      };
+      const seededRecents = this.ensureSampleWorksSeeded([]);
+      const allSamples = getAllSampleGalleryWorks();
+      const firstWork = allSamples[0];
+      firstWork.filePath = path.join(this.projectsDir, `${firstWork.id}.tesela`);
 
       const initial: AppWorkspaceData = {
         schemaVersion: 1,
         preferences: { ...DEFAULT_PREFERENCES },
         profile: { ...DEFAULT_PROFILE },
-        recentProjects: [starterItem],
+        recentProjects: seededRecents,
         customPalettes: [],
-        activeProject: starter
+        activeProject: firstWork
       };
       this.saveWorkspace(initial);
       return initial;
@@ -127,32 +157,12 @@ export class DataStore {
       const activeProject =
         parsed.activeProject && parsed.activeProject.width && parsed.activeProject.layers
           ? this.sanitizeProject(parsed.activeProject)
-          : createStarterAnimatedKnightProject();
+          : getAllSampleGalleryWorks()[0];
 
-      let recentProjects = Array.isArray(parsed.recentProjects)
-        ? parsed.recentProjects.slice(0, 30)
+      const rawRecents = Array.isArray(parsed.recentProjects)
+        ? parsed.recentProjects.slice(0, 40)
         : [];
-
-      if (recentProjects.length === 0) {
-        const defaultPath = path.join(this.projectsDir, `${activeProject.id}.tesela`);
-        if (!fs.existsSync(defaultPath)) {
-          fs.writeFileSync(defaultPath, JSON.stringify(activeProject, null, 2), 'utf8');
-        }
-        recentProjects = [
-          {
-            id: activeProject.id,
-            name: activeProject.name,
-            filePath: activeProject.filePath || defaultPath,
-            width: activeProject.width,
-            height: activeProject.height,
-            frameCount: activeProject.frames.length,
-            layerCount: activeProject.layers.length,
-            updatedAt: activeProject.updatedAt || new Date().toISOString(),
-            previewPngBase64: this.buildPreviewBase64(activeProject),
-            favorite: true
-          }
-        ];
-      }
+      const recentProjects = this.ensureSampleWorksSeeded(rawRecents);
 
       return {
         schemaVersion: 1,
@@ -167,9 +177,9 @@ export class DataStore {
         schemaVersion: 1,
         preferences: { ...DEFAULT_PREFERENCES },
         profile: { ...DEFAULT_PROFILE },
-        recentProjects: [],
+        recentProjects: this.ensureSampleWorksSeeded([]),
         customPalettes: [],
-        activeProject: createStarterAnimatedKnightProject()
+        activeProject: getAllSampleGalleryWorks()[0]
       };
       return fallback;
     }

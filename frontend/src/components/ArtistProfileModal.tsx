@@ -330,6 +330,31 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
 
                 <div className="form-grid-2" style={{ marginTop: '8px' }}>
                   <div className="form-row">
+                    <label>Lema Creativo (Cita Personal)</label>
+                    <input
+                      type="text"
+                      value={profile.motto || ''}
+                      onChange={(e) =>
+                        onUpdateProfile({ ...profile, motto: e.target.value })
+                      }
+                      placeholder="Ej. «Cada píxel cuenta una historia.»"
+                    />
+                  </div>
+                  <div className="form-row">
+                    <label>Meta o Proyecto Actual 🎯</label>
+                    <input
+                      type="text"
+                      value={profile.currentGoal || ''}
+                      onChange={(e) =>
+                        onUpdateProfile({ ...profile, currentGoal: e.target.value })
+                      }
+                      placeholder="Ej. Creando personajes y escenarios"
+                    />
+                  </div>
+                </div>
+
+                <div className="form-grid-2" style={{ marginTop: '8px' }}>
+                  <div className="form-row">
                     <label>Biografía o Nota Personal</label>
                     <input
                       type="text"
@@ -340,7 +365,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                     />
                   </div>
                   <div className="form-row">
-                    <label>Color de Insignia de Perfil</label>
+                    <label>Colores y Patrón de Portada</label>
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                       <input
                         type="color"
@@ -351,8 +376,33 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                             bannerColor: e.target.value.toUpperCase()
                           })
                         }
+                        title="Color Primario de Portada"
                       />
-                      <span className="code-badge">{profile.bannerColor || '#F59E0B'}</span>
+                      <input
+                        type="color"
+                        value={profile.bannerSecondaryColor || '#38BDF8'}
+                        onChange={(e) =>
+                          onUpdateProfile({
+                            ...profile,
+                            bannerSecondaryColor: e.target.value.toUpperCase()
+                          })
+                        }
+                        title="Color Secundario de Portada"
+                      />
+                      <select
+                        value={profile.bannerPattern || 'mosaic'}
+                        onChange={(e) =>
+                          onUpdateProfile({
+                            ...profile,
+                            bannerPattern: e.target.value as ArtistProfile['bannerPattern']
+                          })
+                        }
+                      >
+                        <option value="mosaic">Mosaico</option>
+                        <option value="grid">Retícula</option>
+                        <option value="waves">Ondas</option>
+                        <option value="solid">Degradado</option>
+                      </select>
                     </div>
                   </div>
                 </div>
