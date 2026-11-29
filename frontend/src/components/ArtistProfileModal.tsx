@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { api } from '../api';
 import { ArtistProfile, RecentProjectItem, SpriteProject } from '../types';
+import { ImageCropperModal } from './ImageCropperModal';
 
 export const PIXEL_AVATAR_PRESETS: Array<{
   id: string;
@@ -118,10 +119,12 @@ export const PixelAvatarBadge: React.FC<{
   profile: ArtistProfile;
   size?: number;
 }> = ({ profile, size = 36 }) => {
+  const shapeClass = `avatar-shape-${profile.avatarShape || 'circle'}`;
+
   if (profile.avatarDataUrl) {
     return (
       <div
-        className="artist-avatar-frame"
+        className={`artist-avatar-frame ${shapeClass}`}
         style={{
           width: size,
           height: size,
@@ -143,7 +146,7 @@ export const PixelAvatarBadge: React.FC<{
 
   return (
     <div
-      className="artist-avatar-frame"
+      className={`artist-avatar-frame ${shapeClass}`}
       style={{
         width: size,
         height: size,
@@ -202,6 +205,10 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
   const [filterMode, setFilterMode] = useState<'all' | 'favorites' | 'animated'>('all');
   const [search, setSearch] = useState<string>('');
   const [editingProfile, setEditingProfile] = useState<boolean>(false);
+  const [cropperState, setCropperState] = useState<{
+    mode: 'avatar' | 'banner';
+    sourceDataUrl: string;
+  } | null>(null);
 
   const favCount = useMemo(
     () => recentProjects.filter((r) => r.favorite).length,
@@ -227,6 +234,21 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
     });
   }, [recentProjects, filterMode, search]);
 
+  const dimPct = (profile.bannerOverlayDim ?? 42) / 100;
+  const bannerInlineStyle: React.CSSProperties = profile.bannerImageDataUrl
+    ? {
+        borderColor: profile.bannerColor || 'var(--accent)',
+        backgroundImage: `linear-gradient(135deg, rgba(11, 13, 19, ${Math.min(
+          0.92,
+          dimPct + 0.15
+        )}), rgba(11, 13, 19, ${dimPct})), url(${profile.bannerImageDataUrl})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center'
+      }
+    : {
+        borderColor: profile.bannerColor || 'var(--accent)'
+      };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
@@ -236,7 +258,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span>👤</span>
-            <h3>Perfil de Artista y Galería de Mis Trabajos</h3>
+            <h3>Perfil de Artista, Avatar con Recorte, Banner y Galería de Mis Trabajos</h3>
           </div>
           <button className="btn-icon" onClick={onClose} title="Cerrar">
             ✕
@@ -245,14 +267,27 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
 
         <div className="modal-body">
           {/* ARTIST HEADER BANNER */}
-          <div
-            className="artist-banner-card"
-            style={{
-              borderColor: profile.bannerColor || 'var(--accent)'
-            }}
-          >
+          <div className="artist-banner-card" style={bannerInlineStyle}>
             <div className="artist-banner-top">
-              <PixelAvatarBadge profile={profile} size={64} />
+              <div style={{ position: 'relative' }}>
+                <PixelAvatarBadge profile={profile} size={68} />
+                {(profile.avatarSourceDataUrl || profile.avatarDataUrl) && (
+                  <button
+                    type="button"
+                    className="hub-avatar-edit-pill"
+                    onClick={() =>
+                      setCropperState({
+                        mode: 'avatar',
+                        sourceDataUrl:
+                          profile.avatarSourceDataUrl || profile.avatarDataUrl || ''
+                      })
+                    }
+                    title="Elegir qué parte de tu imagen mostrar como Imagen de Perfil"
+                  >
+                    ✂ Recortar
+                  </button>
+                )}
+              </div>
 
               <div className="artist-identity-col">
                 <div className="artist-name-line">
@@ -407,8 +442,78 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                   </div>
                 </div>
 
+                {/* CUSTOM BANNER IMAGE WITH INTERACTIVE CROP */}
                 <div className="form-row" style={{ marginTop: '10px' }}>
-                  <label>Imagen de Perfil (Elige un Avatar Pixel Art, sube una foto o usa tu Sprite)</label>
+                  <label>Imagen Personalizada para el Banner de Portada (Sube cualquier imagen y ajusta qué parte mostrar)</label>
+                  <div className="avatar-picker-row">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={async () => {
+                        const res = await api.pickAvatarImageDialog();
+                        if (res.picked && res.dataUrl) {
+                          setCropperState({
+                            mode: 'banner',
+                            sourceDataUrl: res.dataUrl
+                          });
+                        }
+                      }}
+                    >
+                      🖼 Elegir Imagen de Banner de mi PC...
+                    </button>
+
+                    {(profile.bannerSourceDataUrl || profile.bannerImageDataUrl) && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() =>
+                            setCropperState({
+                              mode: 'banner',
+                              sourceDataUrl:
+                                profile.bannerSourceDataUrl ||
+                                profile.bannerImageDataUrl ||
+                                ''
+                            })
+                          }
+                        >
+                          ✂ Ajustar Encuadre del Banner
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() =>
+                            onUpdateProfile({
+                              ...profile,
+                              bannerImageDataUrl: undefined,
+                              bannerSourceDataUrl: undefined
+                            })
+                          }
+                        >
+                          ✕ Quitar Imagen de Banner
+                        </button>
+                      </>
+                    )}
+
+                    {currentSpriteDataUrl && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() =>
+                          setCropperState({
+                            mode: 'banner',
+                            sourceDataUrl: currentSpriteDataUrl
+                          })
+                        }
+                      >
+                        ✨ Usar Obra Actual como Banner
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="form-row" style={{ marginTop: '10px' }}>
+                  <label>Imagen de Perfil (Elige un Avatar Pixel Art, sube una foto y recorta la parte que quieras mostrar, o usa un Sprite)</label>
                   <div className="avatar-picker-row">
                     {PIXEL_AVATAR_PRESETS.map((av) => (
                       <button
@@ -423,6 +528,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                           onUpdateProfile({
                             ...profile,
                             avatarDataUrl: undefined,
+                            avatarSourceDataUrl: undefined,
                             avatarPresetId: av.id
                           })
                         }
@@ -445,28 +551,44 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                       onClick={async () => {
                         const res = await api.pickAvatarImageDialog();
                         if (res.picked && res.dataUrl) {
-                          onUpdateProfile({
-                            ...profile,
-                            avatarDataUrl: res.dataUrl
+                          setCropperState({
+                            mode: 'avatar',
+                            sourceDataUrl: res.dataUrl
                           });
                         }
                       }}
                     >
-                      📁 Subir Imagen de mi PC...
+                      📁 Subir Imagen y Escoger Recorte...
                     </button>
+
+                    {(profile.avatarSourceDataUrl || profile.avatarDataUrl) && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() =>
+                          setCropperState({
+                            mode: 'avatar',
+                            sourceDataUrl:
+                              profile.avatarSourceDataUrl || profile.avatarDataUrl || ''
+                          })
+                        }
+                      >
+                        ✂ Recortar / Ajustar Avatar Actual
+                      </button>
+                    )}
 
                     {currentSpriteDataUrl && (
                       <button
                         type="button"
                         className="btn-secondary"
                         onClick={() =>
-                          onUpdateProfile({
-                            ...profile,
-                            avatarDataUrl: currentSpriteDataUrl
+                          setCropperState({
+                            mode: 'avatar',
+                            sourceDataUrl: currentSpriteDataUrl
                           })
                         }
                       >
-                        ✨ Usar Sprite Actual ({activeProject.name})
+                        ✨ Recortar Sprite Actual ({activeProject.name})
                       </button>
                     )}
                   </div>
@@ -585,19 +707,34 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                         Abrir
                       </button>
                       {work.previewPngBase64 && (
-                        <button
-                          type="button"
-                          className="btn-mini"
-                          onClick={() =>
-                            onUpdateProfile({
-                              ...profile,
-                              avatarDataUrl: `data:image/png;base64,${work.previewPngBase64}`
-                            })
-                          }
-                          title="Ponerse este sprite como Imagen de Perfil"
-                        >
-                          👤 Avatar
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            className="btn-mini"
+                            onClick={() =>
+                              setCropperState({
+                                mode: 'avatar',
+                                sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
+                              })
+                            }
+                            title="Recortar y usar como Imagen de Perfil"
+                          >
+                            ✂ Avatar
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-mini"
+                            onClick={() =>
+                              setCropperState({
+                                mode: 'banner',
+                                sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
+                              })
+                            }
+                            title="Recortar y usar como Banner de Portada"
+                          >
+                            🖼 Banner
+                          </button>
+                        </>
                       )}
                       <button
                         type="button"
@@ -620,6 +757,40 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
             Cerrar Galería
           </button>
         </div>
+
+        {cropperState && (
+          <ImageCropperModal
+            mode={cropperState.mode}
+            initialSourceDataUrl={cropperState.sourceDataUrl}
+            initialCrop={
+              cropperState.mode === 'avatar' ? profile.avatarCrop : profile.bannerCrop
+            }
+            initialAvatarShape={profile.avatarShape || 'circle'}
+            initialBannerOverlayDim={profile.bannerOverlayDim ?? 42}
+            recentProjects={recentProjects}
+            onApply={(res) => {
+              if (cropperState.mode === 'avatar') {
+                onUpdateProfile({
+                  ...profile,
+                  avatarDataUrl: res.croppedDataUrl,
+                  avatarSourceDataUrl: res.sourceDataUrl,
+                  avatarCrop: res.crop,
+                  avatarShape: res.avatarShape || profile.avatarShape || 'circle'
+                });
+              } else {
+                onUpdateProfile({
+                  ...profile,
+                  bannerImageDataUrl: res.croppedDataUrl,
+                  bannerSourceDataUrl: res.sourceDataUrl,
+                  bannerCrop: res.crop,
+                  bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 42
+                });
+              }
+              setCropperState(null);
+            }}
+            onClose={() => setCropperState(null)}
+          />
+        )}
       </div>
     </div>
   );

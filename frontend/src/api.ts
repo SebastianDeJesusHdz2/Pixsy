@@ -156,7 +156,7 @@ export const api: TeselaBridge = {
       },
       builtInPalettes: BUILT_IN_PALETTES,
       dataDirectory: 'LocalStorage (Modo Web)',
-      version: '0.1.5'
+      version: '0.1.6'
     };
   },
   async saveWorkspace(data) {

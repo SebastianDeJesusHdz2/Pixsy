@@ -283,7 +283,7 @@ export const App: React.FC = () => {
   });
   const [recentProjects, setRecentProjects] = useState<RecentProjectItem[]>([]);
   const [dataDirectory, setDataDirectory] = useState<string>('');
-  const [appVersion, setAppVersion] = useState<string>('0.1.5');
+  const [appVersion, setAppVersion] = useState<string>('0.1.6');
   const [liveUpdateInfo, setLiveUpdateInfo] = useState<UpdateStatus | null>(null);
 
   // View Mode: Startup Works Hub ('hub') vs Pixel Editor ('editor')
@@ -461,7 +461,7 @@ export const App: React.FC = () => {
         if (prefs.bottomDockCollapsed !== undefined) setBottomDockCollapsed(prefs.bottomDockCollapsed);
       }
       setDataDirectory(res.dataDirectory || '');
-      setAppVersion(res.version || '0.1.5');
+      setAppVersion(res.version || '0.1.6');
     });
 
     // Background GitHub Update check
@@ -2667,6 +2667,7 @@ export const App: React.FC = () => {
           activeProject={project}
           currentSpriteDataUrl={currentSpriteDataUrl}
           version={appVersion}
+          liveUpdateInfo={liveUpdateInfo}
           onUpdateProfile={(next) => setProfile(next)}
           onUpdatePreferences={(next) => setPreferences(next)}
           onOpenWork={(fp) => handleOpenGalleryWork(fp)}
@@ -2679,6 +2680,18 @@ export const App: React.FC = () => {
           onDeleteWork={(idOrPath) => handleDeleteGalleryWork(idOrPath)}
           onOpenPreferencesModal={() => setShowPrefsModal(true)}
           onOpenGuideModal={() => setShowGuideModal(true)}
+          onTriggerSelfUpdate={async () => {
+            if (liveUpdateInfo?.downloadUrl) {
+              setStatusMessage(`Descargando actualización v${liveUpdateInfo.latestVersion}...`);
+              const res = await api.installUpdate(liveUpdateInfo.downloadUrl);
+              if (!res.started && res.error) {
+                setStatusMessage(res.error);
+                setShowPrefsModal(true);
+              }
+            } else {
+              setShowPrefsModal(true);
+            }
+          }}
         />
       ) : (
         <>

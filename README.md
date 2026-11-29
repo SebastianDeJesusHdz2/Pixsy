@@ -1,4 +1,4 @@
-# Tesela · Versión 0.1.5
+# Tesela · Versión 0.1.6
 
 **Tesela** es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
 
@@ -24,6 +24,18 @@ A continuación se muestran capturas y animaciones exportadas directamente por l
 | 4 capas · 6 fotogramas · Orbe y runas orbitales | 3 capas · 6 fotogramas · Ciclo de ataque | Exportado con `generateSpritesheet` + Atlas `.json` |
 
 ---
+
+## Novedades de la versión 0.1.6
+
+- **Nuevo Menú de Inicio Rediseñado y 100% Personalizable (`StudioHubView v2`)**:
+  - Navegación moderna por secciones (`🏠 Inicio y Mis Obras`, `✨ Crear Nuevo Lienzo`, `👤 Avatar, Banner y Perfil`, `🎨 Personalizar Menú y Temas` y `⬆ Actualizaciones y Sistema`).
+  - Permite cambiar la disposición del menú entre **Barra Lateral Moderna (*Sidebar*)**, **Cubierta Superior (*Top Deck*)** o **Modo Minimalista**, elegir el tamaño de las tarjetas de obras (*Vitrina Grande*, *Mediano* o *Compacto*), la geometría de bordes (*Suave Redondeado*, *Estudio Técnico* o *Pixel Retro*), personalizar el saludo de bienvenida y activar o desactivar cada bloque de la portada.
+- **Recortador Interactivo para Imagen de Perfil (`ImageCropperModal`)**:
+  - Al subir una imagen desde tu PC o elegir cualquiera de tus sprites, se abre un **lienzo de recorte interactivo** donde puedes **arrastrar la imagen con el ratón y hacer zoom (`0.4x` a `8.0x`)** para escoger exactamente qué parte quieres mostrar como tu **Imagen de Perfil**, además de girarla, voltearla en espejo, elegir filtro *Pixel Art Nítido* o *Foto Suave* y seleccionar la forma del marco (*● Círculo*, *▢ Cuadrado Suave* o *❖ Diamante*).
+- **Banner de Portada con Imagen Personalizada y Encuadre Panorámico**:
+  - Permite colocar **cualquier imagen o ilustración pixel art como Banner de Portada** de tu estudio, recortar y encuadrar qué franja horizontal mostrar y ajustar el nivel de contraste/oscurecimiento (`0%` a `85%`) para que tus textos e insignias luzcan siempre nítidos.
+- **Instalador One-Click para Auto-Actualización Fluida desde GitHub Releases**:
+  - Al pulsar **`⬆ Actualizar`** desde la aplicación, descarga el paquete más reciente de GitHub Releases, actualiza la instalación local automáticamente y reinicia en la nueva versión.
 
 ## Novedades de la versión 0.1.5
 

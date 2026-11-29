@@ -6,7 +6,7 @@ INSTALL_DIR="$HOME/.local/share/Tesela"
 API_URL="https://api.github.com/repos/$REPO/releases/latest"
 
 echo "Consultando GitHub Releases para $REPO..."
-DOWNLOAD_URL="$(curl -fsSL -H "User-Agent: Tesela-Linux-Updater/0.1.5" "$API_URL" \
+DOWNLOAD_URL="$(curl -fsSL -H "User-Agent: Tesela-Linux-Updater/0.1.6" "$API_URL" \
   | grep -Eo 'https://[^"]+\.AppImage' \
   | head -n 1 || true)"
 

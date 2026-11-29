@@ -222,6 +222,16 @@ export interface RecentProjectItem {
   tags?: string[];
 }
 
+export interface ImageCropSettings {
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+  pixelated: boolean;
+  bgColor?: string;
+  rotation?: number;
+  flipH?: boolean;
+}
+
 export interface ArtistProfile {
   displayName: string;
   title: string;
@@ -230,10 +240,17 @@ export interface ArtistProfile {
   specialtyTags?: string[];
   currentGoal?: string;
   avatarDataUrl?: string;
+  avatarSourceDataUrl?: string;
+  avatarShape?: 'circle' | 'rounded' | 'diamond';
+  avatarCrop?: ImageCropSettings;
   avatarPresetId?: string;
   bannerColor?: string;
   bannerSecondaryColor?: string;
   bannerPattern?: 'mosaic' | 'stars' | 'waves' | 'grid' | 'solid';
+  bannerImageDataUrl?: string;
+  bannerSourceDataUrl?: string;
+  bannerCrop?: ImageCropSettings;
+  bannerOverlayDim?: number;
 }
 
 export interface CustomThemeColors {
@@ -249,6 +266,12 @@ export interface CustomThemeColors {
   textMain: string;
 }
 
+export interface SavedUserTheme {
+  id: string;
+  name: string;
+  colors: CustomThemeColors;
+}
+
 export type StudioThemeId =
   | 'obsidian'
   | 'graphite'
@@ -261,14 +284,28 @@ export type StudioThemeId =
   | 'espresso-warm'
   | 'daylight-ivory';
 
+export interface HubVisibleSections {
+  showHeroBanner: boolean;
+  showContinueCard: boolean;
+  showStatsRow: boolean;
+  showQuickFormatStrip: boolean;
+}
+
 export interface WorkspacePreferences {
   language: 'es';
   theme: StudioThemeId;
   accentColor?: string;
   customThemeColors?: CustomThemeColors;
-  savedUserThemes?: CustomThemeColors[];
+  savedUserThemes?: SavedUserTheme[];
   gridColorOverride?: string;
   openHubOnStartup?: boolean;
+  hubLayoutStyle?: 'sidebar' | 'topdeck' | 'minimal';
+  hubCardSize?: 'large' | 'medium' | 'compact';
+  menuBorderRadius?: 'soft' | 'studio' | 'pixel';
+  topbarStyle?: 'pill' | 'classic' | 'compact';
+  hubAmbientGlow?: boolean;
+  customGreeting?: string;
+  hubVisibleSections?: HubVisibleSections;
   autosaveEnabled?: boolean;
   autosaveIntervalSec: number;
   autosaveOnCloseOrSwitch?: boolean;
