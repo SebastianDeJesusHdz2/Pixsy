@@ -33,12 +33,12 @@ function main() {
 
   // 2. Export visual showcase captures (GIF89a & PNG) into assets/showcase/ for the GitHub README
   const slugMap = {
-    'sample-crimson-dragon': { slug: 'dragon-carmesi', scale: 3 },
-    'sample-cyber-samurai': { slug: 'ciber-samurai', scale: 4 },
-    'sample-jade-sanctuary': { slug: 'santuario-jade', scale: 3 },
-    'sample-mecha-titan': { slug: 'mecha-titan', scale: 3 },
-    'sample-astral-sorceress': { slug: 'hechicera-astral', scale: 4 },
-    'starter-knight-tesela': { slug: 'guardian-solar', scale: 5 }
+    'proj-crimson-dragon': { slug: 'dragon-carmesi', scale: 3 },
+    'proj-cyber-samurai': { slug: 'ciber-samurai', scale: 4 },
+    'proj-jade-sanctuary': { slug: 'santuario-jade', scale: 3 },
+    'proj-mecha-titan': { slug: 'mecha-titan', scale: 3 },
+    'proj-astral-sorceress': { slug: 'hechicera-astral', scale: 4 },
+    'proj-guardian-tesela': { slug: 'guardian-solar', scale: 5 }
   };
 
   for (const work of works) {
