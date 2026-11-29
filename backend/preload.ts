@@ -22,6 +22,13 @@ contextBridge.exposeInMainWorld('teselaApi', {
   openProjectByPath: (filePath: string) => ipcRenderer.invoke('tesela:openProjectByPath', filePath),
   saveProjectDialog: (project: SpriteProject, saveAs?: boolean) =>
     ipcRenderer.invoke('tesela:saveProjectDialog', project, saveAs),
+  saveToGallery: (project: SpriteProject, favorite?: boolean) =>
+    ipcRenderer.invoke('tesela:saveToGallery', project, favorite),
+  toggleFavoriteWork: (idOrPath: string) =>
+    ipcRenderer.invoke('tesela:toggleFavoriteWork', idOrPath),
+  deleteGalleryWork: (idOrPath: string) =>
+    ipcRenderer.invoke('tesela:deleteGalleryWork', idOrPath),
+  pickAvatarImageDialog: () => ipcRenderer.invoke('tesela:pickAvatarImageDialog'),
   importPngDialog: () => ipcRenderer.invoke('tesela:importPngDialog'),
   exportPngDialog: (project: SpriteProject, options: PngExportOptions) =>
     ipcRenderer.invoke('tesela:exportPngDialog', project, options),

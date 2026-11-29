@@ -1009,6 +1009,98 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                 </div>
               </div>
 
+              <div className="form-row" style={{ marginTop: '10px' }}>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(preferences.customThemeColors?.enabled)}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        customThemeColors: {
+                          enabled: e.target.checked,
+                          accent: preferences.customThemeColors?.accent || preferences.accentColor || '#F59E0B',
+                          accentSecondary: preferences.customThemeColors?.accentSecondary || '#38BDF8',
+                          bgPanel: preferences.customThemeColors?.bgPanel || '#131722',
+                          bgCanvas: preferences.customThemeColors?.bgCanvas || '#0E1017',
+                          textMain: preferences.customThemeColors?.textMain || '#EDF2FF'
+                        }
+                      })
+                    }
+                  />
+                  <strong>Paleta de Colores de Interfaz 100% Personalizada</strong>
+                </label>
+
+                {preferences.customThemeColors?.enabled && (
+                  <div className="custom-ui-colors-grid">
+                    <div>
+                      <small>Fondo Paneles</small>
+                      <input
+                        type="color"
+                        value={preferences.customThemeColors.bgPanel}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            customThemeColors: {
+                              ...preferences.customThemeColors!,
+                              bgPanel: e.target.value
+                            }
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <small>Fondo Lienzo</small>
+                      <input
+                        type="color"
+                        value={preferences.customThemeColors.bgCanvas}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            customThemeColors: {
+                              ...preferences.customThemeColors!,
+                              bgCanvas: e.target.value
+                            }
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <small>Acento 2°</small>
+                      <input
+                        type="color"
+                        value={preferences.customThemeColors.accentSecondary}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            customThemeColors: {
+                              ...preferences.customThemeColors!,
+                              accentSecondary: e.target.value
+                            }
+                          })
+                        }
+                      />
+                    </div>
+                    <div>
+                      <small>Texto</small>
+                      <input
+                        type="color"
+                        value={preferences.customThemeColors.textMain}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            customThemeColors: {
+                              ...preferences.customThemeColors!,
+                              textMain: e.target.value
+                            }
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <h4 style={{ marginTop: '14px' }}>2. Comodidad e Interfaz Amigable</h4>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
                 <label className="checkbox-line">

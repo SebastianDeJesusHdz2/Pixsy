@@ -3,6 +3,7 @@ import {
   GifExportOptions,
   PalettePreset,
   PngExportOptions,
+  RecentProjectItem,
   SpriteProject,
   SpritesheetExportOptions,
   UpdateStatus
@@ -30,17 +31,39 @@ interface TeselaBridge {
     backgroundColor?: string;
     template?: 'blank' | 'guardian';
   }) => Promise<SpriteProject>;
-  openProjectDialog: () => Promise<{ opened: boolean; project?: SpriteProject; filePath?: string }>;
+  openProjectDialog: () => Promise<{
+    opened: boolean;
+    project?: SpriteProject;
+    filePath?: string;
+    recentProjects?: RecentProjectItem[];
+  }>;
   openProjectByPath: (filePath: string) => Promise<{
     opened: boolean;
     project?: SpriteProject;
     filePath?: string;
+    recentProjects?: RecentProjectItem[];
     error?: string;
   }>;
   saveProjectDialog: (
     project: SpriteProject,
     saveAs?: boolean
-  ) => Promise<{ saved: boolean; project?: SpriteProject; filePath?: string }>;
+  ) => Promise<{
+    saved: boolean;
+    project?: SpriteProject;
+    filePath?: string;
+    recentProjects?: RecentProjectItem[];
+  }>;
+  saveToGallery: (
+    project: SpriteProject,
+    favorite?: boolean
+  ) => Promise<{
+    saved: boolean;
+    project: SpriteProject;
+    recentProjects: RecentProjectItem[];
+  }>;
+  toggleFavoriteWork: (idOrPath: string) => Promise<{ recentProjects: RecentProjectItem[] }>;
+  deleteGalleryWork: (idOrPath: string) => Promise<{ recentProjects: RecentProjectItem[] }>;
+  pickAvatarImageDialog: () => Promise<{ picked: boolean; dataUrl?: string }>;
   importPngDialog: () => Promise<{ imported: boolean; project?: SpriteProject; filePath?: string }>;
   exportPngDialog: (
     project: SpriteProject,
@@ -120,13 +143,20 @@ export const api: TeselaBridge = {
           pixelPerfectDefault: true,
           confirmBeforeDelete: true
         },
+        profile: {
+          displayName: 'Artista Pixel',
+          title: 'Creador de Sprites & Animación 2D',
+          bio: 'Colección personal de sprites creados en Tesela.',
+          avatarPresetId: 'knight',
+          bannerColor: '#F59E0B'
+        },
         recentProjects: [],
         customPalettes: [],
         activeProject
       },
       builtInPalettes: BUILT_IN_PALETTES,
       dataDirectory: 'LocalStorage (Modo Web)',
-      version: '0.1.2'
+      version: '0.1.3'
     };
   },
   async saveWorkspace(data) {
@@ -155,6 +185,22 @@ export const api: TeselaBridge = {
   async saveProjectDialog(project, saveAs) {
     if (window.teselaApi) return window.teselaApi.saveProjectDialog(project, saveAs);
     return { saved: false };
+  },
+  async saveToGallery(project, favorite) {
+    if (window.teselaApi) return window.teselaApi.saveToGallery(project, favorite);
+    return { saved: true, project, recentProjects: [] };
+  },
+  async toggleFavoriteWork(idOrPath) {
+    if (window.teselaApi) return window.teselaApi.toggleFavoriteWork(idOrPath);
+    return { recentProjects: [] };
+  },
+  async deleteGalleryWork(idOrPath) {
+    if (window.teselaApi) return window.teselaApi.deleteGalleryWork(idOrPath);
+    return { recentProjects: [] };
+  },
+  async pickAvatarImageDialog() {
+    if (window.teselaApi) return window.teselaApi.pickAvatarImageDialog();
+    return { picked: false };
   },
   async importPngDialog() {
     if (window.teselaApi) return window.teselaApi.importPngDialog();
@@ -209,8 +255,8 @@ export const api: TeselaBridge = {
     return {
       checking: false,
       available: false,
-      currentVersion: '0.1.0',
-      latestVersion: '0.1.0'
+      currentVersion: '0.1.3',
+      latestVersion: '0.1.3'
     };
   },
   async installUpdate(downloadUrl) {

@@ -218,6 +218,26 @@ export interface RecentProjectItem {
   layerCount: number;
   updatedAt: string;
   previewPngBase64?: string;
+  favorite?: boolean;
+  tags?: string[];
+}
+
+export interface ArtistProfile {
+  displayName: string;
+  title: string;
+  bio: string;
+  avatarDataUrl?: string;
+  avatarPresetId?: string;
+  bannerColor?: string;
+}
+
+export interface CustomThemeColors {
+  enabled: boolean;
+  accent: string;
+  accentSecondary: string;
+  bgPanel: string;
+  bgCanvas: string;
+  textMain: string;
 }
 
 export type StudioThemeId =
@@ -233,10 +253,16 @@ export interface WorkspacePreferences {
   language: 'es';
   theme: StudioThemeId;
   accentColor?: string;
+  customThemeColors?: CustomThemeColors;
   showToolLabels?: boolean;
   showContextualTips?: boolean;
   showCrosshair?: boolean;
   timelineHeight?: number;
+  leftDockWidth?: number;
+  rightDockWidth?: number;
+  leftDockTab?: 'color' | 'palette' | 'ramps' | 'all';
+  rightDockTab?: 'preview' | 'tags' | 'slices' | 'profile';
+  bottomDockCollapsed?: boolean;
   defaultCanvasWidth: number;
   defaultCanvasHeight: number;
   defaultFps: number;
@@ -248,6 +274,7 @@ export interface WorkspacePreferences {
 export interface AppWorkspaceData {
   schemaVersion: number;
   preferences: WorkspacePreferences;
+  profile?: ArtistProfile;
   recentProjects: RecentProjectItem[];
   customPalettes: PalettePreset[];
   activeProject: SpriteProject;

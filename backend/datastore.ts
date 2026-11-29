@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import {
   AppWorkspaceData,
+  ArtistProfile,
   RecentProjectItem,
   SpriteProject,
   WorkspacePreferences
@@ -32,13 +33,26 @@ export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   showToolLabels: true,
   showContextualTips: true,
   showCrosshair: false,
-  timelineHeight: 250,
+  timelineHeight: 235,
+  leftDockWidth: 248,
+  rightDockWidth: 242,
+  leftDockTab: 'color',
+  rightDockTab: 'preview',
+  bottomDockCollapsed: false,
   defaultCanvasWidth: 32,
   defaultCanvasHeight: 32,
   defaultFps: 10,
   autosaveIntervalSec: 30,
   pixelPerfectDefault: true,
   confirmBeforeDelete: true
+};
+
+export const DEFAULT_PROFILE: ArtistProfile = {
+  displayName: 'Artista Pixel',
+  title: 'Creador de Sprites & Animación 2D',
+  bio: 'Colección personal de sprites, personajes animados y tilesets creados en Tesela.',
+  avatarPresetId: 'knight',
+  bannerColor: '#F59E0B'
 };
 
 export class DataStore {
@@ -61,15 +75,47 @@ export class DataStore {
     fs.mkdirSync(this.projectsDir, { recursive: true });
   }
 
+  private buildPreviewBase64(project: SpriteProject): string | undefined {
+    try {
+      const previewBuf = exportProjectSinglePng(project, {
+        scale: project.width <= 32 ? 2 : 1,
+        frameIndex: 0,
+        onlyVisibleLayers: true
+      });
+      return previewBuf.toString('base64');
+    } catch {
+      return undefined;
+    }
+  }
+
   public loadWorkspace(): AppWorkspaceData {
     this.ensureDirectories();
     if (!fs.existsSync(this.workspaceFilePath)) {
+      const starter = createStarterAnimatedKnightProject();
+      const starterPath = path.join(this.projectsDir, 'guardian-de-tesela.tesela');
+      starter.filePath = starterPath;
+      fs.writeFileSync(starterPath, JSON.stringify(starter, null, 2), 'utf8');
+
+      const starterItem: RecentProjectItem = {
+        id: starter.id,
+        name: starter.name,
+        filePath: starterPath,
+        width: starter.width,
+        height: starter.height,
+        frameCount: starter.frames.length,
+        layerCount: starter.layers.length,
+        updatedAt: new Date().toISOString(),
+        previewPngBase64: this.buildPreviewBase64(starter),
+        favorite: true
+      };
+
       const initial: AppWorkspaceData = {
         schemaVersion: 1,
         preferences: { ...DEFAULT_PREFERENCES },
-        recentProjects: [],
+        profile: { ...DEFAULT_PROFILE },
+        recentProjects: [starterItem],
         customPalettes: [],
-        activeProject: createStarterAnimatedKnightProject()
+        activeProject: starter
       };
       this.saveWorkspace(initial);
       return initial;
@@ -83,10 +129,36 @@ export class DataStore {
           ? this.sanitizeProject(parsed.activeProject)
           : createStarterAnimatedKnightProject();
 
+      let recentProjects = Array.isArray(parsed.recentProjects)
+        ? parsed.recentProjects.slice(0, 30)
+        : [];
+
+      if (recentProjects.length === 0) {
+        const defaultPath = path.join(this.projectsDir, `${activeProject.id}.tesela`);
+        if (!fs.existsSync(defaultPath)) {
+          fs.writeFileSync(defaultPath, JSON.stringify(activeProject, null, 2), 'utf8');
+        }
+        recentProjects = [
+          {
+            id: activeProject.id,
+            name: activeProject.name,
+            filePath: activeProject.filePath || defaultPath,
+            width: activeProject.width,
+            height: activeProject.height,
+            frameCount: activeProject.frames.length,
+            layerCount: activeProject.layers.length,
+            updatedAt: activeProject.updatedAt || new Date().toISOString(),
+            previewPngBase64: this.buildPreviewBase64(activeProject),
+            favorite: true
+          }
+        ];
+      }
+
       return {
         schemaVersion: 1,
         preferences: { ...DEFAULT_PREFERENCES, ...(parsed.preferences || {}) },
-        recentProjects: Array.isArray(parsed.recentProjects) ? parsed.recentProjects.slice(0, 20) : [],
+        profile: { ...DEFAULT_PROFILE, ...(parsed.profile || {}) },
+        recentProjects,
         customPalettes: Array.isArray(parsed.customPalettes) ? parsed.customPalettes : [],
         activeProject
       };
@@ -94,6 +166,7 @@ export class DataStore {
       const fallback: AppWorkspaceData = {
         schemaVersion: 1,
         preferences: { ...DEFAULT_PREFERENCES },
+        profile: { ...DEFAULT_PROFILE },
         recentProjects: [],
         customPalettes: [],
         activeProject: createStarterAnimatedKnightProject()
@@ -104,10 +177,28 @@ export class DataStore {
 
   public saveWorkspace(data: AppWorkspaceData): AppWorkspaceData {
     this.ensureDirectories();
+    const current = fs.existsSync(this.workspaceFilePath)
+      ? (() => {
+          try {
+            return JSON.parse(fs.readFileSync(this.workspaceFilePath, 'utf8')) as Partial<AppWorkspaceData>;
+          } catch {
+            return {};
+          }
+        })()
+      : {};
+
+    const preservedRecents =
+      Array.isArray(data.recentProjects) && data.recentProjects.length > 0
+        ? data.recentProjects
+        : Array.isArray(current.recentProjects)
+        ? current.recentProjects
+        : [];
+
     const sanitized: AppWorkspaceData = {
       schemaVersion: 1,
       preferences: { ...DEFAULT_PREFERENCES, ...(data.preferences || {}) },
-      recentProjects: Array.isArray(data.recentProjects) ? data.recentProjects.slice(0, 20) : [],
+      profile: { ...DEFAULT_PROFILE, ...(current.profile || {}), ...(data.profile || {}) },
+      recentProjects: preservedRecents.slice(0, 30),
       customPalettes: Array.isArray(data.customPalettes) ? data.customPalettes : [],
       activeProject: this.sanitizeProject(data.activeProject)
     };
@@ -118,7 +209,7 @@ export class DataStore {
     return sanitized;
   }
 
-  public saveProjectToFile(project: SpriteProject, targetPath: string): SpriteProject {
+  public saveProjectToFile(project: SpriteProject, targetPath: string, favorite?: boolean): SpriteProject {
     this.ensureDirectories();
     const updated: SpriteProject = {
       ...this.sanitizeProject(project),
@@ -132,8 +223,48 @@ export class DataStore {
     fs.writeFileSync(tmp, JSON.stringify(updated, null, 2), 'utf8');
     fs.renameSync(tmp, targetPath);
 
-    this.recordRecentProject(updated, targetPath);
+    this.recordRecentProject(updated, targetPath, favorite);
     return updated;
+  }
+
+  public saveProjectToGallery(
+    project: SpriteProject,
+    favorite?: boolean
+  ): { project: SpriteProject; recentProjects: RecentProjectItem[] } {
+    this.ensureDirectories();
+    const safeName = (project.name || 'sprite')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'sprite';
+    const targetPath =
+      project.filePath && fs.existsSync(path.dirname(project.filePath))
+        ? project.filePath
+        : path.join(this.projectsDir, `${safeName}-${project.id.slice(-6)}.tesela`);
+
+    const saved = this.saveProjectToFile(project, targetPath, favorite);
+    const ws = this.loadWorkspace();
+    return { project: saved, recentProjects: ws.recentProjects };
+  }
+
+  public toggleFavoriteProject(idOrPath: string): RecentProjectItem[] {
+    const ws = this.loadWorkspace();
+    ws.recentProjects = ws.recentProjects.map((item) => {
+      if (item.id === idOrPath || item.filePath === idOrPath) {
+        return { ...item, favorite: !item.favorite };
+      }
+      return item;
+    });
+    this.saveWorkspace(ws);
+    return ws.recentProjects;
+  }
+
+  public deleteRecentProject(idOrPath: string): RecentProjectItem[] {
+    const ws = this.loadWorkspace();
+    ws.recentProjects = ws.recentProjects.filter(
+      (item) => item.id !== idOrPath && item.filePath !== idOrPath
+    );
+    this.saveWorkspace(ws);
+    return ws.recentProjects;
   }
 
   public loadProjectFromFile(filePath: string): SpriteProject {
@@ -159,20 +290,12 @@ export class DataStore {
     return proj;
   }
 
-  public recordRecentProject(project: SpriteProject, filePath: string): void {
+  public recordRecentProject(project: SpriteProject, filePath: string, forceFavorite?: boolean): void {
     try {
       const ws = this.loadWorkspace();
-      let previewPngBase64: string | undefined;
-      try {
-        const previewBuf = exportProjectSinglePng(project, {
-          scale: project.width <= 32 ? 2 : 1,
-          frameIndex: 0,
-          onlyVisibleLayers: true
-        });
-        previewPngBase64 = previewBuf.toString('base64');
-      } catch {
-        previewPngBase64 = undefined;
-      }
+      const existing = ws.recentProjects.find(
+        (r) => r.filePath === filePath || r.id === project.id
+      );
 
       const item: RecentProjectItem = {
         id: project.id,
@@ -183,11 +306,14 @@ export class DataStore {
         frameCount: project.frames.length,
         layerCount: project.layers.length,
         updatedAt: new Date().toISOString(),
-        previewPngBase64
+        previewPngBase64: this.buildPreviewBase64(project),
+        favorite: forceFavorite !== undefined ? forceFavorite : Boolean(existing?.favorite)
       };
 
-      const filtered = ws.recentProjects.filter((r) => r.filePath !== filePath);
-      ws.recentProjects = [item, ...filtered].slice(0, 15);
+      const filtered = ws.recentProjects.filter(
+        (r) => r.filePath !== filePath && r.id !== project.id
+      );
+      ws.recentProjects = [item, ...filtered].slice(0, 30);
       ws.activeProject = project;
       this.saveWorkspace(ws);
     } catch {

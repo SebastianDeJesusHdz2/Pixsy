@@ -188,6 +188,13 @@ function runTests(): void {
     const importedProj = store.importPngAsProject(exportedPngPath);
     assert.strictEqual(importedProj.width, 24);
     assert.strictEqual(importedProj.height, 24);
+
+    // 11. Gallery & Favorites (v0.1.3)
+    const galRes = store.saveProjectToGallery(blank, false);
+    assert.ok(galRes.recentProjects.some((r) => r.id === blank.id));
+    const toggledFavs = store.toggleFavoriteProject(blank.id);
+    const favItem = toggledFavs.find((r) => r.id === blank.id);
+    assert.strictEqual(favItem?.favorite, true, 'Debe marcar el proyecto con corazón de favorito');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

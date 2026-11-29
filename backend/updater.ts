@@ -8,7 +8,7 @@ import { UpdateStatus } from './types';
 const GITHUB_OWNER = 'SebastianDeJesusHdz2';
 const GITHUB_REPO = 'Tesela';
 
-function compareSemver(a: string, b: string): number {
+export function compareSemver(a: string, b: string): number {
   const pa = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
   const pb = b.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
   for (let i = 0; i < 3; i++) {
@@ -18,20 +18,20 @@ function compareSemver(a: string, b: string): number {
   return 0;
 }
 
-function fetchJson(url: string): Promise<Record<string, unknown>> {
+function fetchJson<T = Record<string, unknown>>(url: string): Promise<T> {
   return new Promise((resolve, reject) => {
     const req = https.get(
       url,
       {
         headers: {
-          'User-Agent': 'Tesela-Desktop-Updater/0.1.0',
+          'User-Agent': 'Tesela-Desktop-Updater/0.1.3',
           Accept: 'application/vnd.github+json'
         },
-        timeout: 6500
+        timeout: 7000
       },
       (res) => {
         if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          fetchJson(res.headers.location).then(resolve).catch(reject);
+          fetchJson<T>(res.headers.location).then(resolve).catch(reject);
           return;
         }
         if (res.statusCode !== 200) {
@@ -42,7 +42,7 @@ function fetchJson(url: string): Promise<Record<string, unknown>> {
         res.on('data', (chunk) => (body += chunk));
         res.on('end', () => {
           try {
-            resolve(JSON.parse(body));
+            resolve(JSON.parse(body) as T);
           } catch (err) {
             reject(err);
           }
@@ -58,68 +58,126 @@ function fetchJson(url: string): Promise<Record<string, unknown>> {
 }
 
 export async function checkGitHubUpdate(currentVersion: string): Promise<UpdateStatus> {
-  try {
-    const releaseUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
-    const release = await fetchJson(releaseUrl);
-    const tagName = String(release.tag_name || currentVersion).replace(/^v/i, '');
-    const assets = Array.isArray(release.assets) ? (release.assets as Array<Record<string, unknown>>) : [];
+  const isWin = process.platform === 'win32';
+  let latestReleaseVer = currentVersion;
+  let downloadUrl: string | undefined;
+  let releaseUrl = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
+  let notes = '';
 
-    const isWin = process.platform === 'win32';
+  // 1. Check GitHub Releases (latest or list)
+  try {
+    const release = await fetchJson<Record<string, unknown>>(
+      `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`
+    );
+    const tagName = String(release.tag_name || currentVersion).replace(/^v/i, '');
+    const assets = Array.isArray(release.assets)
+      ? (release.assets as Array<Record<string, unknown>>)
+      : [];
+
     const matchingAsset = assets.find((a) => {
       const name = String(a.name || '').toLowerCase();
-      return isWin ? name.endsWith('.exe') : name.endsWith('.appimage');
+      return isWin
+        ? name.endsWith('.exe') && !name.includes('uninstaller')
+        : name.endsWith('.appimage') || name.endsWith('.tar.gz') || name.endsWith('.deb');
     });
 
-    const available = compareSemver(tagName, currentVersion) > 0;
-    return {
-      checking: false,
-      available,
-      currentVersion,
-      latestVersion: tagName,
-      downloadUrl: matchingAsset ? String(matchingAsset.browser_download_url || '') : undefined,
-      releaseUrl: String(release.html_url || `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`),
-      notes: String(release.body || 'Versión publicada en GitHub Releases.')
-    };
+    latestReleaseVer = tagName;
+    if (matchingAsset && matchingAsset.browser_download_url) {
+      downloadUrl = String(matchingAsset.browser_download_url);
+    }
+    if (release.html_url) {
+      releaseUrl = String(release.html_url);
+    }
+    notes = String(release.body || `Versión v${tagName} disponible en GitHub Releases.`);
   } catch {
+    void 0;
+  }
+
+  // 2. Also check main/package.json so even a direct git push to main is detected immediately
+  try {
+    const pkg = await fetchJson<Record<string, unknown>>(
+      `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/package.json`
+    );
+    const branchVer = String(pkg.version || currentVersion).replace(/^v/i, '');
+    if (compareSemver(branchVer, latestReleaseVer) > 0) {
+      latestReleaseVer = branchVer;
+      if (!notes) {
+        notes = `Nueva versión v${branchVer} detectada en la rama main del repositorio.`;
+      }
+    }
+  } catch {
+    void 0;
+  }
+
+  const available = compareSemver(latestReleaseVer, currentVersion) > 0;
+  if (!notes) {
+    notes = available
+      ? `Nueva versión v${latestReleaseVer} lista para descargar e instalar.`
+      : `Estás ejecutando la versión más reciente de Tesela (v${currentVersion}).`;
+  }
+
+  return {
+    checking: false,
+    available,
+    currentVersion,
+    latestVersion: latestReleaseVer,
+    downloadUrl:
+      downloadUrl ||
+      (available
+        ? `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/tag/v${latestReleaseVer}`
+        : undefined),
+    releaseUrl,
+    notes
+  };
+}
+
+export async function downloadAndInstallUpdate(
+  downloadUrl: string
+): Promise<{ started: boolean; error?: string }> {
+  if (!downloadUrl) {
+    return { started: false, error: 'No se especificó una URL de descarga para la actualización.' };
+  }
+
+  const isWin = process.platform === 'win32';
+  const isDirectBinary = /\.(exe|appimage)$/i.test(downloadUrl);
+
+  if (!isDirectBinary) {
+    // Try to resolve the actual binary asset from the latest release first
     try {
-      const pkgUrl = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/package.json`;
-      const pkg = await fetchJson(pkgUrl);
-      const remoteVer = String(pkg.version || currentVersion);
-      const available = compareSemver(remoteVer, currentVersion) > 0;
-      return {
-        checking: false,
-        available,
-        currentVersion,
-        latestVersion: remoteVer,
-        releaseUrl: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`,
-        notes: available
-          ? `Nueva versión ${remoteVer} detectada en la rama main de GitHub.`
-          : 'Ya cuentas con la versión más reciente de Tesela.'
-      };
+      const release = await fetchJson<Record<string, unknown>>(
+        `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`
+      );
+      const assets = Array.isArray(release.assets)
+        ? (release.assets as Array<Record<string, unknown>>)
+        : [];
+      const found = assets.find((a) => {
+        const name = String(a.name || '').toLowerCase();
+        return isWin ? name.endsWith('.exe') : name.endsWith('.appimage');
+      });
+      if (found && found.browser_download_url) {
+        downloadUrl = String(found.browser_download_url);
+      } else {
+        return {
+          started: false,
+          error:
+            'La nueva versión fue detectada en el repositorio; los paquetes binarios aún se están compilando en GitHub Releases.'
+        };
+      }
     } catch {
       return {
-        checking: false,
-        available: false,
-        currentVersion,
-        latestVersion: currentVersion,
-        releaseUrl: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`,
-        notes: 'Modo local activo (el repositorio remoto aún no tiene releases publicados).'
+        started: false,
+        error: 'No se pudo localizar el instalador binario en GitHub Releases.'
       };
     }
   }
-}
 
-export async function downloadAndInstallUpdate(downloadUrl: string): Promise<{ started: boolean; error?: string }> {
-  if (!downloadUrl) {
-    return { started: false, error: 'No hay un paquete instalador adjunto en el release.' };
-  }
-  const ext = process.platform === 'win32' ? '.exe' : '.AppImage';
+  const ext = isWin ? '.exe' : '.AppImage';
   const targetFile = path.join(os.tmpdir(), `Tesela-Update-${Date.now()}${ext}`);
 
   await new Promise<void>((resolve, reject) => {
     const download = (url: string) => {
       https
-        .get(url, { headers: { 'User-Agent': 'Tesela-Desktop-Updater/0.1.0' } }, (res) => {
+        .get(url, { headers: { 'User-Agent': 'Tesela-Desktop-Updater/0.1.3' } }, (res) => {
           if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
             download(res.headers.location);
             return;
@@ -140,13 +198,23 @@ export async function downloadAndInstallUpdate(downloadUrl: string): Promise<{ s
     download(downloadUrl);
   });
 
-  if (process.platform === 'win32') {
+  if (isWin) {
     const child = spawn(targetFile, [], { detached: true, stdio: 'ignore' });
     child.unref();
   } else {
     fs.chmodSync(targetFile, 0o755);
-    const child = spawn(targetFile, [], { detached: true, stdio: 'ignore' });
-    child.unref();
+    const installDir = path.join(os.homedir(), '.local', 'share', 'Tesela');
+    fs.mkdirSync(installDir, { recursive: true });
+    const installedAppImage = path.join(installDir, 'Tesela.AppImage');
+    try {
+      fs.copyFileSync(targetFile, installedAppImage);
+      fs.chmodSync(installedAppImage, 0o755);
+      const child = spawn(installedAppImage, [], { detached: true, stdio: 'ignore' });
+      child.unref();
+    } catch {
+      const child = spawn(targetFile, [], { detached: true, stdio: 'ignore' });
+      child.unref();
+    }
   }
   return { started: true };
 }

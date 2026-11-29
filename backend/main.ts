@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.1.2';
+const APP_VERSION = '0.1.3';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
 const store = new DataStore(
@@ -55,10 +55,10 @@ function sanitizeFileName(name: string, fallback = 'sprite'): string {
 
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1480,
-    height: 920,
-    minWidth: 1160,
-    minHeight: 720,
+    width: 1500,
+    height: 930,
+    minWidth: 1120,
+    minHeight: 700,
     title: 'Tesela · Estudio Nativo de Sprites y Pixel Art',
     icon: getIconPath(),
     backgroundColor: '#11131A',
@@ -140,16 +140,20 @@ function registerIpcHandlers(): void {
     if (!mainWindow) return { opened: false };
     const result = await dialog.showOpenDialog(mainWindow, {
       title: 'Abrir proyecto de sprite Tesela',
-      filters: [
-        { name: 'Proyecto Tesela (.tesela, .json)', extensions: ['tesela', 'json'] }
-      ],
+      filters: [{ name: 'Proyecto Tesela (.tesela, .json)', extensions: ['tesela', 'json'] }],
       properties: ['openFile']
     });
     if (result.canceled || result.filePaths.length === 0) {
       return { opened: false };
     }
     const project = store.loadProjectFromFile(result.filePaths[0]);
-    return { opened: true, project, filePath: result.filePaths[0] };
+    const ws = store.loadWorkspace();
+    return {
+      opened: true,
+      project,
+      filePath: result.filePaths[0],
+      recentProjects: ws.recentProjects
+    };
   });
 
   ipcMain.handle('tesela:openProjectByPath', (_event, filePath: string) => {
@@ -157,7 +161,8 @@ function registerIpcHandlers(): void {
       return { opened: false, error: 'El archivo ya no existe en esa ubicación.' };
     }
     const project = store.loadProjectFromFile(filePath);
-    return { opened: true, project, filePath };
+    const ws = store.loadWorkspace();
+    return { opened: true, project, filePath, recentProjects: ws.recentProjects };
   });
 
   ipcMain.handle('tesela:saveProjectDialog', async (_event, project: SpriteProject, saveAs?: boolean) => {
@@ -176,7 +181,50 @@ function registerIpcHandlers(): void {
       targetPath = result.filePath;
     }
     const savedProject = store.saveProjectToFile(project, targetPath);
-    return { saved: true, project: savedProject, filePath: targetPath };
+    const ws = store.loadWorkspace();
+    return {
+      saved: true,
+      project: savedProject,
+      filePath: targetPath,
+      recentProjects: ws.recentProjects
+    };
+  });
+
+  ipcMain.handle('tesela:saveToGallery', (_event, project: SpriteProject, favorite?: boolean) => {
+    const res = store.saveProjectToGallery(project, favorite);
+    return {
+      saved: true,
+      project: res.project,
+      recentProjects: res.recentProjects
+    };
+  });
+
+  ipcMain.handle('tesela:toggleFavoriteWork', (_event, idOrPath: string) => {
+    const recentProjects = store.toggleFavoriteProject(idOrPath);
+    return { recentProjects };
+  });
+
+  ipcMain.handle('tesela:deleteGalleryWork', (_event, idOrPath: string) => {
+    const recentProjects = store.deleteRecentProject(idOrPath);
+    return { recentProjects };
+  });
+
+  ipcMain.handle('tesela:pickAvatarImageDialog', async () => {
+    if (!mainWindow) return { picked: false };
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Seleccionar Imagen de Perfil',
+      filters: [{ name: 'Imágenes (.png, .jpg, .jpeg, .gif, .webp)', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'] }],
+      properties: ['openFile']
+    });
+    if (result.canceled || result.filePaths.length === 0) return { picked: false };
+    const filePath = result.filePaths[0];
+    const ext = path.extname(filePath).toLowerCase().replace('.', '') || 'png';
+    const mime = ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+    const b64 = fs.readFileSync(filePath).toString('base64');
+    return {
+      picked: true,
+      dataUrl: `data:${mime};base64,${b64}`
+    };
   });
 
   ipcMain.handle('tesela:importPngDialog', async () => {

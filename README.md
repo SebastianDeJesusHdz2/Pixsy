@@ -1,8 +1,24 @@
-# Tesela · Versión 0.1.2
+# Tesela · Versión 0.1.3
 
 **Tesela** es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios sin depender de motores de imagen de terceros.
 
 ---
+
+## Novedades de la versión 0.1.3
+
+- **Secciones redimensionables y organizadas en pestañas sin barras de desplazamiento intrusivas**:
+  - **Panel Izquierdo con Pestañas (`[🎨 Color]`, `[▦ Paleta]`, `[◐ Rampas]`, `[⊞ Todo]`)**: Guarda cada herramienta de color en su propia pestaña o pliega/despliega tarjetas individuales, arrastrando su borde derecho para agrandar o encoger el panel o colapsándolo por completo (`◀`) en una pestaña lateral.
+  - **Panel Derecho con Pestañas (`[▶ Previa]`, `[🎬 Clips]`, `[⊞ Hitbox]`, `[♥ Galería]`)**: Cambia entre el reproductor animado, los clips de animación, los *hitboxes* o tu galería de trabajos recientes sin provocar barras de desplazamiento verticales, con borde izquierdo redimensionable y botón de plegado (`▶`).
+  - **Panel Inferior con Pestañas (`[🎞 Línea de Tiempo]` y `[♥ Mis Trabajos]`) y Modo Minimizado**: Alterna entre la matriz de animación o la tira horizontal de trabajos guardados, redimensiona su altura arrastrando el borde superior o minimízalo (`▾ Minimizar`) en una sola barra de 32 px para dedicar toda la ventana al lienzo.
+- **Perfil de Artista, Avatar y Galería de Favoritos (`♥`)**:
+  - **Píldora de Perfil en la Barra Superior**: Muestra tu imagen de perfil, nombre artístico y contador de trabajos favoritos (`♥`).
+  - **Estudio de Perfil y Portafolio (`ArtistProfileModal`)**: Personaliza tu nombre/alias, especialidad, biografía, color de insignia e **imagen de perfil** (elige entre 6 avatares pixel art integrados, sube una imagen desde tu equipo o **usa el sprite que estás dibujando actualmente como tu avatar en 1 clic**).
+  - **Galería Persistente con Favoritos (`♥`)**: Guarda tus creaciones en la galería local con vista previa en miniatura PNG, márcalas con un corazón (`♥`) para filtrar tus favoritas y ábrelas en el lienzo con un clic.
+- **Personalización Total de Colores de la Interfaz**:
+  - Además de los **7 temas integrados**, incluye un editor para personalizar individualmente el **Fondo de Paneles**, **Fondo del Lienzo**, **Color de Acento Principal**, **Acento Secundario** y **Color de Texto**.
+- **Soporte Multiplataforma Windows & Linux y Actualizador desde GitHub**:
+  - Empaquetado nativo para **Windows x64 (`.exe`)** y **Linux x64 (`.AppImage` y `.tar.gz`)** con compilación y publicación automática en **GitHub Releases**.
+  - **Actualizador integrado en la aplicación**: Comprueba automáticamente al iniciar (o desde `Temas → Buscar Actualizaciones`) si existe una versión nueva en el repositorio de GitHub (`Releases` y rama `main`), mostrando el botón **`⬆ Actualizar`** para descargar e instalar la nueva versión directamente desde la aplicación.
 
 ## Novedades de la versión 0.1.2
 
