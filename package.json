@@ -1,0 +1,89 @@
+{
+  "name": "tesela",
+  "productName": "Tesela",
+  "version": "0.1.1",
+  "description": "Estudio nativo de creación y animación de sprites y pixel art para Windows y Linux, con motor propio de capas, línea de tiempo, papel cebolla, sombreado, modo mosaico y exportación PNG/GIF/Spritesheet.",
+  "main": "dist-backend/backend/main.js",
+  "author": "SebastianDeJesusHdz2",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SebastianDeJesusHdz2/Tesela.git"
+  },
+  "scripts": {
+    "dev:frontend": "vite --config vite.config.ts",
+    "build:frontend": "vite build --config vite.config.ts",
+    "build:backend": "tsc -p tsconfig.backend.json",
+    "build:icons": "node packaging/generate-icons.js",
+    "build": "npm run build:icons && npm run build:frontend && npm run build:backend",
+    "start": "electron .",
+    "verify:ui": "electron . --verify-ui",
+    "test": "npm run build:backend && node dist-backend/tests/backend.test.js",
+    "pack:win": "npm run build && electron-builder --win --x64",
+    "pack:linux": "npm run build && electron-builder --linux --x64",
+    "install:win": "powershell -NoProfile -ExecutionPolicy Bypass -File packaging/instalar-windows.ps1"
+  },
+  "build": {
+    "appId": "com.sebastiandejesushdz2.tesela",
+    "productName": "Tesela",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist-backend/backend/**/*",
+      "dist-frontend/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "dir",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Tesela"
+    },
+    "linux": {
+      "icon": "assets/icon.png",
+      "category": "Graphics;2DGraphics;RasterGraphics;",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "SebastianDeJesusHdz2",
+        "repo": "Tesela"
+      }
+    ]
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3"
+  }
+}

@@ -1,0 +1,418 @@
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import fs from 'fs';
+import path from 'path';
+import { DataStore } from './datastore';
+import {
+  BUILT_IN_PALETTES,
+  applyHsbAdjustment,
+  applyPixelOutline,
+  base64ToBuffer,
+  bufferToBase64,
+  createBlankProject,
+  createStarterAnimatedKnightProject,
+  extractPaletteFromProject,
+  generateShadingRamp
+} from './rasterEngine';
+import {
+  decodePaletteText,
+  encodeGplPalette,
+  exportProjectAnimatedGif,
+  exportProjectSinglePng,
+  generateSpritesheet
+} from './codecs';
+import { checkGitHubUpdate, downloadAndInstallUpdate } from './updater';
+import {
+  AppWorkspaceData,
+  GifExportOptions,
+  PngExportOptions,
+  SpriteProject,
+  SpritesheetExportOptions
+} from './types';
+
+const APP_VERSION = '0.1.1';
+const isVerifyUi = process.argv.includes('--verify-ui');
+
+const store = new DataStore(
+  isVerifyUi ? path.join(app.getPath('temp'), `TeselaVerify-${Date.now()}`) : undefined
+);
+
+let mainWindow: BrowserWindow | null = null;
+
+function getIconPath(): string {
+  const candidates = [
+    path.join(__dirname, '..', '..', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+    path.join(process.cwd(), 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png')
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return candidates[0];
+}
+
+function sanitizeFileName(name: string, fallback = 'sprite'): string {
+  return (name || fallback).replace(/[<>:"/\\|?*]+/g, '-').trim() || fallback;
+}
+
+function createMainWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1480,
+    height: 920,
+    minWidth: 1160,
+    minHeight: 720,
+    title: 'Tesela · Estudio Nativo de Sprites y Pixel Art',
+    icon: getIconPath(),
+    backgroundColor: '#11131A',
+    show: !isVerifyUi,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  const devUrl = process.env.TESELA_DEV_URL;
+  if (devUrl) {
+    mainWindow.loadURL(devUrl);
+  } else {
+    const indexHtml = path.join(__dirname, '..', '..', 'dist-frontend', 'index.html');
+    mainWindow.loadFile(indexHtml);
+  }
+
+  if (isVerifyUi) {
+    mainWindow.webContents.once('did-finish-load', () => {
+      setTimeout(() => {
+        try {
+          if (fs.existsSync(store.dataDirectory)) {
+            fs.rmSync(store.dataDirectory, { recursive: true, force: true });
+          }
+        } catch {
+          void 0;
+        }
+        app.exit(0);
+      }, 650);
+    });
+  }
+}
+
+function registerIpcHandlers(): void {
+  ipcMain.handle('tesela:loadWorkspace', () => {
+    const workspace = store.loadWorkspace();
+    return {
+      workspace,
+      builtInPalettes: BUILT_IN_PALETTES,
+      dataDirectory: store.dataDirectory,
+      version: APP_VERSION
+    };
+  });
+
+  ipcMain.handle('tesela:saveWorkspace', (_event, data: AppWorkspaceData) => {
+    return store.saveWorkspace(data);
+  });
+
+  ipcMain.handle(
+    'tesela:newProject',
+    (
+      _event,
+      params: {
+        name: string;
+        width: number;
+        height: number;
+        paletteId?: string;
+        backgroundColor?: string;
+        template?: 'blank' | 'guardian';
+      }
+    ) => {
+      if (params.template === 'guardian') {
+        return createStarterAnimatedKnightProject();
+      }
+      return createBlankProject(
+        params.name || 'Nuevo Sprite',
+        params.width || 32,
+        params.height || 32,
+        params.paletteId || 'tesela-32',
+        params.backgroundColor || 'transparent'
+      );
+    }
+  );
+
+  ipcMain.handle('tesela:openProjectDialog', async () => {
+    if (!mainWindow) return { opened: false };
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Abrir proyecto de sprite Tesela',
+      filters: [
+        { name: 'Proyecto Tesela (.tesela, .json)', extensions: ['tesela', 'json'] }
+      ],
+      properties: ['openFile']
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { opened: false };
+    }
+    const project = store.loadProjectFromFile(result.filePaths[0]);
+    return { opened: true, project, filePath: result.filePaths[0] };
+  });
+
+  ipcMain.handle('tesela:openProjectByPath', (_event, filePath: string) => {
+    if (!filePath || !fs.existsSync(filePath)) {
+      return { opened: false, error: 'El archivo ya no existe en esa ubicación.' };
+    }
+    const project = store.loadProjectFromFile(filePath);
+    return { opened: true, project, filePath };
+  });
+
+  ipcMain.handle('tesela:saveProjectDialog', async (_event, project: SpriteProject, saveAs?: boolean) => {
+    let targetPath = !saveAs && project.filePath ? project.filePath : null;
+    if (!targetPath) {
+      if (!mainWindow) return { saved: false };
+      const safe = sanitizeFileName(project.name, 'sprite');
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: 'Guardar proyecto de Tesela',
+        defaultPath: `${safe}.tesela`,
+        filters: [{ name: 'Proyecto Tesela (.tesela)', extensions: ['tesela'] }]
+      });
+      if (result.canceled || !result.filePath) {
+        return { saved: false };
+      }
+      targetPath = result.filePath;
+    }
+    const savedProject = store.saveProjectToFile(project, targetPath);
+    return { saved: true, project: savedProject, filePath: targetPath };
+  });
+
+  ipcMain.handle('tesela:importPngDialog', async () => {
+    if (!mainWindow) return { imported: false };
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Importar imagen PNG como Sprite',
+      filters: [{ name: 'Imagen PNG (.png)', extensions: ['png'] }],
+      properties: ['openFile']
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { imported: false };
+    }
+    const project = store.importPngAsProject(result.filePaths[0]);
+    return { imported: true, project, filePath: result.filePaths[0] };
+  });
+
+  ipcMain.handle(
+    'tesela:exportPngDialog',
+    async (_event, project: SpriteProject, options: PngExportOptions) => {
+      if (!mainWindow) return { exported: false };
+      const safe = sanitizeFileName(project.name, 'sprite');
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: 'Exportar fotograma a PNG',
+        defaultPath: `${safe}_f${(options.frameIndex || 0) + 1}_${options.scale || 1}x.png`,
+        filters: [{ name: 'Imagen PNG (.png)', extensions: ['png'] }]
+      });
+      if (result.canceled || !result.filePath) return { exported: false };
+      const pngBuf = exportProjectSinglePng(project, options);
+      fs.writeFileSync(result.filePath, pngBuf);
+      return { exported: true, path: result.filePath };
+    }
+  );
+
+  ipcMain.handle(
+    'tesela:exportGifDialog',
+    async (_event, project: SpriteProject, options: GifExportOptions) => {
+      if (!mainWindow) return { exported: false };
+      const safe = sanitizeFileName(project.name, 'animacion');
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: 'Exportar animación a GIF89a',
+        defaultPath: `${safe}_${options.scale || 1}x.gif`,
+        filters: [{ name: 'GIF Animado (.gif)', extensions: ['gif'] }]
+      });
+      if (result.canceled || !result.filePath) return { exported: false };
+      const gifBuf = exportProjectAnimatedGif(project, options);
+      fs.writeFileSync(result.filePath, gifBuf);
+      return { exported: true, path: result.filePath };
+    }
+  );
+
+  ipcMain.handle(
+    'tesela:exportSpritesheetDialog',
+    async (_event, project: SpriteProject, options: SpritesheetExportOptions) => {
+      if (!mainWindow) return { exported: false };
+      const safe = sanitizeFileName(project.name, 'spritesheet');
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: 'Exportar Spritesheet PNG',
+        defaultPath: `${safe}_sheet_${options.scale || 1}x.png`,
+        filters: [{ name: 'Spritesheet PNG (.png)', extensions: ['png'] }]
+      });
+      if (result.canceled || !result.filePath) return { exported: false };
+      const generated = generateSpritesheet(project, options);
+      fs.writeFileSync(result.filePath, generated.pngBuffer);
+      let jsonPath: string | undefined;
+      if (options.includeJsonAtlas) {
+        jsonPath = result.filePath.replace(/\.png$/i, '') + '.json';
+        fs.writeFileSync(jsonPath, generated.atlasJson, 'utf8');
+      }
+      return {
+        exported: true,
+        path: result.filePath,
+        jsonPath,
+        sheetWidth: generated.sheetWidth,
+        sheetHeight: generated.sheetHeight
+      };
+    }
+  );
+
+  ipcMain.handle(
+    'tesela:previewSpritesheet',
+    (_event, project: SpriteProject, options: SpritesheetExportOptions) => {
+      const generated = generateSpritesheet(project, options);
+      return {
+        pngBase64: generated.pngBuffer.toString('base64'),
+        sheetWidth: generated.sheetWidth,
+        sheetHeight: generated.sheetHeight,
+        atlasJson: generated.atlasJson
+      };
+    }
+  );
+
+  ipcMain.handle('tesela:importPaletteDialog', async () => {
+    if (!mainWindow) return { imported: false };
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Importar Paleta (.gpl, .hex)',
+      filters: [{ name: 'Paletas de Pixel Art (.gpl, .hex, .txt)', extensions: ['gpl', 'hex', 'txt'] }],
+      properties: ['openFile']
+    });
+    if (result.canceled || result.filePaths.length === 0) return { imported: false };
+    const text = fs.readFileSync(result.filePaths[0], 'utf8');
+    const decoded = decodePaletteText(text);
+    return { imported: true, name: decoded.name, colors: decoded.colors };
+  });
+
+  ipcMain.handle(
+    'tesela:exportPaletteDialog',
+    async (_event, name: string, colors: string[], format: 'gpl' | 'hex') => {
+      if (!mainWindow) return { exported: false };
+      const safe = sanitizeFileName(name, 'paleta');
+      const ext = format === 'hex' ? 'hex' : 'gpl';
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: `Exportar Paleta (.${ext})`,
+        defaultPath: `${safe}.${ext}`,
+        filters: [
+          format === 'hex'
+            ? { name: 'Lista HEX (.hex)', extensions: ['hex'] }
+            : { name: 'Paleta GIMP/Aseprite (.gpl)', extensions: ['gpl'] }
+        ]
+      });
+      if (result.canceled || !result.filePath) return { exported: false };
+      const content =
+        format === 'hex'
+          ? colors.map((c) => c.replace(/^#/, '').toUpperCase()).join('\n') + '\n'
+          : encodeGplPalette(name, colors);
+      fs.writeFileSync(result.filePath, content, 'utf8');
+      return { exported: true, path: result.filePath };
+    }
+  );
+
+  ipcMain.handle(
+    'tesela:applyBackendEffect',
+    (
+      _event,
+      params: {
+        pixelsBase64: string;
+        width: number;
+        height: number;
+        effect: 'outline' | 'hsb';
+        outlineColor?: string;
+        includeCorners?: boolean;
+        hueShift?: number;
+        satDelta?: number;
+        valDelta?: number;
+      }
+    ) => {
+      const buf = base64ToBuffer(params.pixelsBase64, params.width, params.height);
+      if (params.effect === 'outline') {
+        const out = applyPixelOutline(
+          buf,
+          params.width,
+          params.height,
+          params.outlineColor || '#0B0D13',
+          Boolean(params.includeCorners)
+        );
+        return { pixelsBase64: bufferToBase64(out) };
+      }
+      const out = applyHsbAdjustment(
+        buf,
+        params.hueShift || 0,
+        params.satDelta || 0,
+        params.valDelta || 0
+      );
+      return { pixelsBase64: bufferToBase64(out) };
+    }
+  );
+
+  ipcMain.handle(
+    'tesela:generateRamp',
+    (_event, baseHex: string, steps: number, hueShiftStrength: number) => {
+      return generateShadingRamp(baseHex, steps || 7, hueShiftStrength ?? 18);
+    }
+  );
+
+  ipcMain.handle('tesela:extractPalette', (_event, project: SpriteProject) => {
+    return extractPaletteFromProject(project);
+  });
+
+  ipcMain.handle('tesela:autosaveProject', (_event, project: SpriteProject) => {
+    const autosavePath = store.createAutosaveSnapshot(project);
+    return { path: autosavePath, timestamp: new Date().toISOString() };
+  });
+
+  ipcMain.handle('tesela:openDataFolder', async () => {
+    await shell.openPath(store.dataDirectory);
+    return { opened: true, path: store.dataDirectory };
+  });
+
+  ipcMain.handle('tesela:checkUpdates', async () => {
+    return checkGitHubUpdate(APP_VERSION);
+  });
+
+  ipcMain.handle('tesela:installUpdate', async (_event, downloadUrl: string) => {
+    const res = await downloadAndInstallUpdate(downloadUrl);
+    if (res.started) {
+      setTimeout(() => app.quit(), 600);
+    }
+    return res;
+  });
+
+  ipcMain.handle('tesela:openExternalUrl', async (_event, url: string) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      await shell.openExternal(url);
+      return { opened: true };
+    }
+    return { opened: false };
+  });
+}
+
+const gotSingleInstanceLock = isVerifyUi ? true : app.requestSingleInstanceLock();
+
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  if (!isVerifyUi) {
+    app.on('second-instance', () => {
+      if (mainWindow) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.focus();
+      }
+    });
+  }
+
+  app.whenReady().then(() => {
+    registerIpcHandlers();
+    createMainWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createMainWindow();
+      }
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+}

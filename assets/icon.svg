@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#131722" />
+      <stop offset="100%" stop-color="#0B0D13" />
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="48" fill="url(#bg)" stroke="#F59E0B" stroke-width="6" />
+  <!-- Pixel Art Mosaic / Tesela Diamond & Pen -->
+  <rect x="56" y="56" width="36" height="36" fill="#F59E0B" />
+  <rect x="92" y="56" width="36" height="36" fill="#FBBF24" />
+  <rect x="128" y="56" width="36" height="36" fill="#F05B4F" />
+  <rect x="56" y="92" width="36" height="36" fill="#38BDF8" />
+  <rect x="92" y="92" width="36" height="36" fill="#F5F8FF" />
+  <rect x="128" y="92" width="36" height="36" fill="#F59E0B" />
+  <rect x="164" y="92" width="36" height="36" fill="#C9343E" />
+  <rect x="56" y="128" width="36" height="36" fill="#1E6F8C" />
+  <rect x="92" y="128" width="36" height="36" fill="#38BDF8" />
+  <rect x="128" y="128" width="36" height="36" fill="#10B981" />
+  <rect x="164" y="128" width="36" height="36" fill="#F7C179" />
+  <rect x="92" y="164" width="36" height="36" fill="#10B981" />
+  <rect x="128" y="164" width="36" height="36" fill="#A9E86B" />
+</svg>
