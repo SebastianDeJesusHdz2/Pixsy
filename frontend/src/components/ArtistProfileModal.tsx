@@ -2,25 +2,63 @@ import React, { useMemo, useState } from 'react';
 import { api } from '../api';
 import {
   ArtistProfile,
+  AvatarCornerOrnament,
   AvatarFrameEffect,
+  AvatarShape,
   BannerParticleEffect,
   RecentProjectItem,
+  SpriteCollection,
   SpriteProject
 } from '../types';
 import { ImageCropperModal } from './ImageCropperModal';
+
+export const AVATAR_SHAPE_OPTIONS: Array<{
+  id: AvatarShape;
+  label: string;
+}> = [
+  { id: 'circle', label: '● Círculo' },
+  { id: 'rounded', label: '▢ Cuadrado Suave' },
+  { id: 'diamond', label: '❖ Diamante' },
+  { id: 'hexagon', label: '⬡ Hexágono' },
+  { id: 'octagon', label: '⯃ Octágono' },
+  { id: 'shield', label: '🛡 Escudo Real' },
+  { id: 'pixel-box', label: '🕹 Marco Pixel' }
+];
+
+export const AVATAR_CORNER_ORNAMENTS: Array<{
+  id: AvatarCornerOrnament;
+  icon: string;
+  label: string;
+}> = [
+  { id: 'none', icon: '—', label: 'Sin Adorno' },
+  { id: 'crown', icon: '👑', label: 'Corona Real' },
+  { id: 'star', icon: '⭐', label: 'Estrella Astral' },
+  { id: 'bolt', icon: '⚡', label: 'Rayo Neón' },
+  { id: 'gem', icon: '💎', label: 'Gema Cristal' },
+  { id: 'flame', icon: '🔥', label: 'Llama Ígnea' },
+  { id: 'sakura', icon: '🌸', label: 'Flor Sakura' },
+  { id: 'wings', icon: '🪽', label: 'Alas Celestiales' },
+  { id: 'sword', icon: '⚔', label: 'Espada Héroe' },
+  { id: 'controller', icon: '🎮', label: 'Mando Retro' }
+];
 
 export const AVATAR_FRAME_EFFECTS: Array<{
   id: AvatarFrameEffect;
   label: string;
   desc: string;
 }> = [
-  { id: 'none', label: 'Clásico', desc: 'Marco limpio del color del banner' },
-  { id: 'golden-crown', label: '👑 Corona Real', desc: 'Aro de oro real con insignia de corona' },
+  { id: 'none', label: 'Clásico', desc: 'Marco limpio del color elegido' },
+  { id: 'golden-crown', label: '👑 Corona Real', desc: 'Aro de oro real con destello' },
   { id: 'neon-pulse', label: '⚡ Halo Neón', desc: 'Resplandor cian y magenta eléctrico' },
   { id: 'cyber-circuit', label: '💠 Ciber-Anillo', desc: 'Borde holográfico futurista' },
   { id: 'sakura-bloom', label: '🌸 Aura Sakura', desc: 'Destello rosa cristalino' },
   { id: 'fire-ember', label: '🔥 Magma Ígneo', desc: 'Anillo ardiente de brasas' },
-  { id: 'prismatic-rainbow', label: '🌈 Prismático RGB', desc: 'Gradiente cromático multicolor' }
+  { id: 'prismatic-rainbow', label: '🌈 Prismático RGB', desc: 'Gradiente cromático animado' },
+  { id: 'emerald-jade', label: '🌿 Jade Esmeralda', desc: 'Aura verde mística de santuario' },
+  { id: 'frost-crystal', label: '❄ Cristal Ártico', desc: 'Resplandor glaciar celeste' },
+  { id: 'void-eclipse', label: '🌑 Eclipse Abisal', desc: 'Anillo púrpura de vacío astral' },
+  { id: 'celestial-halo', label: '✨ Halo Celestial', desc: 'Doble aro radiante blanco y oro' },
+  { id: 'arcade-gold', label: '🕹 Arcade Dorado', desc: 'Bisel doble de gabinete 16-bits' }
 ];
 
 export const BANNER_PARTICLE_EFFECTS: Array<{
@@ -54,6 +92,87 @@ export const COLLECTIBLE_PROFILE_BADGES: Array<{
   { id: 'night-owl', icon: '🌙', title: 'Artista Nocturno', color: '#6366F1' },
   { id: 'tesela-founder', icon: '🏆', title: 'Coleccionista Tesela', color: '#FBBF24' }
 ];
+
+export const DEFAULT_SPRITE_COLLECTIONS: SpriteCollection[] = [
+  {
+    id: 'col-heroes',
+    name: 'Personajes y Héroes',
+    icon: '⚔',
+    color: '#38BDF8',
+    description: 'Protagonistas, guerreros, magos y personajes jugables'
+  },
+  {
+    id: 'col-bosses',
+    name: 'Jefes y Criaturas',
+    icon: '🐉',
+    color: '#F43F5E',
+    description: 'Dragones, mechas, bestias colosales y jefes finales'
+  },
+  {
+    id: 'col-worlds',
+    name: 'Escenarios y Mundos',
+    icon: '🏯',
+    color: '#10B981',
+    description: 'Fondos panorámicos, paisajes pixel art y tilesets'
+  },
+  {
+    id: 'col-props',
+    name: 'Iconos, Armas y UI',
+    icon: '💎',
+    color: '#F59E0B',
+    description: 'Objetos coleccionables, iconos e interfaz'
+  }
+];
+
+export function getEffectiveCollections(profile: ArtistProfile): SpriteCollection[] {
+  if (profile.collections && profile.collections.length > 0) {
+    return profile.collections;
+  }
+  return DEFAULT_SPRITE_COLLECTIONS;
+}
+
+export function getWorkCollectionIds(
+  profile: ArtistProfile,
+  work: RecentProjectItem
+): string[] {
+  const map = profile.projectCollectionsMap || {};
+  const explicit = map[work.id] || map[work.filePath] || work.collectionIds;
+  if (explicit && explicit.length > 0) {
+    return explicit;
+  }
+  const n = (work.name || '').toLowerCase();
+  if (work.width >= 96 || n.includes('santuario') || n.includes('escena') || n.includes('catedral') || n.includes('ciudad')) {
+    return ['col-worlds'];
+  }
+  if (n.includes('dragón') || n.includes('dragon') || n.includes('mecha') || n.includes('titán') || n.includes('leviatan') || n.includes('coloso') || n.includes('serafín') || n.includes('fenix') || n.includes('fénix')) {
+    return ['col-bosses'];
+  }
+  if (work.width <= 24 && work.height <= 24) {
+    return ['col-props'];
+  }
+  return ['col-heroes'];
+}
+
+export function toggleWorkInCollection(
+  profile: ArtistProfile,
+  work: RecentProjectItem,
+  collectionId: string
+): ArtistProfile {
+  const curMap = { ...(profile.projectCollectionsMap || {}) };
+  const currentIds = getWorkCollectionIds(profile, work);
+  const exists = currentIds.includes(collectionId);
+  const nextIds = exists
+    ? currentIds.filter((id) => id !== collectionId)
+    : [...currentIds, collectionId];
+  curMap[work.id] = nextIds;
+  if (work.filePath) {
+    curMap[work.filePath] = nextIds;
+  }
+  return {
+    ...profile,
+    projectCollectionsMap: curMap
+  };
+}
 
 export const STATUS_EMOJI_OPTIONS = ['🟢', '🔥', '🎨', '✨', '☕', '🎮', '🌙', '⚡', '🐉', '🌸'];
 
@@ -175,7 +294,23 @@ export const PixelAvatarBadge: React.FC<{
 }> = ({ profile, size = 36 }) => {
   const shapeClass = `avatar-shape-${profile.avatarShape || 'circle'}`;
   const fxClass = `avatar-fx-${profile.avatarFrameEffect || 'none'}`;
-  const showCrown = profile.avatarFrameEffect === 'golden-crown' && size >= 34;
+  const borderWidth =
+    size < 34 ? 2 : Math.max(1, Math.min(6, profile.avatarBorderWidth ?? 3));
+  const frameColor = profile.avatarFrameColor || profile.bannerColor || '#F59E0B';
+  const glowPct = (profile.avatarGlowIntensity ?? 65) / 100;
+
+  const ornamentId: AvatarCornerOrnament =
+    profile.avatarCornerOrnament ||
+    (profile.avatarFrameEffect === 'golden-crown' ? 'crown' : 'none');
+  const ornamentObj = AVATAR_CORNER_ORNAMENTS.find((o) => o.id === ornamentId);
+  const showOrnament = ornamentObj && ornamentObj.id !== 'none' && size >= 34;
+
+  const customGlowStyle: React.CSSProperties =
+    glowPct > 0
+      ? {
+          boxShadow: `0 0 ${Math.round(14 * glowPct)}px ${frameColor}88`
+        }
+      : {};
 
   if (profile.avatarDataUrl) {
     return (
@@ -184,10 +319,14 @@ export const PixelAvatarBadge: React.FC<{
         style={{
           width: size,
           height: size,
-          borderColor: profile.bannerColor || 'var(--accent)'
+          borderWidth: `${borderWidth}px`,
+          borderColor: frameColor,
+          ...customGlowStyle
         }}
       >
-        {showCrown && <span className="avatar-crown-ornament">👑</span>}
+        {showOrnament && (
+          <span className="avatar-crown-ornament">{ornamentObj.icon}</span>
+        )}
         <img
           src={profile.avatarDataUrl}
           alt={profile.displayName}
@@ -207,11 +346,15 @@ export const PixelAvatarBadge: React.FC<{
       style={{
         width: size,
         height: size,
+        borderWidth: `${borderWidth}px`,
         backgroundColor: preset.bg,
-        borderColor: profile.bannerColor || preset.accent
+        borderColor: frameColor || preset.accent,
+        ...customGlowStyle
       }}
     >
-      {showCrown && <span className="avatar-crown-ornament">👑</span>}
+      {showOrnament && (
+        <span className="avatar-crown-ornament">{ornamentObj.icon}</span>
+      )}
       <svg
         width={size - 4}
         height={size - 4}
@@ -279,13 +422,14 @@ export const BannerAmbientParticles: React.FC<{
   const list = symbols[effect] || symbols.stars;
 
   return (
-    <div className={`banner-particles-layer fx-${effect}`} aria-hidden="true">
+    <div className={`banner-particles-layer fx-${effect} particles-${effect}`} aria-hidden="true">
       {list.map((sym, idx) => (
         <span
           key={idx}
           className="banner-particle-node"
           style={{
             left: `${8 + idx * 12}%`,
+            top: `${14 + ((idx * 23) % 68)}%`,
             animationDelay: `${(idx * 0.65).toFixed(2)}s`,
             animationDuration: `${3.8 + (idx % 3) * 1.1}s`
           }}
@@ -322,13 +466,19 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
   onOpenWork,
   onClose
 }) => {
-  const [filterMode, setFilterMode] = useState<'all' | 'favorites' | 'animated'>('all');
+  const [miniTab, setMiniTab] = useState<'card' | 'collections' | 'customize'>('card');
+  const [activeCollectionFilter, setActiveCollectionFilter] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
-  const [editingProfile, setEditingProfile] = useState<boolean>(false);
+  const [newColName, setNewColName] = useState<string>('');
+  const [newColIcon, setNewColIcon] = useState<string>('🗡');
+  const [newColColor, setNewColColor] = useState<string>('#A855F7');
   const [cropperState, setCropperState] = useState<{
     mode: 'avatar' | 'banner';
     sourceDataUrl: string;
   } | null>(null);
+
+  const collections = useMemo(() => getEffectiveCollections(profile), [profile]);
+  const xpInfo = useMemo(() => computeArtistXpInfo(recentProjects), [recentProjects]);
 
   const favCount = useMemo(
     () => recentProjects.filter((r) => r.favorite).length,
@@ -340,10 +490,22 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
     [recentProjects]
   );
 
+  const featuredWorks = useMemo(() => {
+    const ids = profile.featuredWorkIds || [];
+    if (ids.length === 0) return recentProjects.filter((w) => w.favorite).slice(0, 3);
+    return recentProjects.filter((w) => ids.includes(w.id));
+  }, [recentProjects, profile.featuredWorkIds]);
+
   const filteredWorks = useMemo(() => {
     return recentProjects.filter((item) => {
-      if (filterMode === 'favorites' && !item.favorite) return false;
-      if (filterMode === 'animated' && (item.frameCount || 1) < 2) return false;
+      if (activeCollectionFilter === 'favorites' && !item.favorite) return false;
+      if (
+        activeCollectionFilter !== 'all' &&
+        activeCollectionFilter !== 'favorites' &&
+        !getWorkCollectionIds(profile, item).includes(activeCollectionFilter)
+      ) {
+        return false;
+      }
       if (
         search.trim() &&
         !item.name.toLowerCase().includes(search.trim().toLowerCase())
@@ -352,34 +514,83 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
       }
       return true;
     });
-  }, [recentProjects, filterMode, search]);
+  }, [recentProjects, activeCollectionFilter, search, profile]);
 
   const hasCustomBanner = Boolean(profile.bannerSourceDataUrl || profile.bannerImageDataUrl);
   const activeBannerFitMode = profile.bannerFitMode || 'full';
-  const dimPct = (profile.bannerOverlayDim ?? 28) / 100;
-  const bannerInlineStyle: React.CSSProperties = {
-    borderColor: profile.bannerColor || 'var(--accent)'
+  const dimPct = (profile.bannerOverlayDim ?? 24) / 100;
+  const bannerHeight = Math.max(220, Math.min(440, (profile.bannerHeightPx || 360) - 90));
+
+  const handleAddCollection = () => {
+    if (!newColName.trim()) return;
+    const nextCol: SpriteCollection = {
+      id: `col-${Date.now()}`,
+      name: newColName.trim(),
+      icon: newColIcon || '📁',
+      color: newColColor || '#38BDF8'
+    };
+    onUpdateProfile({
+      ...profile,
+      collections: [...collections, nextCol]
+    });
+    setNewColName('');
   };
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="modal-card modal-wide profile-studio-modal"
+        className="modal-card modal-wide mini-profile-window"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span>👤</span>
-            <h3>Perfil de Artista, Avatar con Recorte, Banner y Galería de Mis Trabajos</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <PixelAvatarBadge profile={profile} size={32} />
+            <div>
+              <h3 style={{ margin: 0 }}>{profile.displayName || 'Artista Pixel'} · Mini Perfil</h3>
+              <small style={{ color: 'var(--text-muted)', fontSize: '10.5px' }}>
+                Nv. {xpInfo.level} ({profile.title || xpInfo.autoRank}) · {recentProjects.length} Obras · {collections.length} Colecciones
+              </small>
+            </div>
           </div>
-          <button className="btn-icon" onClick={onClose} title="Cerrar">
-            ✕
-          </button>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div className="segmented-group">
+              <button
+                type="button"
+                className={miniTab === 'card' ? 'active' : ''}
+                onClick={() => setMiniTab('card')}
+              >
+                👤 Mi Tarjeta
+              </button>
+              <button
+                type="button"
+                className={miniTab === 'collections' ? 'active' : ''}
+                onClick={() => setMiniTab('collections')}
+              >
+                🗂 Colecciones ({collections.length})
+              </button>
+              <button
+                type="button"
+                className={miniTab === 'customize' ? 'active' : ''}
+                onClick={() => setMiniTab('customize')}
+              >
+                👑 Marco y Banner
+              </button>
+            </div>
+            <button className="btn-icon" onClick={onClose} title="Cerrar">
+              ✕
+            </button>
+          </div>
         </div>
 
         <div className="modal-body">
-          {/* ARTIST HEADER BANNER */}
-          <div className="artist-banner-card" style={{ ...bannerInlineStyle, position: 'relative', overflow: 'hidden', minHeight: '148px' }}>
+          <div
+            className="hub-hero-banner-v3 mini-profile-hero"
+            style={{
+              minHeight: `${bannerHeight}px`,
+              borderColor: profile.bannerColor || 'var(--accent)'
+            }}
+          >
             {hasCustomBanner && (
               <div className="hub-banner-artwork-backdrop">
                 <div
@@ -405,525 +616,659 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                 <div
                   className="hub-banner-dim-overlay"
                   style={{
-                    backgroundImage: `linear-gradient(135deg, rgba(11, 13, 19, ${Math.min(
-                      0.88,
-                      dimPct + 0.12
-                    )}), rgba(11, 13, 19, ${dimPct}))`
+                    backgroundImage: `linear-gradient(180deg, rgba(8, 10, 16, ${Math.max(
+                      0.04,
+                      Number((dimPct * 0.2).toFixed(2))
+                    )}) 0%, rgba(8, 10, 16, ${Math.max(
+                      0.18,
+                      Number((dimPct * 0.5).toFixed(2))
+                    )}) 55%, rgba(8, 10, 16, ${Math.min(0.9, Number((dimPct + 0.3).toFixed(2)))}) 100%)`
                   }}
                 />
               </div>
             )}
             <BannerAmbientParticles effect={profile.bannerParticleEffect} />
-            <div className="artist-banner-top" style={{ position: 'relative', zIndex: 3 }}>
-              <div style={{ position: 'relative' }}>
-                <PixelAvatarBadge profile={profile} size={68} />
-                {(profile.avatarSourceDataUrl || profile.avatarDataUrl) && (
+
+            <div className="hub-hero-top-bar" style={{ position: 'relative', zIndex: 3 }}>
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <span className="artist-xp-level-pill">
+                  ⭐ Nivel {xpInfo.level} · {xpInfo.totalXp} XP
+                </span>
+                {profile.statusText && (
+                  <span className="profile-status-pill">
+                    {profile.statusEmoji || '🟢'} {profile.statusText}
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', gap: '6px' }}>
+                {hasCustomBanner && (
                   <button
                     type="button"
-                    className="hub-avatar-edit-pill"
+                    className="hero-glass-btn"
                     onClick={() =>
-                      setCropperState({
-                        mode: 'avatar',
-                        sourceDataUrl:
-                          profile.avatarSourceDataUrl || profile.avatarDataUrl || ''
+                      onUpdateProfile({
+                        ...profile,
+                        bannerFitMode: activeBannerFitMode === 'full' ? 'cover' : 'full'
                       })
                     }
-                    title="Elegir qué parte de tu imagen mostrar como Imagen de Perfil"
                   >
-                    ✂ Recortar
+                    {activeBannerFitMode === 'full' ? '🖼 Imagen Completa' : '↔ Modo Cubierta'}
                   </button>
                 )}
-              </div>
-
-              <div className="artist-identity-col">
-                <div className="artist-name-line">
-                  <h2>{profile.displayName || 'Artista Pixel'}</h2>
-                  <span
-                    className="artist-role-badge"
-                    style={{ backgroundColor: profile.bannerColor || 'var(--accent)' }}
-                  >
-                    {profile.title || 'Creador de Sprites'}
-                  </span>
-                  {profile.statusText && (
-                    <span className="profile-status-pill">
-                      {profile.statusEmoji || '🟢'} {profile.statusText}
-                    </span>
-                  )}
-                </div>
-                <p className="artist-bio-text">
-                  {profile.bio || 'Mi galería personal de pixel art y animaciones.'}
-                </p>
-
-                {profile.badges && profile.badges.length > 0 && (
-                  <div className="profile-equipped-badges-row" style={{ marginBottom: '6px' }}>
-                    {profile.badges.map((bid) => {
-                      const b = COLLECTIBLE_PROFILE_BADGES.find((x) => x.id === bid);
-                      if (!b) return null;
-                      return (
-                        <span
-                          key={b.id}
-                          className="equipped-medal-pill"
-                          style={{ borderColor: b.color }}
-                        >
-                          {b.icon} <strong>{b.title}</strong>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="artist-stats-pills">
-                  <span className="stat-chip">
-                    🎨 <strong>{recentProjects.length}</strong> Trabajos
-                  </span>
-                  <span className="stat-chip fav-stat">
-                    ♥ <strong>{favCount}</strong> Favoritos
-                  </span>
-                  <span className="stat-chip">
-                    🎞 <strong>{totalFramesCount}</strong> Fotogramas Totales
-                  </span>
-                </div>
-              </div>
-
-              <div className="artist-quick-btns">
                 <button
                   type="button"
-                  className="btn-secondary"
-                  onClick={() => setEditingProfile((e) => !e)}
+                  className="hero-glass-btn"
+                  onClick={() => setMiniTab(miniTab === 'customize' ? 'card' : 'customize')}
                 >
-                  {editingProfile ? '✓ Ocultar Edición' : '✎ Editar Perfil / Avatar'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => onSaveCurrentToGallery(true)}
-                  title="Guarda el sprite actual en tu galería local y le pone corazón de favorito"
-                >
-                  ♥ Guardar Sprite Actual en Favoritos
+                  {miniTab === 'customize' ? '✓ Ver Tarjeta' : '👑 Editar Marco y Banner'}
                 </button>
               </div>
             </div>
 
-            {/* COLLAPSIBLE PROFILE & AVATAR EDITOR */}
-            {editingProfile && (
-              <div className="artist-editor-drawer">
+            <div className="hub-hero-bottom-scrim">
+              <div className="hub-hero-identity">
+                <div
+                  className="hub-hero-avatar-box"
+                  onClick={() => {
+                    if (profile.avatarSourceDataUrl || profile.avatarDataUrl) {
+                      setCropperState({
+                        mode: 'avatar',
+                        sourceDataUrl:
+                          profile.avatarSourceDataUrl || profile.avatarDataUrl || ''
+                      });
+                    }
+                  }}
+                  title="Haz clic para ajustar el encuadre de tu Imagen de Perfil"
+                >
+                  <PixelAvatarBadge profile={profile} size={86} />
+                  {(profile.avatarSourceDataUrl || profile.avatarDataUrl) && (
+                    <span className="hero-avatar-hover-pill">✂ Encuadrar</span>
+                  )}
+                </div>
+
+                <div className="hub-hero-info">
+                  <div className="hub-hero-name-row">
+                    <h2 className="hero-shadow-title">{profile.displayName || 'Artista Pixel'}</h2>
+                    <span
+                      className="artist-role-badge"
+                      style={{ backgroundColor: profile.bannerColor || 'var(--accent)' }}
+                    >
+                      {profile.title || xpInfo.autoRank}
+                    </span>
+                  </div>
+                  {profile.motto && (
+                    <p className="hub-motto-quote hero-shadow-text" style={{ margin: '2px 0' }}>
+                      &ldquo;{profile.motto}&rdquo;
+                    </p>
+                  )}
+                  <p className="artist-bio-text hero-shadow-text" style={{ margin: '2px 0 6px 0' }}>
+                    {profile.bio}
+                  </p>
+
+                  {profile.badges && profile.badges.length > 0 && (
+                    <div className="hub-equipped-medals-row">
+                      {profile.badges.map((bid) => {
+                        const b = COLLECTIBLE_PROFILE_BADGES.find((x) => x.id === bid);
+                        if (!b) return null;
+                        return (
+                          <span
+                            key={b.id}
+                            className="equipped-medal-pill"
+                            style={{ borderColor: b.color }}
+                          >
+                            {b.icon} <strong>{b.title}</strong>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {miniTab === 'card' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
+              <div className="hub-subbanner-bar">
+                <div className="hub-stats-inline-pills">
+                  <span className="stat-inline-pill">
+                    🎨 <strong>{recentProjects.length}</strong> Obras
+                  </span>
+                  <span className="stat-inline-pill fav">
+                    ♥ <strong>{favCount}</strong> Favoritos
+                  </span>
+                  <span className="stat-inline-pill">
+                    🗂 <strong>{collections.length}</strong> Colecciones
+                  </span>
+                  <span className="stat-inline-pill">
+                    🎞 <strong>{totalFramesCount}</strong> Frames
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => onSaveCurrentToGallery(true)}
+                >
+                  ♥ Guardar &ldquo;{activeProject.name}&rdquo; en Favoritos
+                </button>
+              </div>
+
+              {featuredWorks.length > 0 && (
+                <div className="hub-featured-vitrina">
+                  <div className="vitrina-header">
+                    <strong>⭐ Vitrina de Obras Destacadas</strong>
+                    <small>Haz clic en cualquier obra para abrirla en el editor</small>
+                  </div>
+                  <div className="vitrina-grid">
+                    {featuredWorks.map((fw) => (
+                      <div
+                        key={fw.id}
+                        className="vitrina-star-card"
+                        onClick={() => {
+                          onOpenWork(fw.filePath);
+                          onClose();
+                        }}
+                      >
+                        <div className="vitrina-star-thumb">
+                          {fw.previewPngBase64 ? (
+                            <img
+                              src={`data:image/png;base64,${fw.previewPngBase64}`}
+                              alt={fw.name}
+                            />
+                          ) : (
+                            <span>❖</span>
+                          )}
+                        </div>
+                        <div className="vitrina-star-meta">
+                          <strong>{fw.name}</strong>
+                          <small>
+                            {fw.width}×{fw.height} px · {fw.frameCount}f · {fw.layerCount} capas
+                          </small>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="fx-section">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <h4 style={{ margin: 0 }}>🗂 Tus Colecciones de Sprites</h4>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => setMiniTab('collections')}
+                  >
+                    Gestionar Colecciones »
+                  </button>
+                </div>
+                <div className="collections-shelf-grid">
+                  {collections.map((col) => {
+                    const colWorks = recentProjects.filter((w) =>
+                      getWorkCollectionIds(profile, w).includes(col.id)
+                    );
+                    return (
+                      <div
+                        key={col.id}
+                        className="collection-shelf-card"
+                        style={{ borderColor: `${col.color}66` }}
+                        onClick={() => {
+                          setActiveCollectionFilter(col.id);
+                          setMiniTab('collections');
+                        }}
+                      >
+                        <div className="collection-shelf-header">
+                          <span className="collection-shelf-icon" style={{ backgroundColor: `${col.color}22`, color: col.color }}>
+                            {col.icon}
+                          </span>
+                          <div>
+                            <strong>{col.name}</strong>
+                            <small>{colWorks.length} sprites</small>
+                          </div>
+                        </div>
+                        <div className="collection-shelf-mini-thumbs">
+                          {colWorks.slice(0, 4).map((cw) =>
+                            cw.previewPngBase64 ? (
+                              <img
+                                key={cw.id}
+                                src={`data:image/png;base64,${cw.previewPngBase64}`}
+                                alt={cw.name}
+                                title={cw.name}
+                              />
+                            ) : null
+                          )}
+                          {colWorks.length === 0 && (
+                            <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
+                              Vacía
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {miniTab === 'collections' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '12px' }}>
+              <div className="fx-section">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`subtool-chip ${activeCollectionFilter === 'all' ? 'active' : ''}`}
+                      onClick={() => setActiveCollectionFilter('all')}
+                    >
+                      Todas ({recentProjects.length})
+                    </button>
+                    <button
+                      type="button"
+                      className={`subtool-chip ${activeCollectionFilter === 'favorites' ? 'active' : ''}`}
+                      onClick={() => setActiveCollectionFilter('favorites')}
+                    >
+                      ♥ Favoritos ({favCount})
+                    </button>
+                    {collections.map((col) => (
+                      <button
+                        key={col.id}
+                        type="button"
+                        className={`subtool-chip ${activeCollectionFilter === col.id ? 'active' : ''}`}
+                        onClick={() => setActiveCollectionFilter(col.id)}
+                      >
+                        {col.icon} {col.name}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '5px', alignItems: 'center' }}>
+                    <select
+                      value={newColIcon}
+                      onChange={(e) => setNewColIcon(e.target.value)}
+                      className="subtool-select"
+                    >
+                      {['⚔', '🐉', '🏯', '💎', '🚀', '🌸', '🔥', '👑', '🎮', '🧪'].map((ic) => (
+                        <option key={ic} value={ic}>
+                          {ic}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      placeholder="Nueva colección..."
+                      value={newColName}
+                      onChange={(e) => setNewColName(e.target.value)}
+                      style={{ width: '140px' }}
+                    />
+                    <input
+                      type="color"
+                      value={newColColor}
+                      onChange={(e) => setNewColColor(e.target.value)}
+                    />
+                    <button type="button" className="btn-secondary" onClick={handleAddCollection}>
+                      + Crear
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="works-gallery-grid">
+                {filteredWorks.map((work) => {
+                  const assignedIds = getWorkCollectionIds(profile, work);
+                  return (
+                    <div
+                      key={work.id + work.filePath}
+                      className={`work-gallery-card ${work.favorite ? 'is-favorite' : ''}`}
+                    >
+                      <div
+                        className="work-thumb-stage"
+                        onClick={() => {
+                          onOpenWork(work.filePath);
+                          onClose();
+                        }}
+                      >
+                        {work.previewPngBase64 ? (
+                          <img
+                            src={`data:image/png;base64,${work.previewPngBase64}`}
+                            alt={work.name}
+                            className="work-thumb-img"
+                          />
+                        ) : (
+                          <div className="work-no-thumb">❖</div>
+                        )}
+                        <button
+                          type="button"
+                          className={`work-heart-btn ${work.favorite ? 'liked' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFavorite(work.id || work.filePath);
+                          }}
+                        >
+                          {work.favorite ? '♥' : '♡'}
+                        </button>
+                        <span className="work-dim-badge">
+                          {work.width}×{work.height}
+                        </span>
+                      </div>
+
+                      <div className="work-meta-footer">
+                        <strong
+                          onClick={() => {
+                            onOpenWork(work.filePath);
+                            onClose();
+                          }}
+                        >
+                          {work.name}
+                        </strong>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3px', margin: '4px 0' }}>
+                          {collections.map((col) => {
+                            const inCol = assignedIds.includes(col.id);
+                            return (
+                              <button
+                                key={col.id}
+                                type="button"
+                                className={`subtool-chip ${inCol ? 'active' : ''}`}
+                                style={{ fontSize: '9.5px', padding: '1px 5px' }}
+                                onClick={() =>
+                                  onUpdateProfile(toggleWorkInCollection(profile, work, col.id))
+                                }
+                                title={`Incluir/quitar de la colección "${col.name}"`}
+                              >
+                                {col.icon} {col.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="work-card-actions">
+                          <button
+                            type="button"
+                            className="btn-mini"
+                            onClick={() => {
+                              onOpenWork(work.filePath);
+                              onClose();
+                            }}
+                          >
+                            Abrir
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-icon-tiny"
+                            onClick={() => onDeleteWork(work.id || work.filePath)}
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {miniTab === 'customize' && (
+            <div className="form-grid-2" style={{ marginTop: '12px' }}>
+              <div className="fx-section">
+                <h4>1. Personalización Avanzada del Marco de Avatar</h4>
+                <div className="form-row">
+                  <label>Forma Geométrica del Marco (7 Estilos)</label>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                    {AVATAR_SHAPE_OPTIONS.map((sh) => (
+                      <button
+                        key={sh.id}
+                        type="button"
+                        className={`subtool-chip ${
+                          (profile.avatarShape || 'circle') === sh.id ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            avatarShape: sh.id
+                          })
+                        }
+                      >
+                        {sh.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-row" style={{ marginTop: '8px' }}>
+                  <label>Efecto Especial del Marco (12 Efectos)</label>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                    {AVATAR_FRAME_EFFECTS.map((fx) => (
+                      <button
+                        key={fx.id}
+                        type="button"
+                        className={`subtool-chip ${
+                          (profile.avatarFrameEffect || 'none') === fx.id ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            avatarFrameEffect: fx.id
+                          })
+                        }
+                        title={fx.desc}
+                      >
+                        {fx.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-row" style={{ marginTop: '8px' }}>
+                  <label>Insignia / Adorno Superior del Marco (10 Adornos)</label>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                    {AVATAR_CORNER_ORNAMENTS.map((orn) => (
+                      <button
+                        key={orn.id}
+                        type="button"
+                        className={`subtool-chip ${
+                          (profile.avatarCornerOrnament || 'none') === orn.id ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            avatarCornerOrnament: orn.id
+                          })
+                        }
+                      >
+                        {orn.icon} {orn.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-grid-3" style={{ marginTop: '8px' }}>
+                  <div className="form-row">
+                    <label>Grosor ({profile.avatarBorderWidth ?? 3} px)</label>
+                    <input
+                      type="range"
+                      min={1}
+                      max={6}
+                      value={profile.avatarBorderWidth ?? 3}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          avatarBorderWidth: Number(e.target.value)
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="form-row">
+                    <label>Resplandor ({profile.avatarGlowIntensity ?? 65}%)</label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={profile.avatarGlowIntensity ?? 65}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          avatarGlowIntensity: Number(e.target.value)
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="form-row">
+                    <label>Color del Marco</label>
+                    <input
+                      type="color"
+                      value={profile.avatarFrameColor || profile.bannerColor || '#F59E0B'}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          avatarFrameColor: e.target.value
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '6px', marginTop: '10px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={async () => {
+                      const res = await api.pickAvatarImageDialog();
+                      if (res.picked && res.dataUrl) {
+                        setCropperState({
+                          mode: 'avatar',
+                          sourceDataUrl: res.dataUrl
+                        });
+                      }
+                    }}
+                  >
+                    📁 Subir Foto de Perfil...
+                  </button>
+                  {(profile.avatarSourceDataUrl || profile.avatarDataUrl) && (
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() =>
+                        setCropperState({
+                          mode: 'avatar',
+                          sourceDataUrl:
+                            profile.avatarSourceDataUrl || profile.avatarDataUrl || ''
+                        })
+                      }
+                    >
+                      ✂ Reencuadrar Avatar
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="fx-section">
+                <h4>2. Altura Vertical del Banner, Partículas e Identidad</h4>
                 <div className="form-grid-2">
                   <div className="form-row">
-                    <label>Tu Nombre o Alias de Artista</label>
+                    <label>Nombre / Alias</label>
                     <input
                       type="text"
                       value={profile.displayName}
                       onChange={(e) =>
                         onUpdateProfile({ ...profile, displayName: e.target.value })
                       }
-                      placeholder="Ej. Sebas PixelStudio"
                     />
                   </div>
                   <div className="form-row">
-                    <label>Título / Especialidad</label>
+                    <label>Título / Rango</label>
                     <input
                       type="text"
                       value={profile.title}
                       onChange={(e) =>
                         onUpdateProfile({ ...profile, title: e.target.value })
                       }
-                      placeholder="Ej. Animador 2D & Creador de Sprites"
                     />
                   </div>
                 </div>
 
-                <div className="form-grid-2" style={{ marginTop: '8px' }}>
-                  <div className="form-row">
-                    <label>Lema Creativo (Cita Personal)</label>
-                    <input
-                      type="text"
-                      value={profile.motto || ''}
-                      onChange={(e) =>
-                        onUpdateProfile({ ...profile, motto: e.target.value })
-                      }
-                      placeholder="Ej. «Cada píxel cuenta una historia.»"
-                    />
-                  </div>
-                  <div className="form-row">
-                    <label>Meta o Proyecto Actual 🎯</label>
-                    <input
-                      type="text"
-                      value={profile.currentGoal || ''}
-                      onChange={(e) =>
-                        onUpdateProfile({ ...profile, currentGoal: e.target.value })
-                      }
-                      placeholder="Ej. Creando personajes y escenarios"
-                    />
-                  </div>
+                <div className="form-row" style={{ marginTop: '8px' }}>
+                  <label>
+                    Altura Vertical del Banner en Portada ({profile.bannerHeightPx || 370} px)
+                  </label>
+                  <input
+                    type="range"
+                    min={240}
+                    max={480}
+                    step={10}
+                    value={profile.bannerHeightPx || 370}
+                    onChange={(e) =>
+                      onUpdateProfile({
+                        ...profile,
+                        bannerHeightPx: Number(e.target.value)
+                      })
+                    }
+                  />
                 </div>
 
-                <div className="form-grid-2" style={{ marginTop: '8px' }}>
-                  <div className="form-row">
-                    <label>Biografía o Nota Personal</label>
-                    <input
-                      type="text"
-                      value={profile.bio}
-                      onChange={(e) =>
-                        onUpdateProfile({ ...profile, bio: e.target.value })
-                      }
-                    />
-                  </div>
-                  <div className="form-row">
-                    <label>Colores y Patrón de Portada</label>
-                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <input
-                        type="color"
-                        value={profile.bannerColor || '#F59E0B'}
-                        onChange={(e) =>
-                          onUpdateProfile({
-                            ...profile,
-                            bannerColor: e.target.value.toUpperCase()
-                          })
-                        }
-                        title="Color Primario de Portada"
-                      />
-                      <input
-                        type="color"
-                        value={profile.bannerSecondaryColor || '#38BDF8'}
-                        onChange={(e) =>
-                          onUpdateProfile({
-                            ...profile,
-                            bannerSecondaryColor: e.target.value.toUpperCase()
-                          })
-                        }
-                        title="Color Secundario de Portada"
-                      />
-                      <select
-                        value={profile.bannerPattern || 'mosaic'}
-                        onChange={(e) =>
-                          onUpdateProfile({
-                            ...profile,
-                            bannerPattern: e.target.value as ArtistProfile['bannerPattern']
-                          })
-                        }
-                      >
-                        <option value="mosaic">Mosaico</option>
-                        <option value="grid">Retícula</option>
-                        <option value="waves">Ondas</option>
-                        <option value="solid">Degradado</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {/* CUSTOM BANNER IMAGE WITH INTERACTIVE CROP */}
-                <div className="form-row" style={{ marginTop: '10px' }}>
-                  <label>Imagen Personalizada para el Banner de Portada (Sube cualquier imagen y ajusta qué parte mostrar)</label>
-                  <div className="avatar-picker-row">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={async () => {
-                        const res = await api.pickAvatarImageDialog();
-                        if (res.picked && res.dataUrl) {
-                          setCropperState({
-                            mode: 'banner',
-                            sourceDataUrl: res.dataUrl
-                          });
-                        }
-                      }}
-                    >
-                      🖼 Elegir Imagen de Banner de mi PC...
-                    </button>
-
-                    {(profile.bannerSourceDataUrl || profile.bannerImageDataUrl) && (
-                      <>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() =>
-                            setCropperState({
-                              mode: 'banner',
-                              sourceDataUrl:
-                                profile.bannerSourceDataUrl ||
-                                profile.bannerImageDataUrl ||
-                                ''
-                            })
-                          }
-                        >
-                          ✂ Ajustar Encuadre del Banner
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          onClick={() =>
-                            onUpdateProfile({
-                              ...profile,
-                              bannerImageDataUrl: undefined,
-                              bannerSourceDataUrl: undefined
-                            })
-                          }
-                        >
-                          ✕ Quitar Imagen de Banner
-                        </button>
-                      </>
-                    )}
-
-                    {currentSpriteDataUrl && (
+                <div className="form-row" style={{ marginTop: '8px' }}>
+                  <label>Partículas Ambientales sobre el Banner</label>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                    {BANNER_PARTICLE_EFFECTS.map((bp) => (
                       <button
+                        key={bp.id}
                         type="button"
-                        className="btn-secondary"
-                        onClick={() =>
-                          setCropperState({
-                            mode: 'banner',
-                            sourceDataUrl: currentSpriteDataUrl
-                          })
-                        }
-                      >
-                        ✨ Usar Obra Actual como Banner
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="form-row" style={{ marginTop: '10px' }}>
-                  <label>Imagen de Perfil (Elige un Avatar Pixel Art, sube una foto y recorta la parte que quieras mostrar, o usa un Sprite)</label>
-                  <div className="avatar-picker-row">
-                    {PIXEL_AVATAR_PRESETS.map((av) => (
-                      <button
-                        key={av.id}
-                        type="button"
-                        className={`avatar-preset-btn ${
-                          !profile.avatarDataUrl && profile.avatarPresetId === av.id
-                            ? 'active'
-                            : ''
+                        className={`subtool-chip ${
+                          (profile.bannerParticleEffect || 'none') === bp.id ? 'active' : ''
                         }`}
                         onClick={() =>
                           onUpdateProfile({
                             ...profile,
-                            avatarDataUrl: undefined,
-                            avatarSourceDataUrl: undefined,
-                            avatarPresetId: av.id
+                            bannerParticleEffect: bp.id
                           })
                         }
                       >
-                        <PixelAvatarBadge
-                          profile={{
-                            ...profile,
-                            avatarDataUrl: undefined,
-                            avatarPresetId: av.id
-                          }}
-                          size={32}
-                        />
-                        <span>{av.label}</span>
+                        {bp.label}
                       </button>
                     ))}
+                  </div>
+                </div>
 
+                <div style={{ display: 'flex', gap: '6px', marginTop: '10px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={async () => {
+                      const res = await api.pickAvatarImageDialog();
+                      if (res.picked && res.dataUrl) {
+                        setCropperState({
+                          mode: 'banner',
+                          sourceDataUrl: res.dataUrl
+                        });
+                      }
+                    }}
+                  >
+                    🖼 Elegir Imagen de Banner...
+                  </button>
+                  {hasCustomBanner && (
                     <button
                       type="button"
                       className="btn-secondary"
-                      onClick={async () => {
-                        const res = await api.pickAvatarImageDialog();
-                        if (res.picked && res.dataUrl) {
-                          setCropperState({
-                            mode: 'avatar',
-                            sourceDataUrl: res.dataUrl
-                          });
-                        }
-                      }}
-                    >
-                      📁 Subir Imagen y Escoger Recorte...
-                    </button>
-
-                    {(profile.avatarSourceDataUrl || profile.avatarDataUrl) && (
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={() =>
-                          setCropperState({
-                            mode: 'avatar',
-                            sourceDataUrl:
-                              profile.avatarSourceDataUrl || profile.avatarDataUrl || ''
-                          })
-                        }
-                      >
-                        ✂ Recortar / Ajustar Avatar Actual
-                      </button>
-                    )}
-
-                    {currentSpriteDataUrl && (
-                      <button
-                        type="button"
-                        className="btn-secondary"
-                        onClick={() =>
-                          setCropperState({
-                            mode: 'avatar',
-                            sourceDataUrl: currentSpriteDataUrl
-                          })
-                        }
-                      >
-                        ✨ Recortar Sprite Actual ({activeProject.name})
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* GALLERY TOOLBAR: FILTERS & SEARCH */}
-          <div className="gallery-filter-bar">
-            <div className="segmented-group" style={{ minWidth: '340px' }}>
-              <button
-                type="button"
-                className={filterMode === 'all' ? 'active' : ''}
-                onClick={() => setFilterMode('all')}
-              >
-                Todos ({recentProjects.length})
-              </button>
-              <button
-                type="button"
-                className={filterMode === 'favorites' ? 'active' : ''}
-                onClick={() => setFilterMode('favorites')}
-              >
-                ♥ Favoritos ({favCount})
-              </button>
-              <button
-                type="button"
-                className={filterMode === 'animated' ? 'active' : ''}
-                onClick={() => setFilterMode('animated')}
-              >
-                🎬 Animados
-              </button>
-            </div>
-
-            <input
-              type="text"
-              className="gallery-search-input"
-              placeholder="🔍 Buscar en mis trabajos anteriores..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => onSaveCurrentToGallery(false)}
-              title="Guardar una copia del sprite actual en la galería"
-            >
-              ＋ Guardar Trabajo Actual
-            </button>
-          </div>
-
-          {/* WORKS GALLERY GRID */}
-          {filteredWorks.length === 0 ? (
-            <div className="empty-gallery-box">
-              <p>
-                No hay trabajos en esta vista todavía. Pulsa{' '}
-                <strong>&ldquo;＋ Guardar Trabajo Actual&rdquo;</strong> o{' '}
-                <strong>&ldquo;♥ Guardar Sprite Actual en Favoritos&rdquo;</strong> para añadir el sprite que estás editando a tu colección.
-              </p>
-            </div>
-          ) : (
-            <div className="works-gallery-grid">
-              {filteredWorks.map((work) => (
-                <div
-                  key={work.id + work.filePath}
-                  className={`work-card ${work.favorite ? 'is-favorite' : ''}`}
-                >
-                  <div className="work-thumb-stage">
-                    {work.previewPngBase64 ? (
-                      <img
-                        src={`data:image/png;base64,${work.previewPngBase64}`}
-                        alt={work.name}
-                        className="work-thumb-img"
-                      />
-                    ) : (
-                      <span className="work-no-thumb">❖</span>
-                    )}
-
-                    <button
-                      type="button"
-                      className={`work-heart-btn ${work.favorite ? 'liked' : ''}`}
-                      onClick={() => onToggleFavorite(work.id || work.filePath)}
-                      title={
-                        work.favorite
-                          ? 'Quitar de mis favoritos'
-                          : 'Dar corazón (Añadir a mis favoritos)'
+                      onClick={() =>
+                        setCropperState({
+                          mode: 'banner',
+                          sourceDataUrl:
+                            profile.bannerSourceDataUrl || profile.bannerImageDataUrl || ''
+                        })
                       }
                     >
-                      {work.favorite ? '♥' : '♡'}
+                      ✂ Encuadrar Banner
                     </button>
-
-                    <span className="work-dim-badge">
-                      {work.width}×{work.height}px
-                    </span>
-                  </div>
-
-                  <div className="work-card-body">
-                    <div className="work-title-row">
-                      <strong title={work.name}>{work.name}</strong>
-                    </div>
-                    <small className="work-meta-line">
-                      {work.frameCount} {work.frameCount === 1 ? 'frame' : 'frames'} ·{' '}
-                      {work.layerCount} {work.layerCount === 1 ? 'capa' : 'capas'}
-                    </small>
-
-                    <div className="work-card-actions">
-                      <button
-                        type="button"
-                        className="btn-primary work-open-btn"
-                        onClick={() => {
-                          onOpenWork(work.filePath);
-                          onClose();
-                        }}
-                      >
-                        Abrir
-                      </button>
-                      {work.previewPngBase64 && (
-                        <>
-                          <button
-                            type="button"
-                            className="btn-mini"
-                            onClick={() =>
-                              setCropperState({
-                                mode: 'avatar',
-                                sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
-                              })
-                            }
-                            title="Recortar y usar como Imagen de Perfil"
-                          >
-                            ✂ Avatar
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-mini"
-                            onClick={() =>
-                              setCropperState({
-                                mode: 'banner',
-                                sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
-                              })
-                            }
-                            title="Recortar y usar como Banner de Portada"
-                          >
-                            🖼 Banner
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        className="btn-mini"
-                        onClick={() => onDeleteWork(work.id || work.filePath)}
-                        title="Quitar de la galería"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </div>
+                  )}
                 </div>
-              ))}
+              </div>
             </div>
           )}
         </div>
 
         <div className="modal-footer">
           <button type="button" className="btn-primary" onClick={onClose}>
-            Cerrar Galería
+            ✓ Cerrar Mini Perfil
           </button>
         </div>
 
@@ -935,7 +1280,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
               cropperState.mode === 'avatar' ? profile.avatarCrop : profile.bannerCrop
             }
             initialAvatarShape={profile.avatarShape || 'circle'}
-            initialBannerOverlayDim={profile.bannerOverlayDim ?? 42}
+            initialBannerOverlayDim={profile.bannerOverlayDim ?? 24}
             recentProjects={recentProjects}
             onApply={(res) => {
               if (cropperState.mode === 'avatar') {
@@ -952,8 +1297,8 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                   bannerImageDataUrl: res.croppedDataUrl,
                   bannerSourceDataUrl: res.sourceDataUrl,
                   bannerCrop: res.crop,
-                  bannerFitMode: res.bannerFitMode || 'cover',
-                  bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 28
+                  bannerFitMode: res.bannerFitMode || 'full',
+                  bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 24
                 });
               }
               setCropperState(null);

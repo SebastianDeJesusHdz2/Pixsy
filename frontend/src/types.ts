@@ -208,6 +208,14 @@ export interface PngExportOptions {
   layerId?: string | 'all';
 }
 
+export interface SpriteCollection {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  description?: string;
+}
+
 export interface RecentProjectItem {
   id: string;
   name: string;
@@ -220,6 +228,7 @@ export interface RecentProjectItem {
   previewPngBase64?: string;
   favorite?: boolean;
   tags?: string[];
+  collectionIds?: string[];
 }
 
 export interface ImageCropSettings {
@@ -233,6 +242,27 @@ export interface ImageCropSettings {
   ambientBlurFill?: boolean;
 }
 
+export type AvatarShape =
+  | 'circle'
+  | 'rounded'
+  | 'diamond'
+  | 'hexagon'
+  | 'octagon'
+  | 'shield'
+  | 'pixel-box';
+
+export type AvatarCornerOrnament =
+  | 'none'
+  | 'crown'
+  | 'star'
+  | 'bolt'
+  | 'gem'
+  | 'flame'
+  | 'sakura'
+  | 'wings'
+  | 'sword'
+  | 'controller';
+
 export type AvatarFrameEffect =
   | 'none'
   | 'neon-pulse'
@@ -240,7 +270,12 @@ export type AvatarFrameEffect =
   | 'cyber-circuit'
   | 'sakura-bloom'
   | 'fire-ember'
-  | 'prismatic-rainbow';
+  | 'prismatic-rainbow'
+  | 'emerald-jade'
+  | 'frost-crystal'
+  | 'void-eclipse'
+  | 'celestial-halo'
+  | 'arcade-gold';
 
 export type BannerParticleEffect =
   | 'none'
@@ -273,8 +308,12 @@ export interface ArtistProfile {
   currentGoal?: string;
   avatarDataUrl?: string;
   avatarSourceDataUrl?: string;
-  avatarShape?: 'circle' | 'rounded' | 'diamond';
+  avatarShape?: AvatarShape;
   avatarFrameEffect?: AvatarFrameEffect;
+  avatarBorderWidth?: number;
+  avatarFrameColor?: string;
+  avatarCornerOrnament?: AvatarCornerOrnament;
+  avatarGlowIntensity?: number;
   avatarCrop?: ImageCropSettings;
   avatarPresetId?: string;
   bannerColor?: string;
@@ -284,6 +323,7 @@ export interface ArtistProfile {
   bannerSourceDataUrl?: string;
   bannerCrop?: ImageCropSettings;
   bannerFitMode?: 'full' | 'cover';
+  bannerHeightPx?: number;
   bannerOverlayDim?: number;
   bannerParticleEffect?: BannerParticleEffect;
   badges?: string[];
@@ -294,6 +334,8 @@ export interface ArtistProfile {
   locationOrStudio?: string;
   socialHandle?: string;
   featuredWorkIds?: string[];
+  collections?: SpriteCollection[];
+  projectCollectionsMap?: Record<string, string[]>;
   profileCardTheme?: 'royal-gold' | 'cyber-neon' | 'sakura-dream' | 'crimson-abyss' | 'emerald-sanctuary';
 }
 
@@ -333,6 +375,8 @@ export interface HubVisibleSections {
   showContinueCard: boolean;
   showStatsRow: boolean;
   showQuickFormatStrip: boolean;
+  showFeaturedVitrina?: boolean;
+  showCollectionsBar?: boolean;
 }
 
 export interface EditorVisibilityConfig {

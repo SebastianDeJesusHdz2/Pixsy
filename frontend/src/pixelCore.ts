@@ -837,14 +837,6 @@ export function renderDitherGradientOnBuffer(
   }
 }
 
-/**
- * Improved Paint Bucket (Flood Fill):
- * - Supports solid fill by default (or optional dither pattern when explicitly requested)
- * - Supports sampling from either the active layer OR all visible composited layers (sampleBuffer)
- * - Respects active selectionBounds so fill never leaks outside a selection
- * - Supports 4-way or 8-way connectivity and alpha lock
- * - Reads from an immutable reference snapshot so writing to `bytes` never interferes with neighbor comparison
- */
 export function floodFillClient(
   bytes: Uint8ClampedArray,
   width: number,
@@ -877,7 +869,6 @@ export function floodFillClient(
   const maxX = sb ? Math.min(width - 1, sb.x + sb.w - 1) : width - 1;
   const maxY = sb ? Math.min(height - 1, sb.y + sb.h - 1) : height - 1;
 
-  // Use immutable snapshot for color matching so mid-fill writes never corrupt comparisons
   const refBuf = new Uint8ClampedArray(options?.sampleBuffer || bytes);
   const sIdx = (sy * width + sx) * 4;
   const tr = refBuf[sIdx];
@@ -885,7 +876,6 @@ export function floodFillClient(
   const tb = refBuf[sIdx + 2];
   const ta = refBuf[sIdx + 3];
 
-  // If target pixel is transparent (alpha === 0), any pixel with alpha <= tolerance matches
   const matches = (x: number, y: number): boolean => {
     const idx = (y * width + x) * 4;
     const pr = refBuf[idx];
@@ -1123,7 +1113,7 @@ export function rotateBuffer90Client(
 ): Uint8ClampedArray {
   const out = new Uint8ClampedArray(bytes.length);
   if (width === height) {
-    // Exact integer mapping with zero rounding distortion
+
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const nx = clockwise ? height - 1 - y : y;
@@ -1708,10 +1698,6 @@ export function createStarterProjectClient(): SpriteProject {
   return createBlankProjectClient('Guardián de Tesela', 32, 32);
 }
 
-/**
- * Automatically finds the non-transparent bounding box across all frames and visible layers
- * and crops away empty transparent margins.
- */
 export function autoTrimProjectClient(project: SpriteProject): SpriteProject {
   const { width, height, frames } = project;
   let minX = width;

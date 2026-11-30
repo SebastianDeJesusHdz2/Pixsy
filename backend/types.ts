@@ -50,7 +50,7 @@ export interface PaletteEntry {
 export interface ShadingRamp {
   id: string;
   name: string;
-  colors: string[]; // Ordered dark -> light HEX colors (#RRGGBB or #RRGGBBAA)
+  colors: string[]; 
 }
 
 export interface PalettePreset {
@@ -67,14 +67,14 @@ export interface SpriteLayer {
   visible: boolean;
   locked: boolean;
   continuous: boolean;
-  opacity: number; // 0..255
+  opacity: number; 
   blendMode: BlendMode;
   colorTag?: string;
 }
 
 export interface SpriteFrame {
   id: string;
-  durationMs: number; // e.g. 100
+  durationMs: number; 
 }
 
 export interface SpriteCel {
@@ -82,23 +82,21 @@ export interface SpriteCel {
   layerId: string;
   frameId: string;
   linkedFrameId?: string | null;
-  opacity: number; // 0..255
+  opacity: number; 
   offsetX: number;
   offsetY: number;
-  /**
-   * Raw RGBA buffer (width * height * 4 bytes) encoded in base64 for deterministic JSON persistence
-   */
+
   pixelsBase64: string;
 }
 
 export interface AnimationTag {
   id: string;
   name: string;
-  fromFrame: number; // 0-based index
-  toFrame: number; // 0-based inclusive index
+  fromFrame: number; 
+  toFrame: number; 
   direction: AnimationDirection;
   color: string;
-  repeat: number; // 0 = infinite
+  repeat: number; 
 }
 
 export interface SpriteSlice {
@@ -123,7 +121,7 @@ export interface SymmetryConfig {
   horizontal: boolean;
   vertical: boolean;
   radial: boolean;
-  axisX: number; // in pixel coordinates (can be half-pixel like width / 2)
+  axisX: number; 
   axisY: number;
 }
 
@@ -141,8 +139,8 @@ export interface OnionSkinConfig {
   enabled: boolean;
   prevFrames: number;
   nextFrames: number;
-  maxOpacity: number; // 0..1
-  tintModes: boolean; // red for previous, cyan/green for next
+  maxOpacity: number; 
+  tintModes: boolean; 
   loopTag: boolean;
 }
 
@@ -156,12 +154,10 @@ export interface SpriteProject {
   colorMode: ColorMode;
   pixelRatio: '1:1' | '2:1' | '1:2';
   tiledMode: TiledMode;
-  backgroundColor: string; // 'transparent' or hex
+  backgroundColor: string; 
   layers: SpriteLayer[];
   frames: SpriteFrame[];
-  /**
-   * Keyed by `${layerId}::${frameId}`
-   */
+
   cels: Record<string, SpriteCel>;
   tags: AnimationTag[];
   slices: SpriteSlice[];
@@ -179,7 +175,7 @@ export type SpritesheetLayout = 'horizontal' | 'vertical' | 'grid' | 'byTag';
 export interface SpritesheetExportOptions {
   layout: SpritesheetLayout;
   columns: number;
-  scale: number; // 1, 2, 4, 8, 16
+  scale: number; 
   padding: number;
   innerSpacing: number;
   tagId?: string | 'all';
@@ -188,17 +184,25 @@ export interface SpritesheetExportOptions {
 }
 
 export interface GifExportOptions {
-  scale: number; // 1, 2, 4, 8, 16
+  scale: number; 
   loop: boolean;
   tagId?: string | 'all';
   onlyVisibleLayers: boolean;
 }
 
 export interface PngExportOptions {
-  scale: number; // 1, 2, 4, 8, 16
+  scale: number; 
   frameIndex: number;
   onlyVisibleLayers: boolean;
   layerId?: string | 'all';
+}
+
+export interface SpriteCollection {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  description?: string;
 }
 
 export interface RecentProjectItem {
@@ -213,6 +217,7 @@ export interface RecentProjectItem {
   previewPngBase64?: string;
   favorite?: boolean;
   tags?: string[];
+  collectionIds?: string[];
 }
 
 export interface ImageCropSettings {
@@ -226,6 +231,27 @@ export interface ImageCropSettings {
   ambientBlurFill?: boolean;
 }
 
+export type AvatarShape =
+  | 'circle'
+  | 'rounded'
+  | 'diamond'
+  | 'hexagon'
+  | 'octagon'
+  | 'shield'
+  | 'pixel-box';
+
+export type AvatarCornerOrnament =
+  | 'none'
+  | 'crown'
+  | 'star'
+  | 'bolt'
+  | 'gem'
+  | 'flame'
+  | 'sakura'
+  | 'wings'
+  | 'sword'
+  | 'controller';
+
 export type AvatarFrameEffect =
   | 'none'
   | 'neon-pulse'
@@ -233,7 +259,12 @@ export type AvatarFrameEffect =
   | 'cyber-circuit'
   | 'sakura-bloom'
   | 'fire-ember'
-  | 'prismatic-rainbow';
+  | 'prismatic-rainbow'
+  | 'emerald-jade'
+  | 'frost-crystal'
+  | 'void-eclipse'
+  | 'celestial-halo'
+  | 'arcade-gold';
 
 export type BannerParticleEffect =
   | 'none'
@@ -266,8 +297,12 @@ export interface ArtistProfile {
   currentGoal?: string;
   avatarDataUrl?: string;
   avatarSourceDataUrl?: string;
-  avatarShape?: 'circle' | 'rounded' | 'diamond';
+  avatarShape?: AvatarShape;
   avatarFrameEffect?: AvatarFrameEffect;
+  avatarBorderWidth?: number;
+  avatarFrameColor?: string;
+  avatarCornerOrnament?: AvatarCornerOrnament;
+  avatarGlowIntensity?: number;
   avatarCrop?: ImageCropSettings;
   avatarPresetId?: string;
   bannerColor?: string;
@@ -277,6 +312,7 @@ export interface ArtistProfile {
   bannerSourceDataUrl?: string;
   bannerCrop?: ImageCropSettings;
   bannerFitMode?: 'full' | 'cover';
+  bannerHeightPx?: number;
   bannerOverlayDim?: number;
   bannerParticleEffect?: BannerParticleEffect;
   badges?: string[];
@@ -287,6 +323,8 @@ export interface ArtistProfile {
   locationOrStudio?: string;
   socialHandle?: string;
   featuredWorkIds?: string[];
+  collections?: SpriteCollection[];
+  projectCollectionsMap?: Record<string, string[]>;
   profileCardTheme?: 'royal-gold' | 'cyber-neon' | 'sakura-dream' | 'crimson-abyss' | 'emerald-sanctuary';
 }
 
@@ -326,6 +364,8 @@ export interface HubVisibleSections {
   showContinueCard: boolean;
   showStatsRow: boolean;
   showQuickFormatStrip: boolean;
+  showFeaturedVitrina?: boolean;
+  showCollectionsBar?: boolean;
 }
 
 export interface EditorVisibilityConfig {

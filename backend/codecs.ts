@@ -36,16 +36,13 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([len, body, crc]);
 }
 
-/**
- * Pure Node.js RGBA -> PNG encoder
- */
 export function encodePng(rgba: Buffer, width: number, height: number): Buffer {
   const stride = width * 4;
   const raw = Buffer.alloc(height * (1 + stride));
 
   for (let y = 0; y < height; y++) {
     const rowOffset = y * (1 + stride);
-    raw[rowOffset] = 0; // Filter type 0 (None)
+    raw[rowOffset] = 0; 
     rgba.copy(raw, rowOffset + 1, y * stride, (y + 1) * stride);
   }
 
@@ -53,11 +50,11 @@ export function encodePng(rgba: Buffer, width: number, height: number): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; // 8 bits per channel
-  ihdr[9] = 6; // Color type 6 = RGBA
-  ihdr[10] = 0; // Compression method
-  ihdr[11] = 0; // Filter method
-  ihdr[12] = 0; // Interlace: none
+  ihdr[8] = 8; 
+  ihdr[9] = 6; 
+  ihdr[10] = 0; 
+  ihdr[11] = 0; 
+  ihdr[12] = 0; 
 
   const compressed = zlib.deflateSync(raw, { level: 9 });
   return Buffer.concat([
@@ -78,9 +75,6 @@ function paethPredictor(a: number, b: number, c: number): number {
   return c;
 }
 
-/**
- * Pure Node.js PNG -> RGBA decoder (supports 8-bit RGBA, RGB, Indexed Palette + tRNS, Grayscale, Grayscale+Alpha)
- */
 export function decodePng(pngBuf: Buffer): { width: number; height: number; rgba: Buffer } {
   const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   if (pngBuf.length < 33 || !pngBuf.subarray(0, 8).equals(sig)) {
@@ -212,10 +206,6 @@ export function decodePng(pngBuf: Buffer): { width: number; height: number; rgba
   return { width, height, rgba };
 }
 
-/**
- * Quantizes an RGBA frame into at most 255 opaque colors + index 255 reserved for transparency.
- * Returns a 768-byte RGB color table (256 * 3) and an indexed pixel array (width * height).
- */
 function quantizeFrameTo256(rgba: Buffer, width: number, height: number): {
   colorTable: Buffer;
   indices: Uint8Array;
@@ -225,7 +215,6 @@ function quantizeFrameTo256(rgba: Buffer, width: number, height: number): {
   const colorTable = Buffer.alloc(256 * 3, 0);
   const indices = new Uint8Array(width * height);
 
-  // Build frequency map of opaque colors
   const colorToIndex = new Map<number, number>();
   const paletteRgb: Array<[number, number, number]> = [];
 
@@ -249,7 +238,7 @@ function quantizeFrameTo256(rgba: Buffer, width: number, height: number): {
       colorToIndex.set(key, newIdx);
       indices[i] = newIdx;
     } else {
-      // Find nearest color in existing 255 entries
+
       let bestIdx = 0;
       let bestDist = Infinity;
       for (let p = 0; p < paletteRgb.length; p++) {
@@ -278,9 +267,6 @@ function quantizeFrameTo256(rgba: Buffer, width: number, height: number): {
   return { colorTable, indices, transparentIndex };
 }
 
-/**
- * Custom LZW variable-bit-width compressor for GIF89a image data
- */
 function lzwEncodeGifIndices(indices: Uint8Array, minCodeSize = 8): Buffer {
   const clearCode = 1 << minCodeSize;
   const eoiCode = clearCode + 1;
@@ -338,7 +324,6 @@ function lzwEncodeGifIndices(indices: Uint8Array, minCodeSize = 8): Buffer {
     bytes.push(bitBuffer & 0xff);
   }
 
-  // Pack compressed stream into GIF sub-blocks (max 255 bytes per block)
   const chunks: Buffer[] = [Buffer.from([minCodeSize])];
   let offset = 0;
   while (offset < bytes.length) {
@@ -351,13 +336,10 @@ function lzwEncodeGifIndices(indices: Uint8Array, minCodeSize = 8): Buffer {
     chunks.push(sub);
     offset += blockLen;
   }
-  chunks.push(Buffer.from([0x00])); // Block terminator
+  chunks.push(Buffer.from([0x00])); 
   return Buffer.concat(chunks);
 }
 
-/**
- * Pure Node.js Animated GIF89a encoder built from scratch
- */
 export function encodeAnimatedGif(
   frames: Array<{ rgba: Buffer; durationMs: number }>,
   width: number,
@@ -366,70 +348,61 @@ export function encodeAnimatedGif(
 ): Buffer {
   const parts: Buffer[] = [];
 
-  // 1. Header GIF89a + Logical Screen Descriptor
   const header = Buffer.alloc(13);
   header.write('GIF89a', 0, 'ascii');
   header.writeUInt16LE(width, 6);
   header.writeUInt16LE(height, 8);
-  // Global color table flag = 1, color resolution = 7, sort = 0, size of GCT = 7 (256 entries)
+
   header[10] = 0xf7;
-  header[11] = 255; // Background color index
-  header[12] = 0; // Pixel aspect ratio
+  header[11] = 255; 
+  header[12] = 0; 
   parts.push(header);
 
-  // Global Color Table placeholder (768 bytes)
   const firstQuant =
     frames.length > 0
       ? quantizeFrameTo256(frames[0].rgba, width, height)
       : { colorTable: Buffer.alloc(768, 0), indices: new Uint8Array(width * height), transparentIndex: 255 };
   parts.push(firstQuant.colorTable);
 
-  // 2. Netscape 2.0 Application Extension for looping animation
   if (loop) {
     const netscapeExt = Buffer.from([
       0x21, 0xff, 0x0b,
       0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30, // "NETSCAPE2.0"
-      0x03, 0x01, 0x00, 0x00, 0x00 // Infinite loop (0)
+      0x03, 0x01, 0x00, 0x00, 0x00 
     ]);
     parts.push(netscapeExt);
   }
 
-  // 3. Encode each frame
   for (let i = 0; i < frames.length; i++) {
     const frame = frames[i];
     const quant = i === 0 ? firstQuant : quantizeFrameTo256(frame.rgba, width, height);
     const delayCs = Math.max(2, Math.round((frame.durationMs || 100) / 10));
 
-    // Graphic Control Extension
     const gce = Buffer.alloc(8);
-    gce[0] = 0x21; // Extension Introducer
-    gce[1] = 0xf9; // Graphic Control Label
-    gce[2] = 0x04; // Byte Size
-    // Disposal method 2 (Restore to background color = 0b00001000) | Transparent Color Flag (0b00000001) = 0x09
+    gce[0] = 0x21; 
+    gce[1] = 0xf9; 
+    gce[2] = 0x04; 
+
     gce[3] = 0x09;
     gce.writeUInt16LE(delayCs, 4);
     gce[6] = quant.transparentIndex;
     gce[7] = 0x00;
     parts.push(gce);
 
-    // Image Descriptor
     const imgDesc = Buffer.alloc(10);
-    imgDesc[0] = 0x2c; // Image Separator
-    imgDesc.writeUInt16LE(0, 1); // Left
-    imgDesc.writeUInt16LE(0, 3); // Top
+    imgDesc[0] = 0x2c; 
+    imgDesc.writeUInt16LE(0, 1); 
+    imgDesc.writeUInt16LE(0, 3); 
     imgDesc.writeUInt16LE(width, 5);
     imgDesc.writeUInt16LE(height, 7);
-    imgDesc[9] = 0x87; // Local Color Table Flag = 1, Size = 7 (256 colors)
+    imgDesc[9] = 0x87; 
     parts.push(imgDesc);
 
-    // Local Color Table
     parts.push(quant.colorTable);
 
-    // LZW Image Data
     parts.push(lzwEncodeGifIndices(quant.indices, 8));
   }
 
-  // 4. GIF Trailer
   parts.push(Buffer.from([0x3b]));
   return Buffer.concat(parts);
 }
@@ -494,9 +467,6 @@ export function exportProjectAnimatedGif(project: SpriteProject, options: GifExp
   return encodeAnimatedGif(renderedFrames, finalW, finalH, options.loop !== false);
 }
 
-/**
- * Generates a packed Spritesheet PNG + Aseprite/Game-Engine compatible JSON Atlas
- */
 export function generateSpritesheet(
   project: SpriteProject,
   options: SpritesheetExportOptions
@@ -585,7 +555,7 @@ export function generateSpritesheet(
     frames: framesMeta,
     meta: {
       app: 'Tesela Pixel Studio',
-      version: '0.2.0.1',
+      version: '0.2.1',
       format: 'RGBA8888',
       size: { w: sheetWidth, h: sheetHeight },
       scale: String(scale),
@@ -631,9 +601,6 @@ export function generateSpritesheet(
   };
 }
 
-/**
- * Encodes a palette into GIMP / Aseprite .gpl format
- */
 export function encodeGplPalette(name: string, colors: string[]): string {
   const lines = [
     'GIMP Palette',
@@ -651,9 +618,6 @@ export function encodeGplPalette(name: string, colors: string[]): string {
   return lines.join('\n') + '\n';
 }
 
-/**
- * Decodes a GIMP / Aseprite .gpl or .hex palette file
- */
 export function decodePaletteText(content: string): { name: string; colors: string[] } {
   const lines = content.split(/\r?\n/);
   let name = 'Paleta Importada';
@@ -667,7 +631,7 @@ export function decodePaletteText(content: string): { name: string; colors: stri
       continue;
     }
     if (line.toLowerCase().startsWith('columns:') || line.startsWith('#')) {
-      // Check if it's a pure hex line starting with #RRGGBB
+
       const hexMatch = line.match(/^#([0-9a-fA-F]{6})\b/);
       if (hexMatch) {
         colors.push(`#${hexMatch[1].toUpperCase()}`);

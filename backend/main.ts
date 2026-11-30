@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron';
 import fs from 'fs';
 import path from 'path';
 import { DataStore } from './datastore';
@@ -29,8 +29,13 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.2.0.1';
+const APP_VERSION = '0.2.1';
+const APP_ID = 'com.sebastiandejesushdz2.tesela';
 const isVerifyUi = process.argv.includes('--verify-ui');
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId(APP_ID);
+}
 
 const store = new DataStore(
   isVerifyUi ? path.join(app.getPath('temp'), `TeselaVerify-${Date.now()}`) : undefined
@@ -39,14 +44,19 @@ const store = new DataStore(
 let mainWindow: BrowserWindow | null = null;
 
 function getIconPath(): string {
+  const fileName = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
   const candidates = [
-    path.join(__dirname, '..', '..', 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
-    path.join(process.cwd(), 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png')
+    path.join(process.resourcesPath || '', 'app.asar.unpacked', 'assets', fileName),
+    path.join(process.resourcesPath || '', 'assets', fileName),
+    path.join(path.dirname(process.execPath), 'icon.ico'),
+    path.join(__dirname, '..', '..', 'assets', fileName),
+    path.join(__dirname, '..', '..', 'assets', 'icon.png'),
+    path.join(process.cwd(), 'assets', fileName)
   ];
   for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) return candidate;
+    if (candidate && fs.existsSync(candidate)) return candidate;
   }
-  return candidates[0];
+  return candidates[3];
 }
 
 function sanitizeFileName(name: string, fallback = 'sprite'): string {
@@ -54,13 +64,16 @@ function sanitizeFileName(name: string, fallback = 'sprite'): string {
 }
 
 function createMainWindow(): void {
+  const iconPath = getIconPath();
+  const appIcon = nativeImage.createFromPath(iconPath);
+
   mainWindow = new BrowserWindow({
     width: 1500,
     height: 930,
     minWidth: 1120,
     minHeight: 700,
     title: 'Tesela · Estudio Nativo de Sprites y Pixel Art',
-    icon: getIconPath(),
+    icon: !appIcon.isEmpty() ? appIcon : iconPath,
     backgroundColor: '#11131A',
     show: !isVerifyUi,
     autoHideMenuBar: true,
@@ -70,6 +83,10 @@ function createMainWindow(): void {
       nodeIntegration: false
     }
   });
+
+  if (!appIcon.isEmpty() && process.platform === 'win32') {
+    mainWindow.setIcon(appIcon);
+  }
 
   const devUrl = process.env.TESELA_DEV_URL;
   if (devUrl) {

@@ -1,8 +1,8 @@
 {
   "name": "tesela",
   "productName": "Tesela",
-  "version": "0.2.0",
-  "description": "Estudio nativo de creación y animación de sprites y pixel art para Windows y Linux, con Menú Desplegable limpio, Configurador de Visibilidad de Módulos, Decoraciones de Perfil y Estudio FX avanzado.",
+  "version": "0.2.1",
+  "description": "Estudio nativo de creación y animación de sprites y pixel art para Windows y Linux, con Colecciones de Sprites, Marcos Personalizables, Banner Vertical Completo y Estudio FX.",
   "main": "dist-backend/backend/main.js",
   "author": "SebastianDeJesusHdz2",
   "license": "MIT",
@@ -26,8 +26,11 @@
   "build": {
     "appId": "com.sebastiandejesushdz2.tesela",
     "productName": "Tesela",
-    "buildVersion": "0.2.0.1",
-    "artifactName": "${productName} Setup 0.2.0.1.${ext}",
+    "buildVersion": "0.2.1.0",
+    "artifactName": "${productName} Setup 0.2.1.${ext}",
+    "asarUnpack": [
+      "assets/**/*"
+    ],
     "directories": {
       "output": "release"
     },

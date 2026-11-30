@@ -132,10 +132,6 @@ export function hsvToRgb(h: number, s: number, v: number): { r: number; g: numbe
   };
 }
 
-/**
- * Generates an artistic pixel-art shading ramp with automatic hue-shifting
- * (shadows shift toward cool purple/blue 240°, highlights shift toward warm yellow 55°)
- */
 export function generateShadingRamp(baseHex: string, steps = 7, hueShiftStrength = 18): string[] {
   const rgba = hexToRgba(baseHex);
   const baseHsv = rgbToHsv(rgba.r, rgba.g, rgba.b);
@@ -143,21 +139,21 @@ export function generateShadingRamp(baseHex: string, steps = 7, hueShiftStrength
   const result: string[] = [];
 
   for (let i = 0; i < steps; i++) {
-    const offset = i - mid; // negative = darker, positive = lighter
-    const norm = offset / Math.max(1, mid); // -1 .. +1
+    const offset = i - mid; 
+    const norm = offset / Math.max(1, mid); 
     let targetHue = baseHsv.h;
     if (norm < 0) {
-      // Shift toward cool indigo (245 deg)
+
       const diff = ((245 - baseHsv.h + 540) % 360) - 180;
       targetHue = (baseHsv.h + Math.sign(diff || 1) * Math.abs(norm) * hueShiftStrength + 360) % 360;
     } else if (norm > 0) {
-      // Shift toward warm sunlight (55 deg)
+
       const diff = ((55 - baseHsv.h + 540) % 360) - 180;
       targetHue = (baseHsv.h + Math.sign(diff || 1) * Math.abs(norm) * hueShiftStrength + 360) % 360;
     }
 
     const v = Math.max(10, Math.min(98, baseHsv.v + norm * 38));
-    // Saturation increases slightly in mid-shadows and drops in bright highlights
+
     const s =
       norm < 0
         ? Math.min(96, baseHsv.s + Math.abs(norm) * 14)
@@ -311,9 +307,6 @@ export function resolveCel(project: SpriteProject, layerId: string, frameId: str
   return null;
 }
 
-/**
- * Composites a complete frame across all layers (bottom to top)
- */
 export function compositeFrame(
   project: SpriteProject,
   frameIndex: number,
@@ -410,9 +403,6 @@ export function scaleBufferNearest(
   return out;
 }
 
-/**
- * Pixel-perfect L-corner removal filter (Aseprite-style freehand stroke smoothing)
- */
 export function filterPixelPerfectPoints(points: Array<{ x: number; y: number }>): Array<{ x: number; y: number }> {
   if (points.length < 3) return points;
   const out: Array<{ x: number; y: number }> = [points[0]];
@@ -600,9 +590,6 @@ export function floodFillBuffer(
   return out;
 }
 
-/**
- * Adds a 1px pixel-art outline around opaque pixels in the buffer
- */
 export function applyPixelOutline(
   buf: Buffer,
   width: number,
@@ -633,7 +620,7 @@ export function applyPixelOutline(
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const idx = (y * width + x) * 4;
-      if (buf[idx + 3] > 0) continue; // Only fill transparent pixels bordering an opaque pixel
+      if (buf[idx + 3] > 0) continue; 
       let touchesOpaque = false;
       for (const [dx, dy] of offsets) {
         const nx = x + dx;
@@ -831,10 +818,6 @@ function paintPixelMap(
   }
 }
 
-/**
- * Creates a rich starter animated pixel-art project ("Guardián de Tesela")
- * with 3 layers, 6 animation frames, and 3 animation tags (Reposo, Carrera, Corte Solar)
- */
 export function createStarterAnimatedKnightProject(): SpriteProject {
   const width = 32;
   const height = 32;
@@ -923,7 +906,7 @@ export function createStarterAnimatedKnightProject(): SpriteProject {
     'Y': '#FFF0A8', // Bright gold / solar
     'B': '#2B9EC2', // Cyan visor
     'E': '#8FF2FF', // Bright cyan glow
-    'S': '#181C26'  // Ground shadow
+    'S': '#181C26'  
   };
 
   const baseKnightRows = [
@@ -952,7 +935,7 @@ export function createStarterAnimatedKnightProject(): SpriteProject {
   const cels: Record<string, SpriteCel> = {};
 
   frames.forEach((frame, idx) => {
-    // 1. Shadow cel
+
     const shadowBuf = createEmptyBuffer(width, height);
     paintRect(shadowBuf, width, height, 9, 27, 14, 2, '#181C26');
     paintRect(shadowBuf, width, height, 11, 26, 10, 4, '#0B0D13');
@@ -967,7 +950,6 @@ export function createStarterAnimatedKnightProject(): SpriteProject {
       pixelsBase64: bufferToBase64(shadowBuf)
     };
 
-    // 2. Body cel (bobbing & lunging depending on frame)
     const bodyBuf = createEmptyBuffer(width, height);
     const bobY = idx === 1 ? 9 : idx === 2 ? 7 : idx === 3 ? 8 : idx === 4 ? 8 : 8;
     const shiftX = idx === 4 ? 1 : idx === 5 ? 2 : 0;
@@ -984,22 +966,21 @@ export function createStarterAnimatedKnightProject(): SpriteProject {
       pixelsBase64: bufferToBase64(bodyBuf)
     };
 
-    // 3. Sword & Solar Slash FX cel
     const swordBuf = createEmptyBuffer(width, height);
     if (idx <= 3) {
-      // Held upright cyan/gold blade
+
       const sy = bobY + 3;
       paintRect(swordBuf, width, height, 23, sy - 6, 2, 10, '#8FF2FF');
       paintRect(swordBuf, width, height, 23, sy - 6, 1, 9, '#F5F8FF');
       paintRect(swordBuf, width, height, 21, sy + 4, 6, 2, '#F7C179');
       paintRect(swordBuf, width, height, 23, sy + 6, 2, 3, '#8F2133');
     } else if (idx === 4) {
-      // Wind-up overhead glow
+
       paintRect(swordBuf, width, height, 10, 3, 14, 2, '#FFF0A8');
       paintRect(swordBuf, width, height, 12, 5, 10, 2, '#FA8B60');
       paintRect(swordBuf, width, height, 22, 4, 3, 4, '#F7C179');
     } else {
-      // Full solar arc slash!
+
       const arcPoints = [
         [18, 4], [20, 4], [22, 5], [24, 6], [26, 8], [27, 10],
         [28, 12], [28, 14], [28, 16], [27, 18], [26, 20], [24, 22], [21, 24], [18, 25]

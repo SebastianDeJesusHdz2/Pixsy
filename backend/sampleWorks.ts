@@ -184,9 +184,6 @@ function makeBaseProject(params: {
   };
 }
 
-/**
- * Work 1: Dragón Carmesí de Magma (64x64 · 4 Capas · 6 Fotogramas)
- */
 export function createCrimsonDragonProject(): SpriteProject {
   const w = 64;
   const h = 64;
@@ -216,12 +213,11 @@ export function createCrimsonDragonProject(): SpriteProject {
     const bob = idx % 2 === 1 ? -1 : 0;
     const wingLift = idx === 2 || idx === 4 ? -6 : idx === 3 || idx === 5 ? 4 : 0;
 
-    // Layer 1: Volcanic pedestal & embers
     const aura = createEmptyBuffer(w, h);
     fillCircle(aura, w, h, 28, 56, 18, '#2B0F1C');
     fillRect(aura, w, h, 10, 54, 38, 6, '#59172A');
     fillRect(aura, w, h, 14, 55, 30, 3, '#C9343E');
-    // Floating embers
+
     const emberPts = [
       [12, 42 - idx * 3],
       [48, 38 - idx * 2],
@@ -241,13 +237,12 @@ export function createCrimsonDragonProject(): SpriteProject {
       pixelsBase64: bufferToBase64(aura)
     };
 
-    // Layer 2: Giant Wyvern Wings & Spiked Tail
     let wings = createEmptyBuffer(w, h);
-    // Tail curving left
+
     drawLine(wings, w, h, 18, 46 + bob, 8, 49, '#59172A', 4);
     drawLine(wings, w, h, 8, 49, 4, 42, '#8F2133', 3);
     fillRect(wings, w, h, 3, 39, 4, 4, '#F7C179');
-    // Wing membrane
+
     const wy = 16 + wingLift + bob;
     drawLine(wings, w, h, 24, 30 + bob, 10, wy, '#F05B4F', 3);
     drawLine(wings, w, h, 10, wy, 4, wy + 12, '#C9343E', 2);
@@ -264,29 +259,28 @@ export function createCrimsonDragonProject(): SpriteProject {
       pixelsBase64: bufferToBase64(wings)
     };
 
-    // Layer 3: Dragon Body, Armor Scales, Horns & Glowing Eyes
     let body = createEmptyBuffer(w, h);
-    // Torso & legs
+
     fillCircle(body, w, h, 26, 40 + bob, 10, '#8F2133');
     fillCircle(body, w, h, 28, 39 + bob, 8, '#C9343E');
-    // Golden magma belly plates
+
     for (let py = 33; py <= 46; py += 3) {
       fillRect(body, w, h, 28, py + bob, 6, 2, '#F7C179');
       fillRect(body, w, h, 29, py + bob, 4, 1, '#FFF0A8');
     }
-    // Hind leg & claws
+
     fillRect(body, w, h, 20, 47 + bob, 7, 7, '#59172A');
     fillRect(body, w, h, 28, 47 + bob, 7, 7, '#8F2133');
     fillRect(body, w, h, 21, 53, 3, 2, '#FFF0A8');
     fillRect(body, w, h, 32, 53, 3, 2, '#FFF0A8');
-    // Neck & Head
+
     drawLine(body, w, h, 28, 32 + bob, 33, 22 + bob, '#C9343E', 6);
     fillRect(body, w, h, 31, 18 + bob, 13, 8, '#C9343E');
     fillRect(body, w, h, 33, 19 + bob, 11, 4, '#F05B4F');
-    // Swept-back Ivory Horns
+
     drawLine(body, w, h, 32, 18 + bob, 22, 11 + bob, '#F7C179', 2);
     drawLine(body, w, h, 34, 20 + bob, 25, 15 + bob, '#FFF0A8', 2);
-    // Glowing Dragon Eye & Fangs
+
     fillRect(body, w, h, 38, 20 + bob, 3, 2, '#FFF0A8');
     fillRect(body, w, h, 40, 26 + bob, 2, 2, '#F5F8FF');
     body = applyPixelOutline(body, w, h, '#0B0D13', true);
@@ -300,7 +294,6 @@ export function createCrimsonDragonProject(): SpriteProject {
       pixelsBase64: bufferToBase64(body)
     };
 
-    // Layer 4: Fire Breath Jet
     const fire = createEmptyBuffer(w, h);
     if (idx === 4) {
       fillCircle(fire, w, h, 46, 24 + bob, 5, '#FA8B60');
@@ -312,7 +305,7 @@ export function createCrimsonDragonProject(): SpriteProject {
       fillCircle(fire, w, h, 57, 27, 6, '#F05B4F');
       fillCircle(fire, w, h, 57, 27, 3, '#FFF0A8');
     } else {
-      // Subtle nostrils smoke/spark
+
       fillRect(fire, w, h, 45, 22 + bob, 2, 2, '#FA8B60');
     }
     cels[celKey('l-fire', frame.id)] = {
@@ -339,9 +332,6 @@ export function createCrimsonDragonProject(): SpriteProject {
   });
 }
 
-/**
- * Work 2: Ciber-Samurái Neón 2099 (48x48 · 4 Capas · 6 Fotogramas)
- */
 export function createCyberSamuraiProject(): SpriteProject {
   const w = 48;
   const h = 48;
@@ -371,7 +361,6 @@ export function createCyberSamuraiProject(): SpriteProject {
     const shiftX = idx >= 4 ? 3 : idx >= 2 ? 1 : 0;
     const bobY = idx % 2 === 1 ? 1 : 0;
 
-    // Layer 1: Neon Rain & Wet Asphalt Reflection
     const rain = createEmptyBuffer(w, h);
     fillRect(rain, w, h, 6, 42, 36, 3, '#16112E');
     fillRect(rain, w, h, 10, 43, 12, 1, '#FF1E6E');
@@ -391,7 +380,6 @@ export function createCyberSamuraiProject(): SpriteProject {
       pixelsBase64: bufferToBase64(rain)
     };
 
-    // Layer 2: Flowing Synthwave Trenchcoat
     let cape = createEmptyBuffer(w, h);
     const wind = idx % 2 === 0 ? 0 : 2;
     drawLine(cape, w, h, 19 + shiftX, 22 + bobY, 10 - wind, 36, '#291D54', 6);
@@ -408,22 +396,21 @@ export function createCyberSamuraiProject(): SpriteProject {
       pixelsBase64: bufferToBase64(cape)
     };
 
-    // Layer 3: Ronin Helmet, Visor & Cybernetic Armor
     let body = createEmptyBuffer(w, h);
-    // Bamboo-style Cyber Straw Hat (Kasa)
+
     drawLine(body, w, h, 13 + shiftX, 14 + bobY, 31 + shiftX, 14 + bobY, '#291D54', 2);
     drawLine(body, w, h, 16 + shiftX, 12 + bobY, 28 + shiftX, 12 + bobY, '#463085', 2);
     drawLine(body, w, h, 14 + shiftX, 15 + bobY, 30 + shiftX, 15 + bobY, '#00F0FF', 1);
-    // Head & Glowing Magenta Visor
+
     fillRect(body, w, h, 19 + shiftX, 15 + bobY, 7, 6, '#16112E');
     fillRect(body, w, h, 21 + shiftX, 17 + bobY, 5, 2, '#FF1E6E');
     fillRect(body, w, h, 23 + shiftX, 17 + bobY, 2, 1, '#FFF0F6');
-    // Torso & Shoulder Pauldrons
+
     fillRect(body, w, h, 18 + shiftX, 21 + bobY, 9, 11, '#16112E');
     fillRect(body, w, h, 17 + shiftX, 21 + bobY, 4, 4, '#00A3C4');
     fillRect(body, w, h, 24 + shiftX, 21 + bobY, 4, 4, '#FF1E6E');
     fillRect(body, w, h, 20 + shiftX, 25 + bobY, 5, 2, '#00F0FF');
-    // Cyber Legs
+
     fillRect(body, w, h, 18 + shiftX, 32, 3, 10, '#291D54');
     fillRect(body, w, h, 24 + shiftX, 32, 3, 10, '#291D54');
     fillRect(body, w, h, 18 + shiftX, 39, 4, 3, '#00F0FF');
@@ -439,17 +426,16 @@ export function createCyberSamuraiProject(): SpriteProject {
       pixelsBase64: bufferToBase64(body)
     };
 
-    // Layer 4: Plasma Katana & Dual-Color Laser Slash Arc
     const blade = createEmptyBuffer(w, h);
     if (idx <= 3) {
       drawLine(blade, w, h, 27 + shiftX, 26 + bobY, 39 + shiftX, 14 + bobY, '#FF1E6E', 2);
       drawLine(blade, w, h, 27 + shiftX, 26 + bobY, 39 + shiftX, 14 + bobY, '#FFF0F6', 1);
     } else if (idx === 4) {
-      // Charge flash
+
       fillCircle(blade, w, h, 26 + shiftX, 24, 5, '#00F0FF');
       fillCircle(blade, w, h, 26 + shiftX, 24, 2, '#FFF0F6');
     } else {
-      // Giant Crescent Laser Slash
+
       strokeCircle(blade, w, h, 24, 24, 17, '#FF1E6E');
       strokeCircle(blade, w, h, 25, 24, 16, '#00F0FF');
       strokeCircle(blade, w, h, 25, 24, 15, '#FFF0F6');
@@ -480,9 +466,6 @@ export function createCyberSamuraiProject(): SpriteProject {
   });
 }
 
-/**
- * Work 3: Santuario Flotante de Jade (128x80 · 5 Capas · 4 Fotogramas · Escena Pixel Art Panorámica)
- */
 export function createJadeSanctuarySceneProject(): SpriteProject {
   const w = 128;
   const h = 80;
@@ -505,7 +488,6 @@ export function createJadeSanctuarySceneProject(): SpriteProject {
 
   const cels: Record<string, SpriteCel> = {};
 
-  // Pre-build static sky & mountains & temple
   const sky = createEmptyBuffer(w, h);
   const skyBands = ['#0B0D13', '#181C26', '#30173D', '#58276E', '#8F2133', '#C9343E', '#F05B4F', '#F7C179'];
   for (let y = 0; y < h; y++) {
@@ -517,7 +499,7 @@ export function createJadeSanctuarySceneProject(): SpriteProject {
       setPixel(sky, w, h, x, y, hexToRgba(skyBands[useNext ? nextIdx : bandIdx]));
     }
   }
-  // Giant Golden Moon & Small Cyan Moon
+
   fillCircle(sky, w, h, 96, 24, 13, '#FFF0A8');
   fillCircle(sky, w, h, 93, 22, 11, '#F7C179');
   fillCircle(sky, w, h, 26, 16, 4, '#8FF2FF');
@@ -535,18 +517,18 @@ export function createJadeSanctuarySceneProject(): SpriteProject {
   }
 
   const tmp = createEmptyBuffer(w, h);
-  // Pagoda Temple on the floating island (x: 42..72, y: 18..42)
+
   fillRect(tmp, w, h, 48, 30, 18, 12, '#59172A');
   fillRect(tmp, w, h, 50, 32, 14, 10, '#8F2133');
-  // Glowing golden temple doorway
+
   fillRect(tmp, w, h, 55, 35, 4, 7, '#FFF0A8');
-  // Pagoda tiered jade roofs
+
   drawLine(tmp, w, h, 43, 30, 71, 30, '#27451D', 2);
   drawLine(tmp, w, h, 45, 28, 69, 28, '#539E36', 2);
   drawLine(tmp, w, h, 46, 23, 68, 23, '#27451D', 2);
   drawLine(tmp, w, h, 49, 21, 65, 21, '#7ACC4B', 2);
   fillRect(tmp, w, h, 56, 16, 2, 5, '#F7C179');
-  // Cherry blossom tree on the left of the island
+
   drawLine(tmp, w, h, 36, 41, 34, 29, '#59172A', 3);
   fillCircle(tmp, w, h, 32, 26, 7, '#C464DB');
   fillCircle(tmp, w, h, 37, 25, 6, '#F05B4F');
@@ -584,19 +566,18 @@ export function createJadeSanctuarySceneProject(): SpriteProject {
       pixelsBase64: bufferToBase64(tmp)
     };
 
-    // Layer 3: Floating Island & Animated Waterfall
     const isl = createEmptyBuffer(w, h);
-    // Lush jade grass top
+
     fillRect(isl, w, h, 26, 41, 62, 4, '#539E36');
     fillRect(isl, w, h, 28, 40, 58, 2, '#A9E86B');
-    // tapered rock underside
+
     for (let ry = 45; ry < 66; ry++) {
       const shrink = (ry - 45) * 1.35;
       const rx0 = Math.round(28 + shrink);
       const rw = Math.max(4, Math.round(58 - shrink * 2));
       fillRect(isl, w, h, rx0, ry, rw, 1, ry % 3 === 0 ? '#293040' : '#414C63');
     }
-    // Animated Waterfall pouring from x: 64..70 down to bottom of canvas
+
     fillRect(isl, w, h, 64, 42, 7, 38, '#1E6F8C');
     fillRect(isl, w, h, 65, 42, 5, 38, '#2B9EC2');
     for (let wy = 42; wy < 80; wy += 4) {
@@ -604,7 +585,7 @@ export function createJadeSanctuarySceneProject(): SpriteProject {
       fillRect(isl, w, h, 65, foamY, 5, 2, '#8FF2FF');
       fillRect(isl, w, h, 66, foamY, 2, 1, '#F5F8FF');
     }
-    // Mist splash at bottom
+
     fillCircle(isl, w, h, 67, 77, 5 + (idx % 2), '#8FF2FF');
     cels[celKey('js-isl', frame.id)] = {
       id: `cel-jsi-${idx}`,
@@ -616,7 +597,6 @@ export function createJadeSanctuarySceneProject(): SpriteProject {
       pixelsBase64: bufferToBase64(isl)
     };
 
-    // Layer 5: Drifting Fireflies & Blossom Petals
     const fx = createEmptyBuffer(w, h);
     const petals = [
       [24 + idx * 3, 30 + idx],
@@ -652,9 +632,6 @@ export function createJadeSanctuarySceneProject(): SpriteProject {
   });
 }
 
-/**
- * Work 4: Mecha Titán Aegis-04 (64x64 · 4 Capas · 5 Fotogramas)
- */
 export function createMechaTitanProject(): SpriteProject {
   const w = 64;
   const h = 64;
@@ -682,7 +659,6 @@ export function createMechaTitanProject(): SpriteProject {
     const hoverY = idx === 1 ? -2 : idx === 2 ? -1 : 0;
     const recoilX = idx === 4 ? -2 : 0;
 
-    // Layer 1: Jet Thrusters
     const jets = createEmptyBuffer(w, h);
     const flameLen = 6 + (idx % 3) * 3;
     fillRect(jets, w, h, 21 + recoilX, 46 + hoverY, 5, flameLen, '#2B9EC2');
@@ -699,18 +675,17 @@ export function createMechaTitanProject(): SpriteProject {
       pixelsBase64: bufferToBase64(jets)
     };
 
-    // Layer 2: Heavy Armored Mecha Chassis
     let body = createEmptyBuffer(w, h);
-    // Shoulder Missile Pods
+
     fillRect(body, w, h, 14 + recoilX, 16 + hoverY, 10, 14, '#414C63');
     fillRect(body, w, h, 16 + recoilX, 18 + hoverY, 6, 4, '#C9343E');
     fillRect(body, w, h, 38 + recoilX, 16 + hoverY, 10, 14, '#414C63');
     fillRect(body, w, h, 40 + recoilX, 18 + hoverY, 6, 4, '#C9343E');
-    // Main Torso & Cockpit
+
     fillRect(body, w, h, 22 + recoilX, 18 + hoverY, 18, 18, '#637291');
     fillRect(body, w, h, 24 + recoilX, 20 + hoverY, 14, 12, '#92A3C4');
     fillRect(body, w, h, 26 + recoilX, 13 + hoverY, 10, 6, '#414C63');
-    // Legs
+
     fillRect(body, w, h, 20 + recoilX, 36 + hoverY, 7, 11, '#293040');
     fillRect(body, w, h, 35 + recoilX, 36 + hoverY, 7, 11, '#293040');
     fillRect(body, w, h, 19 + recoilX, 44 + hoverY, 9, 4, '#637291');
@@ -726,7 +701,6 @@ export function createMechaTitanProject(): SpriteProject {
       pixelsBase64: bufferToBase64(body)
     };
 
-    // Layer 3: Pulsing Reactor Core & Visor
     const core = createEmptyBuffer(w, h);
     fillRect(core, w, h, 28 + recoilX, 15 + hoverY, 6, 2, '#8FF2FF');
     fillCircle(core, w, h, 31 + recoilX, 26 + hoverY, idx >= 3 ? 5 : 4, '#2B9EC2');
@@ -741,7 +715,6 @@ export function createMechaTitanProject(): SpriteProject {
       pixelsBase64: bufferToBase64(core)
     };
 
-    // Layer 4: Railgun Arm & Plasma Beam
     const gun = createEmptyBuffer(w, h);
     fillRect(gun, w, h, 42 + recoilX, 25 + hoverY, 12, 5, '#293040');
     fillRect(gun, w, h, 44 + recoilX, 26 + hoverY, 9, 2, '#4FD0EB');
@@ -776,9 +749,6 @@ export function createMechaTitanProject(): SpriteProject {
   });
 }
 
-/**
- * Work 5: Hechicera Astral del Eclipse (48x48 · 4 Capas · 6 Fotogramas)
- */
 export function createAstralSorceressProject(): SpriteProject {
   const w = 48;
   const h = 48;
@@ -806,7 +776,6 @@ export function createAstralSorceressProject(): SpriteProject {
   frames.forEach((frame, idx) => {
     const floatY = idx === 1 || idx === 4 ? -2 : idx === 2 || idx === 5 ? -1 : 0;
 
-    // Layer 1: Rotating Arcane Floor & Back Halo
     const ring = createEmptyBuffer(w, h);
     strokeCircle(ring, w, h, 24, 24, 17, '#58276E');
     strokeCircle(ring, w, h, 24, 24, 15, '#893DA3');
@@ -826,7 +795,6 @@ export function createAstralSorceressProject(): SpriteProject {
       pixelsBase64: bufferToBase64(ring)
     };
 
-    // Layer 2: Flowing Starlight Cloak
     let robe = createEmptyBuffer(w, h);
     drawLine(robe, w, h, 24, 20 + floatY, 16, 38 + floatY, '#30173D', 7);
     drawLine(robe, w, h, 24, 20 + floatY, 32, 38 + floatY, '#58276E', 7);
@@ -842,18 +810,17 @@ export function createAstralSorceressProject(): SpriteProject {
       pixelsBase64: bufferToBase64(robe)
     };
 
-    // Layer 3: Sorceress Hat, Hair & Staff
     let body = createEmptyBuffer(w, h);
-    // Wide Witch Hat
+
     drawLine(body, w, h, 14, 15 + floatY, 34, 15 + floatY, '#30173D', 2);
     drawLine(body, w, h, 18, 13 + floatY, 30, 13 + floatY, '#58276E', 2);
     drawLine(body, w, h, 21, 8 + floatY, 27, 13 + floatY, '#893DA3', 4);
     fillRect(body, w, h, 19, 14 + floatY, 10, 1, '#F7C179');
-    // Face & Silver Hair
+
     fillRect(body, w, h, 21, 16 + floatY, 6, 5, '#F5F8FF');
     fillRect(body, w, h, 22, 18 + floatY, 2, 2, '#4FD0EB');
     fillRect(body, w, h, 25, 18 + floatY, 2, 2, '#4FD0EB');
-    // Golden Astral Staff
+
     drawLine(body, w, h, 34, 12 + floatY, 34, 38 + floatY, '#F7C179', 2);
     strokeCircle(body, w, h, 34, 11 + floatY, 3, '#FFF0A8');
     body = applyPixelOutline(body, w, h, '#0B0D13', false);
@@ -867,7 +834,6 @@ export function createAstralSorceressProject(): SpriteProject {
       pixelsBase64: bufferToBase64(body)
     };
 
-    // Layer 4: Orbiting Eclipse Orbs
     const orbs = createEmptyBuffer(w, h);
     const orbRadius = idx >= 3 ? 3 : 2;
     fillCircle(orbs, w, h, 13, 22 + floatY, orbRadius, '#4FD0EB');
@@ -899,8 +865,394 @@ export function createAstralSorceressProject(): SpriteProject {
   });
 }
 
+export function createValkyrieSeraphProject(): SpriteProject {
+  const w = 80;
+  const h = 80;
+  const layers: SpriteLayer[] = [
+    {
+      id: 'vs-halo',
+      name: 'Halo Solar y Runas',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 215,
+      blendMode: 'addition',
+      colorTag: '#F59E0B'
+    },
+    {
+      id: 'vs-wings',
+      name: 'Seis Alas Celestiales',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 255,
+      blendMode: 'normal',
+      colorTag: '#38BDF8'
+    },
+    {
+      id: 'vs-cape',
+      name: 'Manto Real Carmesí',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 255,
+      blendMode: 'normal',
+      colorTag: '#F43F5E'
+    },
+    {
+      id: 'vs-armor',
+      name: 'Armadura Valkiria y Yelmo',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 255,
+      blendMode: 'normal',
+      colorTag: '#EAB308'
+    },
+    {
+      id: 'vs-spear',
+      name: 'Lanza Astral y Rayos',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 255,
+      blendMode: 'screen',
+      colorTag: '#38BDF8'
+    }
+  ];
+
+  const frames: SpriteFrame[] = [
+    { id: 'vsf-1', durationMs: 105 },
+    { id: 'vsf-2', durationMs: 105 },
+    { id: 'vsf-3', durationMs: 105 },
+    { id: 'vsf-4', durationMs: 105 },
+    { id: 'vsf-5', durationMs: 85 },
+    { id: 'vsf-6', durationMs: 85 },
+    { id: 'vsf-7', durationMs: 95 },
+    { id: 'vsf-8', durationMs: 115 }
+  ];
+
+  const tags: AnimationTag[] = [
+    { id: 'vst-1', name: 'Vuelo Serafín', fromFrame: 0, toFrame: 3, direction: 'forward', color: '#38BDF8', repeat: 0 },
+    { id: 'vst-2', name: 'Juicio Solar', fromFrame: 4, toFrame: 7, direction: 'forward', color: '#F59E0B', repeat: 0 }
+  ];
+
+  const cels: Record<string, SpriteCel> = {};
+
+  frames.forEach((frame, idx) => {
+    const hoverY = Math.round(Math.sin((idx / 8) * Math.PI * 2) * 3);
+    const wingSpread = Math.round(Math.cos((idx / 8) * Math.PI * 2) * 5);
+
+    const halo = createEmptyBuffer(w, h);
+    strokeCircle(halo, w, h, 40, 34 + hoverY, 26, '#8A4820');
+    strokeCircle(halo, w, h, 40, 34 + hoverY, 24, '#F59E0B');
+    strokeCircle(halo, w, h, 40, 34 + hoverY, 22, '#FFF0A8');
+    for (let r = 0; r < 8; r++) {
+      const ang = ((idx * 22.5 + r * 45) * Math.PI) / 180;
+      const rx = Math.round(40 + Math.cos(ang) * 28);
+      const ry = Math.round(34 + hoverY + Math.sin(ang) * 28);
+      fillRect(halo, w, h, rx - 1, ry - 1, 3, 3, r % 2 === 0 ? '#FFF0A8' : '#4FD0EB');
+    }
+    cels[celKey('vs-halo', frame.id)] = {
+      id: `cel-vsh-${idx}`,
+      layerId: 'vs-halo',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(halo)
+    };
+
+    let wings = createEmptyBuffer(w, h);
+    drawLine(wings, w, h, 36, 30 + hoverY, 10 - wingSpread, 12 + hoverY - wingSpread, '#F5F8FF', 5);
+    drawLine(wings, w, h, 34, 32 + hoverY, 12 - wingSpread, 18 + hoverY - wingSpread, '#4FD0EB', 3);
+    drawLine(wings, w, h, 44, 30 + hoverY, 70 + wingSpread, 12 + hoverY - wingSpread, '#F5F8FF', 5);
+    drawLine(wings, w, h, 46, 32 + hoverY, 68 + wingSpread, 18 + hoverY - wingSpread, '#4FD0EB', 3);
+
+    drawLine(wings, w, h, 36, 36 + hoverY, 8 - wingSpread, 34 + hoverY, '#D7E1F2', 4);
+    drawLine(wings, w, h, 35, 37 + hoverY, 11 - wingSpread, 38 + hoverY, '#F7C179', 2);
+    drawLine(wings, w, h, 44, 36 + hoverY, 72 + wingSpread, 34 + hoverY, '#D7E1F2', 4);
+    drawLine(wings, w, h, 45, 37 + hoverY, 69 + wingSpread, 38 + hoverY, '#F7C179', 2);
+
+    drawLine(wings, w, h, 37, 42 + hoverY, 15, 56 + hoverY + Math.floor(wingSpread / 2), '#92A3C4', 4);
+    drawLine(wings, w, h, 43, 42 + hoverY, 65, 56 + hoverY + Math.floor(wingSpread / 2), '#92A3C4', 4);
+    wings = applyPixelOutline(wings, w, h, '#0B0D13', false);
+    cels[celKey('vs-wings', frame.id)] = {
+      id: `cel-vsw-${idx}`,
+      layerId: 'vs-wings',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(wings)
+    };
+
+    let cape = createEmptyBuffer(w, h);
+    const waveX = (idx % 4) - 1;
+    drawLine(cape, w, h, 40, 34 + hoverY, 27 + waveX, 64 + hoverY, '#8F1E2B', 8);
+    drawLine(cape, w, h, 40, 34 + hoverY, 53 + waveX, 64 + hoverY, '#C9343E', 8);
+    fillRect(cape, w, h, 28 + waveX, 61 + hoverY, 24, 4, '#F7C179');
+    cape = applyPixelOutline(cape, w, h, '#0B0D13', false);
+    cels[celKey('vs-cape', frame.id)] = {
+      id: `cel-vsc-${idx}`,
+      layerId: 'vs-cape',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(cape)
+    };
+
+    let armor = createEmptyBuffer(w, h);
+    fillRect(armor, w, h, 35, 31 + hoverY, 10, 14, '#D7E1F2');
+    fillRect(armor, w, h, 37, 33 + hoverY, 6, 10, '#F7C179');
+    fillRect(armor, w, h, 39, 35 + hoverY, 2, 6, '#4FD0EB');
+    fillRect(armor, w, h, 31, 30 + hoverY, 5, 5, '#F59E0B');
+    fillRect(armor, w, h, 44, 30 + hoverY, 5, 5, '#F59E0B');
+    fillRect(armor, w, h, 36, 45 + hoverY, 3, 14, '#92A3C4');
+    fillRect(armor, w, h, 41, 45 + hoverY, 3, 14, '#92A3C4');
+    fillRect(armor, w, h, 36, 56 + hoverY, 3, 5, '#F7C179');
+    fillRect(armor, w, h, 41, 56 + hoverY, 3, 5, '#F7C179');
+
+    fillRect(armor, w, h, 36, 21 + hoverY, 8, 9, '#F5F8FF');
+    fillRect(armor, w, h, 37, 24 + hoverY, 6, 3, '#4FD0EB');
+    drawLine(armor, w, h, 35, 22 + hoverY, 30, 15 + hoverY, '#FFF0A8', 2);
+    drawLine(armor, w, h, 45, 22 + hoverY, 50, 15 + hoverY, '#FFF0A8', 2);
+    armor = applyPixelOutline(armor, w, h, '#0B0D13', false);
+    cels[celKey('vs-armor', frame.id)] = {
+      id: `cel-vsa-${idx}`,
+      layerId: 'vs-armor',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(armor)
+    };
+
+    const spear = createEmptyBuffer(w, h);
+    const spearY = idx >= 4 ? hoverY - 4 : hoverY;
+    drawLine(spear, w, h, 54, 10 + spearY, 26, 66 + spearY, '#F7C179', 2);
+    drawLine(spear, w, h, 54, 10 + spearY, 60, 4 + spearY, '#8FF2FF', 3);
+    drawLine(spear, w, h, 51, 13 + spearY, 56, 4 + spearY, '#FFF0A8', 2);
+    if (idx >= 4) {
+      strokeCircle(spear, w, h, 57, 7 + spearY, 7 + (idx - 4) * 3, '#8FF2FF');
+      drawLine(spear, w, h, 57, 7 + spearY, 74, 20 + (idx % 3) * 6, '#FFF0A8', 2);
+      drawLine(spear, w, h, 57, 7 + spearY, 12, 18 + (idx % 2) * 8, '#4FD0EB', 2);
+    }
+    cels[celKey('vs-spear', frame.id)] = {
+      id: `cel-vss-${idx}`,
+      layerId: 'vs-spear',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(spear)
+    };
+  });
+
+  return makeBaseProject({
+    id: 'proj-valkyrie-seraph',
+    name: 'Serafín Valkiria del Eclipse',
+    width: w,
+    height: h,
+    layers,
+    frames,
+    cels,
+    tags,
+    paletteId: 'tesela-32'
+  });
+}
+
+export function createAbyssalLeviathanProject(): SpriteProject {
+  const w = 96;
+  const h = 64;
+  const layers: SpriteLayer[] = [
+    {
+      id: 'al-trench',
+      name: 'Fosa Abisal y Cristales',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 245,
+      blendMode: 'normal',
+      colorTag: '#1E6F8C'
+    },
+    {
+      id: 'al-body',
+      name: 'Cuerpo Serpentino Acorazado',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 255,
+      blendMode: 'normal',
+      colorTag: '#38BDF8'
+    },
+    {
+      id: 'al-head',
+      name: 'Cabeza Colosal y Fauces',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 255,
+      blendMode: 'normal',
+      colorTag: '#10B981'
+    },
+    {
+      id: 'al-bio',
+      name: 'Runas Bioluminiscentes',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 255,
+      blendMode: 'addition',
+      colorTag: '#38BDF8'
+    },
+    {
+      id: 'al-vortex',
+      name: 'Vórtice Hidro-Plasma',
+      visible: true,
+      locked: false,
+      continuous: false,
+      opacity: 240,
+      blendMode: 'screen',
+      colorTag: '#A855F7'
+    }
+  ];
+
+  const frames: SpriteFrame[] = [
+    { id: 'alf-1', durationMs: 110 },
+    { id: 'alf-2', durationMs: 110 },
+    { id: 'alf-3', durationMs: 110 },
+    { id: 'alf-4', durationMs: 110 },
+    { id: 'alf-5', durationMs: 90 },
+    { id: 'alf-6', durationMs: 90 },
+    { id: 'alf-7', durationMs: 90 },
+    { id: 'alf-8', durationMs: 115 }
+  ];
+
+  const tags: AnimationTag[] = [
+    { id: 'alt-1', name: 'Nado Abisal', fromFrame: 0, toFrame: 3, direction: 'forward', color: '#38BDF8', repeat: 0 },
+    { id: 'alt-2', name: 'Rugido de Marea', fromFrame: 4, toFrame: 7, direction: 'forward', color: '#10B981', repeat: 0 }
+  ];
+
+  const cels: Record<string, SpriteCel> = {};
+
+  frames.forEach((frame, idx) => {
+    const phase = (idx / 8) * Math.PI * 2;
+
+    const trench = createEmptyBuffer(w, h);
+    fillRect(trench, w, h, 0, 0, w, h, '#090D18');
+    fillRect(trench, w, h, 0, 46, w, 18, '#101829');
+    for (let cx = 8; cx < w - 8; cx += 18) {
+      drawLine(trench, w, h, cx, 62, cx + 3, 48 - (cx % 7), '#1E6F8C', 3);
+      drawLine(trench, w, h, cx + 1, 56, cx + 3, 49 - (cx % 7), '#4FD0EB', 1);
+    }
+    cels[celKey('al-trench', frame.id)] = {
+      id: `cel-alt-${idx}`,
+      layerId: 'al-trench',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(trench)
+    };
+
+    let body = createEmptyBuffer(w, h);
+    let bio = createEmptyBuffer(w, h);
+    for (let seg = 0; seg < 11; seg++) {
+      const sx = 12 + seg * 5;
+      const sy = Math.round(36 + Math.sin(phase + seg * 0.62) * 9);
+      const radius = seg < 2 ? 4 : seg < 8 ? 6 : 5;
+      fillCircle(body, w, h, sx, sy, radius, seg % 2 === 0 ? '#183C52' : '#1E6F8C');
+      fillCircle(body, w, h, sx, sy - 1, Math.max(2, radius - 2), '#2B9EC2');
+      drawLine(body, w, h, sx, sy - radius, sx - 2, sy - radius - 4, '#63C74D', 2);
+      fillRect(bio, w, h, sx - 1, sy - 1, 2, 2, seg % 2 === 0 ? '#8FF2FF' : '#A9E86B');
+    }
+    body = applyPixelOutline(body, w, h, '#0B0D13', false);
+    cels[celKey('al-body', frame.id)] = {
+      id: `cel-alb-${idx}`,
+      layerId: 'al-body',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(body)
+    };
+
+    const headY = Math.round(28 + Math.sin(phase + 5.5) * 6);
+    let head = createEmptyBuffer(w, h);
+    fillCircle(head, w, h, 68, headY, 9, '#1E6F8C');
+    fillRect(head, w, h, 68, headY - 6, 13, 7, '#2B9EC2');
+    const jawDrop = idx >= 4 ? 4 : 1;
+    fillRect(head, w, h, 69, headY + 1 + jawDrop, 11, 4, '#183C52');
+    drawLine(head, w, h, 65, headY - 7, 56, headY - 15, '#FFF0A8', 3);
+    drawLine(head, w, h, 62, headY - 5, 53, headY - 11, '#4FD0EB', 2);
+    fillRect(head, w, h, 72, headY - 4, 3, 2, '#FFF0A8');
+    fillRect(bio, w, h, 72, headY - 4, 3, 2, '#8FF2FF');
+    head = applyPixelOutline(head, w, h, '#0B0D13', false);
+
+    cels[celKey('al-head', frame.id)] = {
+      id: `cel-alh-${idx}`,
+      layerId: 'al-head',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(head)
+    };
+
+    cels[celKey('al-bio', frame.id)] = {
+      id: `cel-albi-${idx}`,
+      layerId: 'al-bio',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(bio)
+    };
+
+    const vortex = createEmptyBuffer(w, h);
+    if (idx >= 4) {
+      const vx = 85;
+      const vy = headY;
+      const vr = 5 + (idx - 4) * 2;
+      strokeCircle(vortex, w, h, vx, vy, vr, '#4FD0EB');
+      strokeCircle(vortex, w, h, vx, vy, Math.max(2, vr - 3), '#8FF2FF');
+      fillCircle(vortex, w, h, vx, vy, 2, '#F5F8FF');
+    }
+    for (let b = 0; b < 5; b++) {
+      const bx = (18 + b * 17 + idx * 3) % (w - 8);
+      const by = (54 - idx * 5 - b * 9 + 64) % 56;
+      fillRect(vortex, w, h, bx, by, 2, 2, '#8FF2FF');
+    }
+    cels[celKey('al-vortex', frame.id)] = {
+      id: `cel-alv-${idx}`,
+      layerId: 'al-vortex',
+      frameId: frame.id,
+      opacity: 255,
+      offsetX: 0,
+      offsetY: 0,
+      pixelsBase64: bufferToBase64(vortex)
+    };
+  });
+
+  return makeBaseProject({
+    id: 'proj-abyssal-leviathan',
+    name: 'Leviatán Abisal Bioluminiscente',
+    width: w,
+    height: h,
+    layers,
+    frames,
+    cels,
+    tags,
+    paletteId: 'tesela-32'
+  });
+}
+
 export function getAllSampleGalleryWorks(): SpriteProject[] {
   return [
+    createValkyrieSeraphProject(),
+    createAbyssalLeviathanProject(),
     createCrimsonDragonProject(),
     createCyberSamuraiProject(),
     createJadeSanctuarySceneProject(),

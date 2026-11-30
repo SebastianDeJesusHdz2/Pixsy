@@ -6,7 +6,6 @@
     </linearGradient>
   </defs>
   <rect x="12" y="12" width="232" height="232" rx="48" fill="url(#bg)" stroke="#F59E0B" stroke-width="6" />
-  <!-- Pixel Art Mosaic / Tesela Diamond & Pen -->
   <rect x="56" y="56" width="36" height="36" fill="#F59E0B" />
   <rect x="92" y="56" width="36" height="36" fill="#FBBF24" />
   <rect x="128" y="56" width="36" height="36" fill="#F05B4F" />

@@ -1822,21 +1822,21 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
 
 interface InterfaceVisibilityModalProps {
   preferences: WorkspacePreferences;
-  showLeftDock: boolean;
-  showRightDock: boolean;
-  bottomDockCollapsed: boolean;
+  showLeftDock?: boolean;
+  showRightDock?: boolean;
+  bottomDockCollapsed?: boolean;
   onUpdatePreferences: (next: WorkspacePreferences) => void;
-  onToggleLeftDock: (show: boolean) => void;
-  onToggleRightDock: (show: boolean) => void;
-  onToggleBottomDock: (collapsed: boolean) => void;
+  onToggleLeftDock?: (show: boolean) => void;
+  onToggleRightDock?: (show: boolean) => void;
+  onToggleBottomDock?: (collapsed: boolean) => void;
   onClose: () => void;
 }
 
 export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> = ({
   preferences,
-  showLeftDock,
-  showRightDock,
-  bottomDockCollapsed,
+  showLeftDock = true,
+  showRightDock = true,
+  bottomDockCollapsed = false,
   onUpdatePreferences,
   onToggleLeftDock,
   onToggleRightDock,
@@ -1853,6 +1853,8 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
     showContinueCard: true,
     showStatsRow: true,
     showQuickFormatStrip: false,
+    showFeaturedVitrina: true,
+    showCollectionsBar: true,
     ...(preferences.hubVisibleSections || {})
   };
 
@@ -1866,13 +1868,23 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
     });
   };
 
+  const updateHubVis = (patch: Partial<HubVisibleSections>) => {
+    onUpdatePreferences({
+      ...preferences,
+      hubVisibleSections: {
+        ...hubVis,
+        ...patch
+      }
+    });
+  };
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span>👁</span>
-            <h3>Configuración de Visibilidad de la Interfaz (Qué Ver y Qué Ocultar)</h3>
+            <h3>Configuración de Visibilidad (Qué Ver y Qué Ocultar)</h3>
           </div>
           <button className="btn-icon" onClick={onClose}>✕</button>
         </div>
@@ -1883,7 +1895,7 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
               <div>
                 <h4 style={{ marginBottom: '2px' }}>Perfiles Rápidos de Limpieza Visual</h4>
                 <small style={{ color: 'var(--text-muted)' }}>
-                  Las funciones que ocultes de la barra siguen siempre accesibles en los menús desplegables superiores.
+                  Todo lo que ocultes sigue accesible desde los menús desplegables superiores.
                 </small>
               </div>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -1891,26 +1903,31 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                   type="button"
                   className="btn-primary"
                   onClick={() => {
-                    onToggleLeftDock(true);
-                    onToggleRightDock(true);
-                    onToggleBottomDock(false);
-                    updateEditorVis({
-                      showTopQuickActions: true,
-                      showSubtoolbar: true,
-                      showLayerQuickJump: true,
-                      showBrushControls: true,
-                      showInkAndDither: true,
-                      showSymmetryControls: false,
-                      showGridAndTiledControls: true,
-                      showPixelRulers: true,
-                      showCompositionGuides: false,
-                      showFloatingNavigator: false,
-                      showReferenceWindow: false,
-                      showBottomActionDock: true,
-                      showTelemetryPod: true,
-                      showSelectionPod: true,
-                      showNudgePod: false,
-                      showZoomPod: true
+                    onToggleLeftDock?.(true);
+                    onToggleRightDock?.(true);
+                    onToggleBottomDock?.(false);
+                    onUpdatePreferences({
+                      ...preferences,
+                      bottomDockCollapsed: false,
+                      editorVisibility: {
+                        ...editorVis,
+                        showTopQuickActions: true,
+                        showSubtoolbar: true,
+                        showLayerQuickJump: true,
+                        showBrushControls: true,
+                        showInkAndDither: true,
+                        showSymmetryControls: false,
+                        showGridAndTiledControls: true,
+                        showPixelRulers: true,
+                        showCompositionGuides: false,
+                        showFloatingNavigator: false,
+                        showReferenceWindow: false,
+                        showBottomActionDock: true,
+                        showTelemetryPod: true,
+                        showSelectionPod: true,
+                        showNudgePod: false,
+                        showZoomPod: true
+                      }
                     });
                   }}
                 >
@@ -1920,17 +1937,22 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                   type="button"
                   className="btn-secondary"
                   onClick={() => {
-                    onToggleLeftDock(false);
-                    onToggleRightDock(false);
-                    onToggleBottomDock(true);
-                    updateEditorVis({
-                      showTopQuickActions: false,
-                      showSubtoolbar: false,
-                      showPixelRulers: false,
-                      showCompositionGuides: false,
-                      showFloatingNavigator: false,
-                      showReferenceWindow: false,
-                      showBottomActionDock: false
+                    onToggleLeftDock?.(false);
+                    onToggleRightDock?.(false);
+                    onToggleBottomDock?.(true);
+                    onUpdatePreferences({
+                      ...preferences,
+                      bottomDockCollapsed: true,
+                      editorVisibility: {
+                        ...editorVis,
+                        showTopQuickActions: false,
+                        showSubtoolbar: false,
+                        showPixelRulers: false,
+                        showCompositionGuides: false,
+                        showFloatingNavigator: false,
+                        showReferenceWindow: false,
+                        showBottomActionDock: false
+                      }
                     });
                   }}
                 >
@@ -1940,26 +1962,31 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                   type="button"
                   className="btn-secondary"
                   onClick={() => {
-                    onToggleLeftDock(true);
-                    onToggleRightDock(true);
-                    onToggleBottomDock(false);
-                    updateEditorVis({
-                      showTopQuickActions: true,
-                      showSubtoolbar: true,
-                      showLayerQuickJump: true,
-                      showBrushControls: true,
-                      showInkAndDither: true,
-                      showSymmetryControls: true,
-                      showGridAndTiledControls: true,
-                      showPixelRulers: true,
-                      showCompositionGuides: true,
-                      showFloatingNavigator: true,
-                      showReferenceWindow: true,
-                      showBottomActionDock: true,
-                      showTelemetryPod: true,
-                      showSelectionPod: true,
-                      showNudgePod: true,
-                      showZoomPod: true
+                    onToggleLeftDock?.(true);
+                    onToggleRightDock?.(true);
+                    onToggleBottomDock?.(false);
+                    onUpdatePreferences({
+                      ...preferences,
+                      bottomDockCollapsed: false,
+                      editorVisibility: {
+                        ...editorVis,
+                        showTopQuickActions: true,
+                        showSubtoolbar: true,
+                        showLayerQuickJump: true,
+                        showBrushControls: true,
+                        showInkAndDither: true,
+                        showSymmetryControls: true,
+                        showGridAndTiledControls: true,
+                        showPixelRulers: true,
+                        showCompositionGuides: true,
+                        showFloatingNavigator: true,
+                        showReferenceWindow: true,
+                        showBottomActionDock: true,
+                        showTelemetryPod: true,
+                        showSelectionPod: true,
+                        showNudgePod: true,
+                        showZoomPod: true
+                      }
                     });
                   }}
                 >
@@ -1971,13 +1998,13 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
 
           <div className="form-grid-2">
             <div className="fx-section">
-              <h4>1. Módulos y Barras dentro del Editor de Lienzo</h4>
+              <h4>1. Paneles y Sub-Barra del Editor de Lienzo</h4>
               <div className="visibility-checkbox-grid">
                 <label className="checkbox-line">
                   <input
                     type="checkbox"
                     checked={showLeftDock}
-                    onChange={(e) => onToggleLeftDock(e.target.checked)}
+                    onChange={(e) => onToggleLeftDock?.(e.target.checked)}
                   />
                   Panel Izquierdo (Estudio de Color y Paleta)
                 </label>
@@ -1985,7 +2012,7 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                   <input
                     type="checkbox"
                     checked={showRightDock}
-                    onChange={(e) => onToggleRightDock(e.target.checked)}
+                    onChange={(e) => onToggleRightDock?.(e.target.checked)}
                   />
                   Panel Derecho (Vista Previa Animada y Clips)
                 </label>
@@ -1993,9 +2020,24 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                   <input
                     type="checkbox"
                     checked={!bottomDockCollapsed}
-                    onChange={(e) => onToggleBottomDock(!e.target.checked)}
+                    onChange={(e) => {
+                      const nextCollapsed = !e.target.checked;
+                      onToggleBottomDock?.(nextCollapsed);
+                      onUpdatePreferences({
+                        ...preferences,
+                        bottomDockCollapsed: nextCollapsed
+                      });
+                    }}
                   />
                   Panel Inferior Desplegado (Línea de Tiempo)
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showTopQuickActions}
+                    onChange={(e) => updateEditorVis({ showTopQuickActions: e.target.checked })}
+                  />
+                  Accesos rápidos en barra superior (Deshacer / Exportar)
                 </label>
                 <label className="checkbox-line">
                   <input
@@ -2058,7 +2100,7 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                       })
                     }
                   />
-                  Nombres junto a los iconos de la barra de herramientas
+                  Nombres junto a los iconos de herramientas
                 </label>
                 <label className="checkbox-line">
                   <input
@@ -2077,7 +2119,7 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
             </div>
 
             <div className="fx-section">
-              <h4>2. Ayudas Visuales en el Lienzo, Barra Inferior y Decoración UI</h4>
+              <h4>2. Ayudas en el Lienzo, Barra Inferior y Portada</h4>
               <div className="visibility-checkbox-grid">
                 <label className="checkbox-line">
                   <input
@@ -2085,7 +2127,7 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                     checked={editorVis.showPixelRulers}
                     onChange={(e) => updateEditorVis({ showPixelRulers: e.target.checked })}
                   />
-                  <strong>Reglas Graduadas de Píxeles (X / Y) en el Lienzo</strong>
+                  <strong>Reglas Graduadas de Píxeles (X / Y)</strong>
                 </label>
                 <label className="checkbox-line">
                   <input
@@ -2095,7 +2137,7 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                       updateEditorVis({ showCompositionGuides: e.target.checked })
                     }
                   />
-                  <strong>Guías de Composición (Regla de Tercios / Centro)</strong>
+                  <strong>Guías de Composición (Tercios y Centro)</strong>
                 </label>
                 <label className="checkbox-line">
                   <input
@@ -2104,6 +2146,19 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                     onChange={(e) => updateEditorVis({ showReferenceWindow: e.target.checked })}
                   />
                   <strong>Ventana Flotante de Imagen de Referencia</strong>
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(preferences.showCrosshair)}
+                    onChange={(e) =>
+                      onUpdatePreferences({
+                        ...preferences,
+                        showCrosshair: e.target.checked
+                      })
+                    }
+                  />
+                  Cruz guía de precisión en el cursor (Crosshair)
                 </label>
                 <label className="checkbox-line">
                   <input
@@ -2119,7 +2174,7 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                     checked={editorVis.showTelemetryPod}
                     onChange={(e) => updateEditorVis({ showTelemetryPod: e.target.checked })}
                   />
-                  Coordenadas XY y muestra de color bajo el cursor
+                  Coordenadas XY y color bajo el cursor
                 </label>
                 <label className="checkbox-line">
                   <input
@@ -2127,7 +2182,7 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                     checked={editorVis.showSelectionPod}
                     onChange={(e) => updateEditorVis({ showSelectionPod: e.target.checked })}
                   />
-                  Botones de Selección y Portapapeles en barra inferior
+                  Pod de Selección y Portapapeles
                 </label>
                 <label className="checkbox-line">
                   <input
@@ -2135,96 +2190,68 @@ export const InterfaceVisibilityModal: React.FC<InterfaceVisibilityModalProps> =
                     checked={editorVis.showNudgePod}
                     onChange={(e) => updateEditorVis({ showNudgePod: e.target.checked })}
                   />
-                  Botones de Desplazamiento 1px en barra inferior
+                  Pod de Desplazamiento 1px
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={editorVis.showZoomPod}
+                    onChange={(e) => updateEditorVis({ showZoomPod: e.target.checked })}
+                  />
+                  Pod de Control de Zoom
                 </label>
               </div>
 
-              <div className="form-grid-2" style={{ marginTop: '10px' }}>
-                <div className="form-row">
-                  <label>Decoración de Bordes de Interfaz</label>
-                  <select
-                    value={preferences.uiBorderDecoration || 'clean'}
-                    onChange={(e) =>
-                      onUpdatePreferences({
-                        ...preferences,
-                        uiBorderDecoration: e.target.value as UiBorderDecoration
-                      })
-                    }
-                  >
-                    <option value="clean">Limpio de Estudio</option>
-                    <option value="neon-glow">⚡ Resplandor Neón</option>
-                    <option value="gold-trim">👑 Fileteado Real Dorado</option>
-                    <option value="glass-crystal">💎 Cristal Esmerilado</option>
-                    <option value="pixel-corners">🕹 Biselado Arcade Retro</option>
-                  </select>
-                </div>
-
-                <div className="form-row">
-                  <label>Textura Ambiental de Fondo</label>
-                  <select
-                    value={preferences.uiBackdropPattern || 'nebula'}
-                    onChange={(e) =>
-                      onUpdatePreferences({
-                        ...preferences,
-                        uiBackdropPattern: e.target.value as UiBackdropPattern
-                      })
-                    }
-                  >
-                    <option value="nebula">🌌 Brillo Nebulosa</option>
-                    <option value="dots">⠿ Matriz de Micropuntos</option>
-                    <option value="grid">▦ Retícula Técnica</option>
-                    <option value="scanlines">📺 Scanlines CRT</option>
-                    <option value="solid">⬛ Sólido Puro</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="form-row" style={{ marginTop: '8px' }}>
-                <label>Secciones en la Portada de Inicio</label>
-                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={hubVis.showHeroBanner}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubVisibleSections: { ...hubVis, showHeroBanner: e.target.checked }
-                        })
-                      }
-                    />
-                    Banner Hero
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={hubVis.showContinueCard}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubVisibleSections: { ...hubVis, showContinueCard: e.target.checked }
-                        })
-                      }
-                    />
-                    Continuar Lienzo
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={hubVis.showQuickFormatStrip}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubVisibleSections: {
-                            ...hubVis,
-                            showQuickFormatStrip: e.target.checked
-                          }
-                        })
-                      }
-                    />
-                    Tira Tamaños Rápidos
-                  </label>
-                </div>
+              <h4 style={{ marginTop: '12px' }}>3. Bloques Visibles en la Portada de Inicio</h4>
+              <div className="visibility-checkbox-grid">
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={hubVis.showHeroBanner}
+                    onChange={(e) => updateHubVis({ showHeroBanner: e.target.checked })}
+                  />
+                  Banner Hero y Perfil
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={hubVis.showContinueCard}
+                    onChange={(e) => updateHubVis({ showContinueCard: e.target.checked })}
+                  />
+                  Barra Continuar Lienzo
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={hubVis.showCollectionsBar !== false}
+                    onChange={(e) => updateHubVis({ showCollectionsBar: e.target.checked })}
+                  />
+                  Colecciones de Sprites
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={hubVis.showFeaturedVitrina !== false}
+                    onChange={(e) => updateHubVis({ showFeaturedVitrina: e.target.checked })}
+                  />
+                  Vitrina Destacadas (⭐)
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={hubVis.showStatsRow}
+                    onChange={(e) => updateHubVis({ showStatsRow: e.target.checked })}
+                  />
+                  Estadísticas Rápidas
+                </label>
+                <label className="checkbox-line">
+                  <input
+                    type="checkbox"
+                    checked={hubVis.showQuickFormatStrip}
+                    onChange={(e) => updateHubVis({ showQuickFormatStrip: e.target.checked })}
+                  />
+                  Tira Tamaños Rápidos
+                </label>
               </div>
             </div>
           </div>

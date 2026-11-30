@@ -14,25 +14,23 @@ function main() {
   const showcaseDir = path.join(projectRoot, 'assets', 'showcase');
   fs.mkdirSync(showcaseDir, { recursive: true });
 
-  // 1. Seed all 6 complex multi-layer works into the user's local PC gallery (%LOCALAPPDATA%\Tesela)
-  // These .tesela files live strictly in the user's local AppData and are NEVER tracked by git.
   const store = new DataStore();
-  const ws = store.loadWorkspace();
-  // Ensure openHubOnStartup and autosaveEnabled are active
-  ws.preferences.openHubOnStartup = true;
-  ws.preferences.autosaveEnabled = true;
-  ws.preferences.autosaveOnCloseOrSwitch = true;
-  if (!ws.preferences.autosaveIntervalSec) {
-    ws.preferences.autosaveIntervalSec = 15;
+  const seededWs = store.seedLocalShowcaseWorks();
+  seededWs.preferences.openHubOnStartup = true;
+  seededWs.preferences.autosaveEnabled = true;
+  seededWs.preferences.autosaveOnCloseOrSwitch = true;
+  if (!seededWs.preferences.autosaveIntervalSec) {
+    seededWs.preferences.autosaveIntervalSec = 15;
   }
-  const finalWs = store.saveWorkspace(ws);
+  const finalWs = store.saveWorkspace(seededWs);
   const works = getAllSampleGalleryWorks();
   console.log(
-    `[Tesela v0.1.5] Galeria local en PC sincronizada (${finalWs.recentProjects.length} trabajos en ${store.dataDirectory})`
+    `[Tesela v0.2.1] Galeria local en PC sincronizada (${finalWs.recentProjects.length} trabajos en ${store.dataDirectory})`
   );
 
-  // 2. Export visual showcase captures (GIF89a & PNG) into assets/showcase/ for the GitHub README
   const slugMap = {
+    'proj-valkyrie-seraph': { slug: 'valkiria-serafin', scale: 3 },
+    'proj-abyssal-leviathan': { slug: 'leviatan-abisal', scale: 3 },
     'proj-crimson-dragon': { slug: 'dragon-carmesi', scale: 3 },
     'proj-cyber-samurai': { slug: 'ciber-samurai', scale: 4 },
     'proj-jade-sanctuary': { slug: 'santuario-jade', scale: 3 },
@@ -61,8 +59,22 @@ function main() {
     fs.writeFileSync(pngPath, pngBuf);
   }
 
-  // Also export a full 6-frame horizontal Spritesheet showcase of the Crimson Dragon
-  const dragon = works.find((w) => w.id === 'sample-crimson-dragon') || works[0];
+  const valkyrie = works.find((w) => w.id === 'proj-valkyrie-seraph') || works[0];
+  if (valkyrie) {
+    const sheet = generateSpritesheet(valkyrie, {
+      layout: 'horizontal',
+      columns: 8,
+      scale: 2,
+      padding: 4,
+      innerSpacing: 4,
+      tagId: 'all',
+      onlyVisibleLayers: true,
+      includeJsonAtlas: false
+    });
+    fs.writeFileSync(path.join(showcaseDir, 'valkiria-spritesheet.png'), sheet.pngBuffer);
+  }
+
+  const dragon = works.find((w) => w.id === 'proj-crimson-dragon') || works[0];
   if (dragon) {
     const sheet = generateSpritesheet(dragon, {
       layout: 'horizontal',
@@ -77,7 +89,7 @@ function main() {
     fs.writeFileSync(path.join(showcaseDir, 'dragon-spritesheet.png'), sheet.pngBuffer);
   }
 
-  console.log(`[Tesela v0.1.5] Capturas de demostracion exportadas en: ${showcaseDir}`);
+  console.log(`[Tesela v0.2.1] Capturas de demostracion exportadas en: ${showcaseDir}`);
 }
 
 main();

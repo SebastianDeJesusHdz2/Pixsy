@@ -119,7 +119,6 @@
   scrollbar-color: var(--border-strong) transparent;
 }
 
-/* Eliminate ugly scrollbars across the entire application */
 *::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -138,7 +137,6 @@
   background: var(--accent);
 }
 
-/* Completely hide scrollbars on topbar, subtoolbar, tabs, and action docks */
 .topbar-actions::-webkit-scrollbar,
 .studio-subtoolbar::-webkit-scrollbar,
 .project-tabs-bar::-webkit-scrollbar,
@@ -183,7 +181,6 @@ body,
   background: var(--bg-deep);
 }
 
-/* 1. TOP COMMAND BAR */
 .studio-topbar {
   display: flex;
   align-items: center;
@@ -300,7 +297,6 @@ body,
   color: #0b0d13;
 }
 
-/* 2. CONTEXTUAL SUB-TOOLBAR */
 .studio-subtoolbar {
   display: flex;
   align-items: center;
@@ -395,7 +391,6 @@ body,
   font-size: 11px;
 }
 
-/* 3. MAIN WORKSPACE AREA */
 .studio-main {
   display: flex;
   flex: 1;
@@ -403,7 +398,6 @@ body,
   overflow: hidden;
 }
 
-/* LEFT DOCK: COLOR STUDIO V2 */
 .dock-left {
   width: 244px;
   background: var(--bg-panel);
@@ -670,7 +664,6 @@ body,
   border-color: #ffffff;
 }
 
-/* SHADING RAMPS */
 .ramp-strip {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -697,7 +690,6 @@ body,
   z-index: 3;
 }
 
-/* PALETTE GRID */
 .palette-quick-tools {
   display: flex;
   gap: 3px;
@@ -784,7 +776,6 @@ body,
   border-color: var(--accent);
 }
 
-/* FRIENDLY VERTICAL TOOL STRIP (Compact OR Labeled Mode) */
 .tool-strip {
   width: 52px;
   background: var(--bg-panel-alt);
@@ -896,7 +887,6 @@ body,
   font-family: Consolas, monospace;
 }
 
-/* CENTER STAGE */
 .center-stage {
   flex: 1;
   display: flex;
@@ -992,7 +982,6 @@ body,
   cursor: pointer;
 }
 
-/* FRIENDLY CONTEXTUAL TOOL TIP BAR */
 .contextual-tip-bar {
   display: flex;
   align-items: center;
@@ -1054,7 +1043,6 @@ body,
   cursor: crosshair;
 }
 
-/* BOTTOM CANVAS ACTION DOCK */
 .bottom-action-dock {
   display: flex;
   align-items: center;
@@ -1179,7 +1167,6 @@ body,
   color: var(--accent-cyan);
 }
 
-/* RIGHT DOCK */
 .dock-right {
   width: 234px;
   background: var(--bg-panel);
@@ -1361,7 +1348,6 @@ body,
   line-height: 1.35;
 }
 
-/* 4. GAP-FREE RESIZABLE TIMELINE & LAYER STUDIO DOCK V3 */
 .timeline-dock-v3 {
   background: var(--bg-panel);
   border-top: 1px solid var(--border-strong);
@@ -1394,7 +1380,6 @@ body,
   background: var(--border-strong);
 }
 
-/* QUICK ANIMATION TAG SWITCHER BAR */
 .animation-tags-switcher-bar {
   display: flex;
   align-items: center;
@@ -1668,7 +1653,6 @@ body,
   color: var(--accent-cyan);
 }
 
-/* GAP-FREE SYNCHRONIZED FLEX-ROW MATRIX V3 */
 .timeline-matrix-scroll-v3 {
   flex: 1;
   overflow: auto;
@@ -1829,7 +1813,6 @@ body,
   flex-shrink: 0;
 }
 
-/* CELS TRACK IMMEDIATELY ADJACENT TO LAYER PANE (ZERO GAP!) */
 .tl-cels-track {
   display: flex;
   align-items: stretch;
@@ -1952,7 +1935,6 @@ body,
   z-index: 1;
 }
 
-/* BOTTOM NOTIFICATION STRIP */
 .studio-notification-strip {
   height: 22px;
   background: var(--bg-deep);
@@ -1986,7 +1968,6 @@ body,
   color: var(--accent-cyan);
 }
 
-/* MODALS & QUICK GUIDE */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -2354,11 +2335,6 @@ body,
   cursor: pointer;
 }
 
-
-/* ==========================================================================
-   V0.1.3: TABBED & RESIZABLE DOCKS, ARTIST PROFILE & FAVORITES GALLERY
-   ========================================================================== */
-
 .dock-left,
 .dock-right {
   position: relative;
@@ -2460,7 +2436,6 @@ body,
   max-height: 280px;
 }
 
-/* VERTICAL RESIZER HANDLES FOR LEFT & RIGHT DOCKS */
 .dock-vertical-resizer {
   position: absolute;
   top: 0;
@@ -2484,7 +2459,6 @@ body,
   left: 0;
 }
 
-/* COLLAPSED DOCK VERTICAL EARS */
 .collapsed-dock-ear {
   width: 26px;
   background: var(--bg-panel);
@@ -2527,7 +2501,6 @@ body,
   letter-spacing: 0.5px;
 }
 
-/* BOTTOM SECTION TABS */
 .bottom-section-tabs {
   display: flex;
   gap: 4px;
@@ -2550,7 +2523,6 @@ body,
   border-color: var(--accent);
 }
 
-/* TOPBAR UPDATE BADGE & ARTIST PROFILE PILL */
 .top-btn-update-ready {
   background: var(--accent-emerald);
   color: #041b11;
@@ -2619,7 +2591,6 @@ body,
   image-rendering: pixelated;
 }
 
-/* ARTIST PROFILE MODAL & WORKS GALLERY */
 .artist-banner-card {
   background: linear-gradient(135deg, var(--bg-panel-alt), var(--bg-deep));
   border: 1px solid var(--border-strong);
@@ -2840,7 +2811,6 @@ body,
   font-size: 11px;
 }
 
-/* EMBEDDED RIGHT DOCK & BOTTOM DOCK GALLERY */
 .dock-profile-mini-card {
   display: flex;
   align-items: center;
@@ -3034,10 +3004,6 @@ body,
   color: var(--text-muted);
 }
 
-/* ==========================================================================
-   V0.1.5: 10 STUDIO THEMES, PINNED COLLAPSE RAILS, STARTUP WORKS HUB & ARTIST STUDIO
-   ========================================================================== */
-
 .theme-crimson-moon {
   --bg-deep: #11080c;
   --bg-panel: #1b0e14;
@@ -3086,7 +3052,6 @@ body,
   --accent-emerald: #34d399;
 }
 
-/* FIXED COLLAPSIBLE DOCK TABS & SPLITTER RAIL FLOATING COLLAPSE PILLS */
 .dock-tabs-header {
   display: flex;
   align-items: center;
@@ -3153,7 +3118,6 @@ body,
   border-color: var(--accent) !important;
 }
 
-/* PERMANENT FLOATING COLLAPSE PILL ON SPLITTER RAILS */
 .dock-vertical-resizer {
   position: absolute;
   top: 0;
@@ -3218,7 +3182,6 @@ body,
   font-size: 9px;
 }
 
-/* TOPBAR HUB SWITCH & AUTOSAVE PILL BADGE */
 .top-btn-hub-switch {
   background: var(--bg-elevated) !important;
   border-color: var(--accent) !important;
@@ -3249,7 +3212,6 @@ body,
   border-color: rgba(244, 63, 94, 0.4);
 }
 
-/* SAVED USER THEMES PILLS & 8-CHANNEL GRID */
 .saved-theme-pill {
   display: inline-flex;
   align-items: center;
@@ -3301,10 +3263,6 @@ body,
   overflow-y: auto;
   padding-right: 4px;
 }
-
-/* ==========================================================================
-   STARTUP WORKS HUB & ARTIST STUDIO VIEW (StudioHubView)
-   ========================================================================== */
 
 .studio-hub-root {
   flex: 1;
@@ -3528,7 +3486,6 @@ body,
   font-size: 11px !important;
 }
 
-/* SPLIT WORKSPACE: LEFT GALLERY (63%) + RIGHT LAUNCHPAD (37%) */
 .hub-split-workspace {
   display: grid;
   grid-template-columns: 1.55fr 1fr;
@@ -3669,7 +3626,6 @@ body,
   margin-top: 6px;
 }
 
-/* RIGHT LAUNCHPAD & 21+ CANVAS SIZE PRESETS */
 .hub-quick-create-card {
   background: var(--bg-panel-alt);
   border: 1px solid var(--border-subtle);
@@ -3778,10 +3734,6 @@ body,
   font-size: 11px;
 }
 
-/* ==========================================================================
-   V0.1.6: REDESIGNED STUDIO HUB MENU V2, AVATAR & BANNER INTERACTIVE CROPPER
-   ========================================================================== */
-
 .artist-avatar-frame.avatar-shape-circle {
   border-radius: 50%;
 }
@@ -3795,7 +3747,6 @@ body,
   clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
 }
 
-/* STUDIO HUB V2 LAYOUTS (SIDEBAR, TOPDECK, MINIMAL) */
 .studio-hub-v2 {
   flex: 1;
   display: flex;
@@ -3834,7 +3785,6 @@ body,
   flex-direction: column;
 }
 
-/* LEFT SIDEBAR / NAVIGATION MENU */
 .hub-nav-menu {
   width: 264px;
   min-width: 264px;
@@ -4049,7 +3999,6 @@ body,
   border-radius: var(--hub-radius);
 }
 
-/* MAIN HUB CONTENT STAGE */
 .hub-content-stage {
   flex: 1;
   overflow-y: auto;
@@ -4060,7 +4009,6 @@ body,
   gap: 16px;
 }
 
-/* HERO BANNER V2 WITH CUSTOM BANNER IMAGE & GLASS CONTROLS */
 .hub-hero-banner-v2 {
   border: 1px solid var(--border-strong);
   border-left: 5px solid var(--accent);
@@ -4169,7 +4117,6 @@ body,
   margin-top: 2px;
 }
 
-/* ACTIVE WORK RESUME GLASS CARD */
 .hub-continue-glass-card {
   display: flex;
   align-items: center;
@@ -4217,7 +4164,6 @@ body,
   color: var(--accent);
 }
 
-/* HERO STATS STRIP */
 .hub-hero-stats-strip {
   display: flex;
   flex-wrap: wrap;
@@ -4242,7 +4188,6 @@ body,
   color: #f43f5e;
 }
 
-/* QUICK FORMAT LAUNCH STRIP */
 .hub-quick-format-strip {
   display: flex;
   align-items: center;
@@ -4292,7 +4237,6 @@ body,
   font-weight: 700;
 }
 
-/* GALLERY SECTION V2 & CARD DENSITIES */
 .hub-gallery-showcase-section,
 .hub-panel-card {
   background: var(--bg-panel);
@@ -4371,7 +4315,6 @@ body,
   max-height: 80px;
 }
 
-/* CREATE STUDIO SPLIT */
 .hub-create-split {
   display: grid;
   grid-template-columns: 1.35fr 1fr;
@@ -4441,7 +4384,6 @@ body,
   flex: 1;
 }
 
-/* THEME CARDS IN CUSTOMIZE TAB */
 .hub-theme-cards-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -4503,7 +4445,6 @@ body,
   text-overflow: ellipsis;
 }
 
-/* UPDATER CENTER IN STUDIO HUB */
 .hub-update-status-card {
   background: var(--bg-panel-alt);
   border: 1px solid var(--border-subtle);
@@ -4573,7 +4514,6 @@ body,
   white-space: pre-line;
 }
 
-/* INTERACTIVE IMAGE CROPPER MODAL STYLES */
 .cropper-studio-modal {
   width: 920px;
 }
@@ -4718,12 +4658,6 @@ body,
   border-radius: 8px;
 }
 
-/* ==========================================================================
-   V0.2.0: DROPDOWN TOPBAR MENUS, HERO BANNER V3, PROFILE & UI DECORATIONS,
-   VISIBILITY CONFIGURATOR, VITRINA SHOWCASE & FLOATING REFERENCE WINDOW
-   ========================================================================== */
-
-/* 1. CLEAN DROPDOWN MENUS IN TOPBAR */
 .top-dropdown-wrap {
   position: relative;
   display: inline-flex;
@@ -4802,7 +4736,6 @@ body,
   margin: 4px 6px;
 }
 
-/* 2. REDESIGNED HERO BANNER V3 (FULL IMAGE DISPLAY + AMBIENT BLUR + BOTTOM SCRIM) */
 .hub-hero-banner-v3 {
   border: 1px solid var(--border-strong);
   border-left: 5px solid var(--accent);
@@ -5011,7 +4944,6 @@ body,
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
 }
 
-/* 3. SUB-BANNER BAR (ACTIVE CANVAS RESUME + STATS OUTSIDE BANNER) */
 .hub-subbanner-bar {
   display: flex;
   align-items: center;
@@ -5093,7 +5025,6 @@ body,
   color: #f43f5e;
 }
 
-/* 4. FEATURED VITRINA SHOWCASE & CLEAN GALLERY CARD DROPDOWN */
 .hub-featured-vitrina {
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(56, 189, 248, 0.05));
   border: 1px solid rgba(245, 158, 11, 0.38);
@@ -5288,7 +5219,6 @@ body,
   color: #fb7185;
 }
 
-/* 5. AVATAR FRAME EFFECTS, BANNER AMBIENT PARTICLES & COLLECTIBLE MEDALS */
 .artist-avatar-frame {
   position: relative;
 }
@@ -5448,7 +5378,6 @@ body,
   font-size: 12px;
 }
 
-/* 6. INTERFACE BORDER & BACKDROP DECORATIONS */
 .studio-shell.ui-border-neon-glow .studio-topbar,
 .studio-shell.ui-border-neon-glow .hub-panel-card,
 .studio-shell.ui-border-neon-glow .hub-gallery-showcase-section,
@@ -5502,7 +5431,6 @@ body,
   );
 }
 
-/* 7. VISIBILITY CONFIGURATOR & FLOATING REFERENCE IMAGE WINDOW */
 .visibility-checkbox-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
@@ -5603,5 +5531,222 @@ body,
   text-align: center;
 }
 
+.artist-avatar-frame.avatar-shape-hexagon,
+.cropper-output-preview.shape-hexagon {
+  border-radius: 10%;
+  clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0% 50%);
+}
 
+.artist-avatar-frame.avatar-shape-octagon,
+.cropper-output-preview.shape-octagon {
+  border-radius: 8%;
+  clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%);
+}
+
+.artist-avatar-frame.avatar-shape-shield,
+.cropper-output-preview.shape-shield {
+  border-radius: 14% 14% 45% 45%;
+  clip-path: polygon(10% 0%, 90% 0%, 100% 25%, 92% 72%, 50% 100%, 8% 72%, 0% 25%);
+}
+
+.artist-avatar-frame.avatar-shape-pixel-box,
+.cropper-output-preview.shape-pixel-box {
+  border-radius: 2px;
+  box-shadow: 0 0 0 2px #0b0d13, 0 0 0 4px var(--accent);
+}
+
+.cropper-output-preview.shape-hexagon,
+.cropper-output-preview.shape-octagon,
+.cropper-output-preview.shape-shield,
+.cropper-output-preview.shape-pixel-box {
+  width: 112px;
+  height: 112px;
+}
+
+.artist-avatar-frame.avatar-fx-emerald-jade {
+  border-color: #10b981 !important;
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.8), inset 0 0 10px rgba(52, 211, 153, 0.4);
+}
+
+.artist-avatar-frame.avatar-fx-frost-crystal {
+  border-color: #7dd3fc !important;
+  box-shadow: 0 0 18px rgba(125, 211, 252, 0.85), 0 0 30px rgba(56, 189, 248, 0.45);
+}
+
+.artist-avatar-frame.avatar-fx-void-eclipse {
+  border-color: #a855f7 !important;
+  box-shadow: 0 0 20px rgba(168, 85, 247, 0.85), inset 0 0 12px rgba(88, 28, 135, 0.7);
+}
+
+.artist-avatar-frame.avatar-fx-celestial-halo {
+  border-color: #fef08a !important;
+  box-shadow: 0 0 0 2px rgba(254, 240, 138, 0.35), 0 0 22px rgba(250, 204, 21, 0.85);
+}
+
+.artist-avatar-frame.avatar-fx-arcade-gold {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px #0b0d13, 0 0 0 4px #fbbf24, 0 6px 16px rgba(0, 0, 0, 0.6);
+}
+
+.hub-collections-section {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--hub-radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hub-collections-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hub-collections-header strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--text-main);
+}
+
+.hub-collections-header small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.inline-new-collection-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.collections-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.collection-shelf-card {
+  background: var(--bg-panel-alt);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.collection-shelf-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.collection-shelf-card.active {
+  background: var(--bg-elevated);
+  box-shadow: 0 0 0 1px var(--accent), 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.collection-shelf-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.collection-shelf-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.collection-shelf-meta {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+}
+
+.collection-shelf-meta strong {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.collection-shelf-meta small {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.collection-shelf-mini-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  background: rgba(11, 13, 19, 0.45);
+  border-radius: 7px;
+  padding: 4px 7px;
+}
+
+.collection-shelf-mini-thumbs img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 4px;
+  padding: 2px;
+}
+
+.collection-empty-tag {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.card-collections-badges-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.card-col-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: rgba(11, 13, 19, 0.65);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dropdown-section-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--accent);
+  padding: 3px 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.mini-profile-window {
+  width: 960px;
+  max-width: 95vw;
+}
 

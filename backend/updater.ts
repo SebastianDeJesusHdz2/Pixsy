@@ -25,7 +25,7 @@ function fetchJson<T = Record<string, unknown>>(url: string): Promise<T> {
       url,
       {
         headers: {
-          'User-Agent': 'Tesela-Desktop-Updater/0.2.0.1',
+          'User-Agent': 'Tesela-Desktop-Updater/0.2.1',
           Accept: 'application/vnd.github+json'
         },
         timeout: 7000
@@ -65,7 +65,6 @@ export async function checkGitHubUpdate(currentVersion: string): Promise<UpdateS
   let releaseUrl = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
   let notes = '';
 
-  // 1. Check GitHub Releases (latest or list)
   try {
     const release = await fetchJson<Record<string, unknown>>(
       `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`
@@ -94,7 +93,6 @@ export async function checkGitHubUpdate(currentVersion: string): Promise<UpdateS
     void 0;
   }
 
-  // 2. Also check main/package.json so even a direct git push to main is detected immediately
   try {
     const pkg = await fetchJson<Record<string, unknown>>(
       `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/package.json`
@@ -143,7 +141,7 @@ export async function downloadAndInstallUpdate(
   const isDirectBinary = /\.(exe|appimage)$/i.test(downloadUrl);
 
   if (!isDirectBinary) {
-    // Try to resolve the actual binary asset from the latest release first
+
     try {
       const release = await fetchJson<Record<string, unknown>>(
         `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`

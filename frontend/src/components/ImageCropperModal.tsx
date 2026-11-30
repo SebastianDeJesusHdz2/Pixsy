@@ -1,19 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
-import { ImageCropSettings, RecentProjectItem } from '../types';
+import { AvatarShape, ImageCropSettings, RecentProjectItem } from '../types';
 
 interface ImageCropperModalProps {
   mode: 'avatar' | 'banner';
   initialSourceDataUrl: string;
   initialCrop?: ImageCropSettings;
-  initialAvatarShape?: 'circle' | 'rounded' | 'diamond';
+  initialAvatarShape?: AvatarShape;
   initialBannerOverlayDim?: number;
   recentProjects?: RecentProjectItem[];
   onApply: (result: {
     croppedDataUrl: string;
     sourceDataUrl: string;
     crop: ImageCropSettings;
-    avatarShape?: 'circle' | 'rounded' | 'diamond';
+    avatarShape?: AvatarShape;
     bannerOverlayDim?: number;
     bannerFitMode?: 'full' | 'cover';
   }) => void;
@@ -40,7 +40,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
   const [bgColor, setBgColor] = useState<string>(initialCrop?.bgColor || '#131722');
   const [rotation, setRotation] = useState<number>(initialCrop?.rotation ?? 0);
   const [flipH, setFlipH] = useState<boolean>(Boolean(initialCrop?.flipH));
-  const [avatarShape, setAvatarShape] = useState<'circle' | 'rounded' | 'diamond'>(
+  const [avatarShape, setAvatarShape] = useState<AvatarShape>(
     initialAvatarShape
   );
   const [bannerOverlayDim, setBannerOverlayDim] = useState<number>(initialBannerOverlayDim);
@@ -61,19 +61,16 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     oy: 0
   });
 
-  // Crop box geometry inside the interactive stage canvas
   const stageW = mode === 'avatar' ? 420 : 620;
-  const stageH = mode === 'avatar' ? 320 : 280;
+  const stageH = mode === 'avatar' ? 320 : 300;
   const cropW = mode === 'avatar' ? 220 : 540;
-  const cropH = mode === 'avatar' ? 220 : 148;
+  const cropH = mode === 'avatar' ? 220 : 196;
   const cropX = Math.round((stageW - cropW) / 2);
   const cropY = Math.round((stageH - cropH) / 2);
 
-  // High-resolution output canvas
   const outW = mode === 'avatar' ? 256 : 1080;
-  const outH = mode === 'avatar' ? 256 : 296;
+  const outH = mode === 'avatar' ? 256 : 392;
 
-  // Compute effective image geometry & strict boundary limits ("topes")
   const geometryInfo = useMemo(() => {
     const img = loadedImageRef.current;
     if (!img) {
@@ -95,18 +92,12 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     const containScale = Math.min(cropW / effW, cropH / effH);
     const fullFitZoom = Number((containScale / baseCoverScale).toFixed(3));
 
-    // In Avatar mode, zoom can NEVER go below 1.0 so the image always fills 100% of the avatar frame
     const minZoom = mode === 'avatar' ? 1.0 : Math.min(0.15, fullFitZoom);
     const activeZoom = Math.max(minZoom, zoom);
 
     const drawW = effW * baseCoverScale * activeZoom;
     const drawH = effH * baseCoverScale * activeZoom;
 
-    // Hard boundary stops ("topes"):
-    // - For Avatar: drawW >= cropW and drawH >= cropH always, so maxOx = (drawW - cropW)/2 and maxOy = (drawH - cropH)/2.
-    //   The image edge can NEVER cross inside the avatar crop window.
-    // - For Banner: if zoomed in (drawW >= cropW), clamp so no empty gap enters; if in full-image mode (drawW < cropW),
-    //   allow sliding horizontally within the banner box without ever leaving the frame.
     const maxOx =
       mode === 'avatar'
         ? Math.max(0, Math.floor((drawW - cropW) / 2))
@@ -165,7 +156,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     [rotation, zoom, mode, cropW, cropH]
   );
 
-  // Load HTMLImageElement whenever sourceDataUrl changes
   useEffect(() => {
     if (!sourceDataUrl) return;
     const img = new Image();
@@ -181,7 +171,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       const fullFitZ = Number((contain / baseCover).toFixed(3));
 
       if (mode === 'avatar') {
-        // Enforce hard minimum zoom >= 1.0 and clamp existing offsets inside the photo bounds
+
         const safeZ = Math.max(1.0, initialCrop?.zoom ?? 1.15);
         setZoom(safeZ);
         const drawW = img.width * baseCover * safeZ;
@@ -191,7 +181,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
         setOffsetX((prev) => Math.max(-limX, Math.min(limX, prev)));
         setOffsetY((prev) => Math.max(-limY, Math.min(limY, prev)));
       } else {
-        // In Banner mode, if no custom crop was set or image is portrait/standard, default to full-image fit so it shows completely!
+
         if (!initialCrop) {
           setZoom(fullFitZ < 0.95 ? fullFitZ : 1.0);
           setOffsetX(0);
@@ -207,7 +197,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     img.src = sourceDataUrl;
   }, [sourceDataUrl, initialCrop, mode, cropW, cropH]);
 
-  // Whenever zoom or rotation changes, automatically clamp offsetX and offsetY to the hard boundaries
   useEffect(() => {
     const clamped = clampOffsetPair(offsetX, offsetY, zoom, rotation);
     if (clamped.ox !== offsetX) setOffsetX(clamped.ox);
@@ -227,7 +216,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       ctx.save();
       ctx.imageSmoothingEnabled = !pixelated;
 
-      // Ambient blurred cover background so viewing a complete vertical/16:9 banner image never leaves dark side bars
       if (mode === 'banner' && ambientBlurFill) {
         ctx.save();
         ctx.filter = 'blur(20px) brightness(0.46) saturate(1.28)';
@@ -267,7 +255,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     [mode, zoom, offsetX, offsetY, pixelated, rotation, flipH, ambientBlurFill, clampOffsetPair]
   );
 
-  // Render interactive stage canvas + live cropped preview canvas
   useEffect(() => {
     const stageCanvas = stageCanvasRef.current;
     const prevCanvas = previewCanvasRef.current;
@@ -278,7 +265,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     const pCtx = prevCanvas.getContext('2d');
     if (!sCtx || !pCtx) return;
 
-    // 1. Draw Stage Canvas
     sCtx.clearRect(0, 0, stageW, stageH);
     sCtx.fillStyle = bgColor || '#131722';
     sCtx.fillRect(0, 0, stageW, stageH);
@@ -305,7 +291,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       );
     }
 
-    // Darken outside of crop window
     sCtx.save();
     sCtx.fillStyle = 'rgba(5, 7, 12, 0.74)';
     sCtx.beginPath();
@@ -330,7 +315,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     }
     sCtx.fill();
 
-    // Rule-of-thirds guide lines inside crop frame
     sCtx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
     sCtx.lineWidth = 1;
     sCtx.beginPath();
@@ -344,7 +328,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     sCtx.lineTo(cropX + cropW, cropY + (cropH * 2) / 3);
     sCtx.stroke();
 
-    // Bright accent border around the crop window
     sCtx.strokeStyle = '#F59E0B';
     sCtx.lineWidth = 2.5;
     sCtx.beginPath();
@@ -365,7 +348,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     sCtx.stroke();
     sCtx.restore();
 
-    // 2. Render exact output onto previewCanvasRef
     prevCanvas.width = outW;
     prevCanvas.height = outH;
     pCtx.clearRect(0, 0, outW, outH);
@@ -392,7 +374,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     drawImageTransformed
   ]);
 
-  // Global mouse move / up for smooth dragging WITH strict boundary stop ("tope")
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       if (!isDraggingRef.current) return;
@@ -467,7 +448,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
 
         <div className="modal-body">
           <div className="cropper-split-layout">
-            {/* LEFT: INTERACTIVE DRAG & ZOOM STAGE */}
+
             <div className="cropper-stage-column">
               <div className="cropper-stage-header">
                 <span>
@@ -518,7 +499,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                 />
               </div>
 
-              {/* QUICK FRAMING PRESETS */}
               <div className="cropper-quick-presets">
                 <span className="subtool-label">Encuadre Rápido:</span>
                 {mode === 'banner' && (
@@ -601,7 +581,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                 </button>
               </div>
 
-              {/* PICK FROM YOUR EXISTING GALLERY WORKS */}
               {recentProjects.length > 0 && (
                 <div className="cropper-gallery-strip">
                   <small>O elige cualquiera de tus obras para recortar una sección:</small>
@@ -633,7 +612,6 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
               )}
             </div>
 
-            {/* RIGHT: CONTROLS & LIVE PREVIEW */}
             <div className="cropper-controls-column">
               <div className="fx-section">
                 <h4>
@@ -739,28 +717,27 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                 {mode === 'avatar' && (
                   <div className="form-row" style={{ marginTop: '10px' }}>
                     <label>Forma del Marco de tu Imagen de Perfil</label>
-                    <div className="segmented-group">
-                      <button
-                        type="button"
-                        className={avatarShape === 'circle' ? 'active' : ''}
-                        onClick={() => setAvatarShape('circle')}
-                      >
-                        ● Círculo
-                      </button>
-                      <button
-                        type="button"
-                        className={avatarShape === 'rounded' ? 'active' : ''}
-                        onClick={() => setAvatarShape('rounded')}
-                      >
-                        ▢ Cuadrado Suave
-                      </button>
-                      <button
-                        type="button"
-                        className={avatarShape === 'diamond' ? 'active' : ''}
-                        onClick={() => setAvatarShape('diamond')}
-                      >
-                        ❖ Diamante
-                      </button>
+                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                      {(
+                        [
+                          ['circle', '● Círculo'],
+                          ['rounded', '▢ Cuadrado Suave'],
+                          ['diamond', '❖ Diamante'],
+                          ['hexagon', '⬡ Hexágono'],
+                          ['octagon', '⯃ Octágono'],
+                          ['shield', '🛡 Escudo'],
+                          ['pixel-box', '🕹 Pixel']
+                        ] as Array<[AvatarShape, string]>
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          className={`subtool-chip ${avatarShape === id ? 'active' : ''}`}
+                          onClick={() => setAvatarShape(id)}
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 )}

@@ -7,6 +7,7 @@ import {
   PalettePreset,
   RecentProjectItem,
   SavedUserTheme,
+  SpriteCollection,
   SpriteProject,
   StudioThemeId,
   UiBackdropPattern,
@@ -15,14 +16,19 @@ import {
   WorkspacePreferences
 } from '../types';
 import {
+  AVATAR_CORNER_ORNAMENTS,
   AVATAR_FRAME_EFFECTS,
+  AVATAR_SHAPE_OPTIONS,
   BANNER_PARTICLE_EFFECTS,
   BannerAmbientParticles,
   COLLECTIBLE_PROFILE_BADGES,
   PIXEL_AVATAR_PRESETS,
   PixelAvatarBadge,
   STATUS_EMOJI_OPTIONS,
-  computeArtistXpInfo
+  computeArtistXpInfo,
+  getEffectiveCollections,
+  getWorkCollectionIds,
+  toggleWorkInCollection
 } from './ArtistProfileModal';
 import { ActionSvg } from './Icons';
 import { ImageCropperModal } from './ImageCropperModal';
@@ -36,24 +42,20 @@ export interface CanvasSizePreset {
 }
 
 export const ALL_CANVAS_SIZE_PRESETS: CanvasSizePreset[] = [
-  // Micro & Iconos
   { category: 'micro', label: '8×8', subtitle: 'Micro-Sprite / Fuente', w: 8, h: 8 },
   { category: 'micro', label: '12×12', subtitle: 'Cursor / Runa Mini', w: 12, h: 12 },
   { category: 'micro', label: '16×16', subtitle: 'Icono / Objeto Clásico', w: 16, h: 16 },
   { category: 'micro', label: '24×24', subtitle: 'Ítem RPG Detallado', w: 24, h: 24 },
-  // Sprites de Personajes
   { category: 'sprite', label: '32×32', subtitle: 'Personaje Estándar', w: 32, h: 32 },
   { category: 'sprite', label: '32×48', subtitle: 'Personaje Alto RPG', w: 32, h: 48 },
   { category: 'sprite', label: '48×48', subtitle: 'Héroe / Acción 2D', w: 48, h: 48 },
   { category: 'sprite', label: '64×64', subtitle: 'Jefe / Mecha / Dragón', w: 64, h: 64 },
   { category: 'sprite', label: '80×80', subtitle: 'Retrato / Criatura Mayor', w: 80, h: 80 },
   { category: 'sprite', label: '96×96', subtitle: 'Coloso / Jefe Final', w: 96, h: 96 },
-  // Tilesets & Isométrico
   { category: 'tile', label: '16×16 Tile', subtitle: 'Mosaico Base 2D', w: 16, h: 16 },
   { category: 'tile', label: '32×32 Tile', subtitle: 'Mosaico Detallado', w: 32, h: 32 },
   { category: 'tile', label: '64×32 Iso', subtitle: 'Loseta Isométrica 2:1', w: 64, h: 32 },
   { category: 'tile', label: '128×128 Atlas', subtitle: 'Atlas de Tiles 8×8', w: 128, h: 128 },
-  // Ilustración Pixel Art & Escenas Completas
   { category: 'pixelart', label: '128×80', subtitle: 'Escena Panorámica', w: 128, h: 80 },
   { category: 'pixelart', label: '160×144', subtitle: 'Consola Portátil Clásica', w: 160, h: 144 },
   { category: 'pixelart', label: '240×160', subtitle: 'Consola Panorámica 3:2', w: 240, h: 160 },
@@ -168,24 +170,26 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   onOpenPreferencesModal,
   onTriggerSelfUpdate
 }) => {
-  const [hubTab, setHubTab] = useState<
-    'gallery' | 'create' | 'artist' | 'customize' | 'updates'
-  >('gallery');
+  const [hubTab, setHubTab] = useState<'gallery' | 'create' | 'artist' | 'system'>('gallery');
+  const [systemSubTab, setSystemSubTab] = useState<'visibility' | 'themes' | 'updates'>('visibility');
 
-  const [galleryFilter, setGalleryFilter] = useState<'all' | 'favorites' | 'animated' | 'scenes'>('all');
+  const [galleryFilter, setGalleryFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'favorites' | 'recent' | 'name' | 'size'>('favorites');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [newTagInput, setNewTagInput] = useState<string>('');
   const [newThemeName, setNewThemeName] = useState<string>('Mi Tema Personal');
   const [openCardMenuId, setOpenCardMenuId] = useState<string | null>(null);
 
-  // Interactive Image Cropper modal state ('avatar' or 'banner')
+  const [showNewCollectionForm, setShowNewCollectionForm] = useState<boolean>(false);
+  const [newColName, setNewColName] = useState<string>('');
+  const [newColIcon, setNewColIcon] = useState<string>('🗡');
+  const [newColColor, setNewColColor] = useState<string>('#A855F7');
+
   const [cropperModal, setCropperModal] = useState<{
     mode: 'avatar' | 'banner';
     sourceDataUrl: string;
   } | null>(null);
 
-  // New Project Studio state
   const [sizeCategory, setSizeCategory] = useState<'all' | CanvasSizePreset['category']>('all');
   const [newName, setNewName] = useState<string>('Nuevo Proyecto Pixel Art');
   const [newWidth, setNewWidth] = useState<number>(48);
@@ -194,16 +198,16 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   const [newBgType, setNewBgType] = useState<'transparent' | 'solid'>('transparent');
   const [newBgColor, setNewBgColor] = useState<string>('#181C26');
 
-  // Local update checker state inside the Updates tab
   const [localUpdateCheck, setLocalUpdateCheck] = useState<UpdateStatus | null>(null);
   const effectiveUpdate = localUpdateCheck || liveUpdateInfo;
 
-  // By default, keep showQuickFormatStrip FALSE on the home screen so the home screen stays clean and uncluttered!
   const visibleSections: HubVisibleSections = {
     showHeroBanner: true,
     showContinueCard: true,
     showStatsRow: true,
     showQuickFormatStrip: false,
+    showFeaturedVitrina: true,
+    showCollectionsBar: true,
     ...(preferences.hubVisibleSections || {})
   };
 
@@ -222,9 +226,21 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
     });
   };
 
+  const updateHubVis = (patch: Partial<HubVisibleSections>) => {
+    onUpdatePreferences({
+      ...preferences,
+      hubVisibleSections: {
+        ...visibleSections,
+        ...patch
+      }
+    });
+  };
+
   const layoutStyle = preferences.hubLayoutStyle || 'sidebar';
   const cardSize = preferences.hubCardSize || 'medium';
   const borderRadiusMode = preferences.menuBorderRadius || 'soft';
+
+  const collections = useMemo(() => getEffectiveCollections(profile), [profile]);
 
   const favCount = useMemo(
     () => recentProjects.filter((r) => r.favorite).length,
@@ -260,6 +276,34 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
     });
   };
 
+  const handleCreateCollection = () => {
+    if (!newColName.trim()) return;
+    const created: SpriteCollection = {
+      id: `col-${Date.now()}`,
+      name: newColName.trim(),
+      icon: newColIcon || '📁',
+      color: newColColor || '#A855F7'
+    };
+    onUpdateProfile({
+      ...profile,
+      collections: [...collections, created]
+    });
+    setNewColName('');
+    setShowNewCollectionForm(false);
+    setGalleryFilter(created.id);
+  };
+
+  const handleDeleteCollection = (colId: string) => {
+    const nextCols = collections.filter((c) => c.id !== colId);
+    onUpdateProfile({
+      ...profile,
+      collections: nextCols
+    });
+    if (galleryFilter === colId) {
+      setGalleryFilter('all');
+    }
+  };
+
   const toggleEquipBadge = (badgeId: string) => {
     const cur = profile.badges || ['pixel-master', 'animator-2d'];
     const next = cur.includes(badgeId)
@@ -281,6 +325,15 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
       if (galleryFilter === 'favorites' && !item.favorite) return false;
       if (galleryFilter === 'animated' && (item.frameCount || 1) < 2) return false;
       if (galleryFilter === 'scenes' && item.width < 64 && item.height < 64) return false;
+      if (
+        galleryFilter !== 'all' &&
+        galleryFilter !== 'favorites' &&
+        galleryFilter !== 'animated' &&
+        galleryFilter !== 'scenes'
+      ) {
+        const wCols = getWorkCollectionIds(profile, item);
+        if (!wCols.includes(galleryFilter)) return false;
+      }
       if (
         searchQuery.trim() &&
         !item.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
@@ -304,7 +357,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
       }
       return (b.updatedAt || '').localeCompare(a.updatedAt || '');
     });
-  }, [recentProjects, galleryFilter, searchQuery, sortBy]);
+  }, [recentProjects, galleryFilter, searchQuery, sortBy, profile]);
 
   const visibleSizePresets = useMemo(() => {
     if (sizeCategory === 'all') return ALL_CANVAS_SIZE_PRESETS;
@@ -316,11 +369,11 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
     [palettes, newPaletteId]
   );
 
-  // Build Hero Banner style & full-image artwork backdrop
   const hasCustomBannerImage = Boolean(
     profile.bannerSourceDataUrl || profile.bannerImageDataUrl
   );
   const activeBannerFitMode = profile.bannerFitMode || 'full';
+  const bannerHeightPx = Math.max(240, Math.min(500, profile.bannerHeightPx || 375));
 
   const heroBannerStyle = useMemo<React.CSSProperties>(() => {
     const c1 = profile.bannerColor || '#F59E0B';
@@ -328,7 +381,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
 
     if (hasCustomBannerImage) {
       return {
-        borderColor: c1
+        borderColor: c1,
+        minHeight: `${bannerHeightPx}px`
       };
     }
 
@@ -348,10 +402,11 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
 
     return {
       borderColor: c1,
+      minHeight: `${bannerHeightPx}px`,
       backgroundImage: bgImage,
       backgroundSize: bgSize
     };
-  }, [profile, hasCustomBannerImage]);
+  }, [profile, hasCustomBannerImage, bannerHeightPx]);
 
   const renderBannerArtworkBackdrop = () => {
     if (!hasCustomBannerImage) return null;
@@ -360,10 +415,10 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
       activeBannerFitMode === 'full'
         ? rawOriginal
         : profile.bannerImageDataUrl || rawOriginal;
-    const dim = (profile.bannerOverlayDim ?? 28) / 100;
-    const topAlpha = Math.max(0.04, Number((dim * 0.25).toFixed(2)));
-    const midAlpha = Math.max(0.18, Number((dim * 0.55).toFixed(2)));
-    const botAlpha = Math.min(0.88, Number((dim + 0.32).toFixed(2)));
+    const dim = (profile.bannerOverlayDim ?? 24) / 100;
+    const topAlpha = Math.max(0.02, Number((dim * 0.2).toFixed(2)));
+    const midAlpha = Math.max(0.12, Number((dim * 0.45).toFixed(2)));
+    const botAlpha = Math.min(0.88, Number((dim + 0.3).toFixed(2)));
 
     return (
       <div className="hub-banner-artwork-backdrop">
@@ -380,7 +435,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
         <div
           className="hub-banner-dim-overlay"
           style={{
-            backgroundImage: `linear-gradient(180deg, rgba(8, 10, 16, ${topAlpha}) 0%, rgba(8, 10, 16, ${midAlpha}) 58%, rgba(8, 10, 16, ${botAlpha}) 100%)`
+            backgroundImage: `linear-gradient(180deg, rgba(8, 10, 16, ${topAlpha}) 0%, rgba(8, 10, 16, ${midAlpha}) 62%, rgba(8, 10, 16, ${botAlpha}) 100%)`
           }}
         />
       </div>
@@ -426,7 +481,6 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
       }`}
       onClick={() => setOpenCardMenuId(null)}
     >
-      {/* CLEAN MODERN NAVIGATION SIDEBAR / TOP DECK */}
       <aside className="hub-nav-menu">
         <div
           className="hub-nav-profile-card"
@@ -453,9 +507,9 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
           >
             <span className="hub-nav-icon">🏠</span>
             <div className="hub-nav-text">
-              <strong>Mis Obras</strong>
+              <strong>Inicio y Colecciones</strong>
               <small>
-                {recentProjects.length} proyectos · {favCount} ♥
+                {recentProjects.length} proyectos · {collections.length} colecciones
               </small>
             </div>
           </button>
@@ -480,37 +534,25 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             <span className="hub-nav-icon">👑</span>
             <div className="hub-nav-text">
               <strong>Perfil y Decoraciones</strong>
-              <small>Avatar, banner, marcos, medallas y vitrina</small>
+              <small>Marcos, banner vertical, adornos y medallas</small>
             </div>
           </button>
 
           <button
             type="button"
-            className={`hub-nav-btn ${hubTab === 'customize' ? 'active' : ''}`}
-            onClick={() => setHubTab('customize')}
-          >
-            <span className="hub-nav-icon">👁</span>
-            <div className="hub-nav-text">
-              <strong>Interfaz y Visibilidad</strong>
-              <small>Qué ver en pantalla, adornos y 10 temas</small>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            className={`hub-nav-btn ${hubTab === 'updates' ? 'active' : ''} ${
+            className={`hub-nav-btn ${hubTab === 'system' ? 'active' : ''} ${
               effectiveUpdate?.available ? 'has-update-glow' : ''
             }`}
-            onClick={() => setHubTab('updates')}
+            onClick={() => setHubTab('system')}
           >
-            <span className="hub-nav-icon">⬆</span>
+            <span className="hub-nav-icon">🎨</span>
             <div className="hub-nav-text">
               <strong>
                 {effectiveUpdate?.available
-                  ? `¡Actualizar a v${effectiveUpdate.latestVersion}!`
-                  : 'Actualizaciones'}
+                  ? `Interfaz y Update (v${effectiveUpdate.latestVersion})`
+                  : 'Interfaz y Sistema'}
               </strong>
-              <small>Versión v{version} · GitHub Releases</small>
+              <small>Qué Ver, 10 Temas y Actualizador v{version}</small>
             </div>
           </button>
         </nav>
@@ -522,7 +564,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             onClick={onResumeActiveProject}
             title={`Abrir el editor con "${activeProject.name}"`}
           >
-            🎨 Continuar Lienzo ({activeProject.width}×{activeProject.height})
+            🎨 Ir al Lienzo ({activeProject.width}×{activeProject.height})
           </button>
 
           <div className="hub-nav-quick-io">
@@ -536,20 +578,14 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
         </div>
       </aside>
 
-      {/* MAIN CONTENT STAGE */}
       <div className="hub-content-stage">
-        {/* ====================================================================
-            TAB 1: HOME & WORKS GALLERY (CLEAN, UNCLUTTERED, SHOWCASE BANNER)
-            ==================================================================== */}
         {hubTab === 'gallery' && (
           <>
-            {/* CLEAN HERO BANNER (Shows 100% full banner artwork + ambient blur!) */}
             {visibleSections.showHeroBanner && (
               <section className="hub-hero-banner-v3" style={heroBannerStyle}>
                 {renderBannerArtworkBackdrop()}
                 <BannerAmbientParticles effect={profile.bannerParticleEffect} />
 
-                {/* Top row: subtle greeting + 1-click Full Image toggle + Banner/Profile buttons */}
                 <div className="hub-hero-top-bar" style={{ position: 'relative', zIndex: 3 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <span className="hub-greeting-pill">
@@ -574,11 +610,26 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                               bannerFitMode: activeBannerFitMode === 'full' ? 'cover' : 'full'
                             })
                           }
-                          title="Alternar entre ver tu imagen de banner 100% completa de arriba a abajo o en modo recorte panorámico"
+                          title="Alternar entre ver tu imagen de banner 100% completa de arriba a abajo o en modo cubierta"
                         >
                           {activeBannerFitMode === 'full'
-                            ? '🖼 Viendo Imagen Completa'
-                            : '↔ Viendo Recorte Panorámico'}
+                            ? '🖼 Imagen Completa'
+                            : '↔ Cubierta'}
+                        </button>
+                        <button
+                          type="button"
+                          className="hero-glass-btn"
+                          onClick={() => {
+                            const nextH =
+                              bannerHeightPx < 340 ? 375 : bannerHeightPx < 420 ? 440 : 280;
+                            onUpdateProfile({
+                              ...profile,
+                              bannerHeightPx: nextH
+                            });
+                          }}
+                          title="Cambiar la altura vertical del banner (Compacto / Vertical Alto / Mural)"
+                        >
+                          ↕ Alto: {bannerHeightPx}px
                         </button>
                         <button
                           type="button"
@@ -590,9 +641,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                                 profile.bannerSourceDataUrl || profile.bannerImageDataUrl || ''
                             })
                           }
-                          title="Reajustar encuadre de tu imagen de banner"
                         >
-                          ✂ Encuadrar Banner
+                          ✂ Encuadrar
                         </button>
                       </>
                     )}
@@ -600,14 +650,12 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                       type="button"
                       className="hero-glass-btn"
                       onClick={() => setHubTab('artist')}
-                      title="Personalizar tu avatar, banner, marcos, medallas y vitrina"
                     >
                       👑 Decorar Perfil
                     </button>
                   </div>
                 </div>
 
-                {/* Bottom-aligned identity row over smooth dark contrast scrim */}
                 <div className="hub-hero-bottom-scrim">
                   <div className="hub-hero-identity">
                     <div
@@ -625,8 +673,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                       }}
                       title="Clic para recortar o cambiar tu Imagen de Perfil"
                     >
-                      <PixelAvatarBadge profile={profile} size={88} />
-                      <span className="hero-avatar-hover-pill">✂ Recortar</span>
+                      <PixelAvatarBadge profile={profile} size={92} />
+                      <span className="hero-avatar-hover-pill">✂ Encuadrar</span>
                     </div>
 
                     <div className="hub-hero-info">
@@ -652,7 +700,6 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                       )}
                       <p className="hub-bio-line hero-shadow-text">{profile.bio}</p>
 
-                      {/* EQUIPPED COLLECTIBLE MEDALS */}
                       {equippedBadgesList.length > 0 && (
                         <div className="profile-equipped-badges-row">
                           {equippedBadgesList.map((b) => (
@@ -688,19 +735,18 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               </section>
             )}
 
-            {/* COMPACT BAR BELOW BANNER: ACTIVE WORK RESUME + STATS (Never covers up the Banner!) */}
             {(visibleSections.showContinueCard || visibleSections.showStatsRow) && (
               <div className="hub-subbanner-bar">
                 {visibleSections.showContinueCard && (
                   <div className="hub-continue-compact-strip" onClick={onResumeActiveProject}>
-                    <div className="continue-mini-thumb">
+                    <div className="continue-thumb-mini">
                       {currentSpriteDataUrl ? (
                         <img src={currentSpriteDataUrl} alt={activeProject.name} />
                       ) : (
                         <span>❖</span>
                       )}
                     </div>
-                    <div className="continue-mini-text">
+                    <div className="continue-compact-meta">
                       <span className="continue-eyebrow">EN LIENZO ACTIVO</span>
                       <strong>
                         {activeProject.name} ({activeProject.width}×{activeProject.height} px)
@@ -714,29 +760,150 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
 
                 {visibleSections.showStatsRow && (
                   <div className="hub-stats-inline-pills">
-                    <span className="hero-stat-pill">
+                    <span className="stat-inline-pill">
                       🎨 <strong>{recentProjects.length}</strong> Obras
                     </span>
-                    <span className="hero-stat-pill fav">
+                    <span className="stat-inline-pill fav">
                       ♥ <strong>{favCount}</strong> Favoritos
                     </span>
-                    <span className="hero-stat-pill">
-                      🎞 <strong>{totalFrames}</strong> Frames
+                    <span className="stat-inline-pill">
+                      🗂 <strong>{collections.length}</strong> Colecciones
                     </span>
-                    <span className="hero-stat-pill">
-                      🗂 <strong>{totalLayers}</strong> Capas
+                    <span className="stat-inline-pill">
+                      🎞 <strong>{totalFrames}</strong> Frames
                     </span>
                   </div>
                 )}
               </div>
             )}
 
-            {/* FEATURED SHOWCASE WORKS (IF USER PINNED ANY WORKS TO THEIR PROFILE) */}
-            {featuredWorks.length > 0 && (
+            {visibleSections.showCollectionsBar !== false && (
+              <section className="hub-collections-section">
+                <div className="hub-collections-header">
+                  <div>
+                    <strong>🗂 Colecciones de Sprites</strong>
+                    <small>Organiza tus personajes, jefes, escenarios e iconos por carpetas temáticas</small>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                    {showNewCollectionForm ? (
+                      <div className="inline-new-collection-form">
+                        <select
+                          value={newColIcon}
+                          onChange={(e) => setNewColIcon(e.target.value)}
+                          className="subtool-select"
+                        >
+                          {['⚔', '🐉', '🏯', '💎', '🚀', '🌸', '🔥', '👑', '🎮', '🧪'].map((ic) => (
+                            <option key={ic} value={ic}>
+                              {ic}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          placeholder="Nombre de colección..."
+                          value={newColName}
+                          onChange={(e) => setNewColName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleCreateCollection();
+                          }}
+                        />
+                        <input
+                          type="color"
+                          value={newColColor}
+                          onChange={(e) => setNewColColor(e.target.value)}
+                        />
+                        <button type="button" className="btn-primary" onClick={handleCreateCollection}>
+                          Guardar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => setShowNewCollectionForm(false)}
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => setShowNewCollectionForm(true)}
+                      >
+                        ＋ Nueva Colección
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="collections-shelf-grid">
+                  {collections.map((col) => {
+                    const colWorks = recentProjects.filter((w) =>
+                      getWorkCollectionIds(profile, w).includes(col.id)
+                    );
+                    const isSelected = galleryFilter === col.id;
+                    return (
+                      <div
+                        key={col.id}
+                        className={`collection-shelf-card ${isSelected ? 'active' : ''}`}
+                        style={{
+                          borderColor: isSelected ? col.color : `${col.color}55`
+                        }}
+                        onClick={() =>
+                          setGalleryFilter(isSelected ? 'all' : col.id)
+                        }
+                      >
+                        <div className="collection-shelf-header">
+                          <span
+                            className="collection-shelf-icon"
+                            style={{ backgroundColor: `${col.color}22`, color: col.color }}
+                          >
+                            {col.icon}
+                          </span>
+                          <div className="collection-shelf-meta">
+                            <strong>{col.name}</strong>
+                            <small>{colWorks.length} {colWorks.length === 1 ? 'obra' : 'obras'}</small>
+                          </div>
+                          {collections.length > 1 && !col.id.startsWith('col-') && (
+                            <button
+                              type="button"
+                              className="btn-icon-tiny"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteCollection(col.id);
+                              }}
+                              title="Eliminar colección"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                        <div className="collection-shelf-mini-thumbs">
+                          {colWorks.slice(0, 4).map((cw) =>
+                            cw.previewPngBase64 ? (
+                              <img
+                                key={cw.id}
+                                src={`data:image/png;base64,${cw.previewPngBase64}`}
+                                alt={cw.name}
+                                title={cw.name}
+                              />
+                            ) : null
+                          )}
+                          {colWorks.length === 0 && (
+                            <span className="collection-empty-tag">Sin sprites asignados</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {visibleSections.showFeaturedVitrina !== false && featuredWorks.length > 0 && (
               <section className="hub-featured-vitrina">
                 <div className="vitrina-header">
-                  <span>⭐ Vitrina de Obras Destacadas del Artista</span>
-                  <small>Puedes fijar hasta 3 obras estrella desde el menú ⋯ de cada tarjeta</small>
+                  <strong>⭐ Vitrina de Obras Destacadas</strong>
+                  <small>Fija hasta 3 obras estrella desde el menú ⋯ de cualquier tarjeta</small>
                 </div>
                 <div className="vitrina-grid">
                   {featuredWorks.map((fw) => (
@@ -754,12 +921,12 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         ) : (
                           <span>❖</span>
                         )}
-                        <span className="vitrina-star-badge">⭐ Destacada</span>
+                        <span className="vitrina-star-badge">⭐</span>
                       </div>
                       <div className="vitrina-star-meta">
                         <strong>{fw.name}</strong>
                         <small>
-                          {fw.width}×{fw.height} px · {fw.frameCount} frames · {fw.layerCount} capas
+                          {fw.width}×{fw.height} px · {fw.frameCount}f · {fw.layerCount} capas
                         </small>
                       </div>
                     </div>
@@ -768,7 +935,6 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               </section>
             )}
 
-            {/* OPTIONAL QUICK FORMAT STRIP (Only shown if enabled in Visibility Settings) */}
             {visibleSections.showQuickFormatStrip && (
               <div className="hub-quick-format-strip">
                 <div className="quick-strip-title">
@@ -779,9 +945,9 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                     { label: '16×16 Icono', w: 16, h: 16 },
                     { label: '32×32 Sprite', w: 32, h: 32 },
                     { label: '48×48 Héroe', w: 48, h: 48 },
-                    { label: '64×64 Jefe/Dragón', w: 64, h: 64 },
+                    { label: '64×64 Jefe', w: 64, h: 64 },
                     { label: '128×80 Escena', w: 128, h: 80 },
-                    { label: '320×180 Escena HD', w: 320, h: 180 }
+                    { label: '320×180 HD', w: 320, h: 180 }
                   ].map((preset) => (
                     <button
                       key={preset.label}
@@ -805,7 +971,6 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               </div>
             )}
 
-            {/* WORKS GALLERY CONTROLS & CLEAN CARDS */}
             <section className="hub-gallery-showcase-section">
               <div className="hub-gallery-toolbar-v2">
                 <div className="segmented-group">
@@ -842,7 +1007,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 <input
                   type="text"
                   className="gallery-search-input"
-                  placeholder="🔍 Buscar obra por nombre..."
+                  placeholder="🔍 Buscar sprite u obra..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -870,8 +1035,9 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               {filteredWorks.length === 0 ? (
                 <div className="empty-gallery-box">
                   <p>
-                    No se encontraron obras con este filtro. Pulsa{' '}
-                    <strong>&ldquo;＋ Nuevo Lienzo&rdquo;</strong> para empezar un nuevo proyecto.
+                    {recentProjects.length === 0
+                      ? 'Tu estudio está limpio y listo para crear. Pulsa "＋ Nuevo Lienzo" para comenzar tu primer sprite o escena pixel art.'
+                      : 'No hay obras en esta colección o filtro. Elige "Todos" o añade un sprite a esta colección desde su menú ⋯.'}
                   </p>
                 </div>
               ) : (
@@ -880,6 +1046,9 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                     const cardKey = work.id + work.filePath;
                     const isFeatured = (profile.featuredWorkIds || []).includes(work.id);
                     const isMenuOpen = openCardMenuId === cardKey;
+                    const workCols = collections.filter((c) =>
+                      getWorkCollectionIds(profile, work).includes(c.id)
+                    );
 
                     return (
                       <div
@@ -910,7 +1079,6 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                               e.stopPropagation();
                               onToggleFavorite(work.id || work.filePath);
                             }}
-                            title={work.favorite ? 'Quitar de Favoritos' : 'Añadir a Favoritos (♥)'}
                           >
                             {work.favorite ? '♥' : '♡'}
                           </button>
@@ -934,97 +1102,133 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                               {work.name}
                             </strong>
                           </div>
-                          <small className="hub-work-submeta">
-                            {work.layerCount || 1} {(work.layerCount || 1) === 1 ? 'capa' : 'capas'} ·{' '}
-                            {work.frameCount || 1}{' '}
-                            {(work.frameCount || 1) === 1 ? 'frame' : 'frames'}
-                          </small>
 
-                          {/* CLEAN ACTION ROW: Primary Open Button + Compact "⋯" Dropdown Menu */}
-                          <div className="hub-work-actions" style={{ position: 'relative' }}>
+                          <div className="card-collections-badges-row">
+                            {workCols.map((wc) => (
+                              <span
+                                key={wc.id}
+                                className="card-col-tag"
+                                style={{ borderColor: `${wc.color}66`, color: wc.color }}
+                                onClick={() => setGalleryFilter(wc.id)}
+                              >
+                                {wc.icon} {wc.name}
+                              </span>
+                            ))}
+                            <small className="hub-work-submeta">
+                              {work.layerCount || 1}c · {work.frameCount || 1}f
+                            </small>
+                          </div>
+
+                          <div className="hub-work-actions-clean">
                             <button
                               type="button"
                               className="btn-primary work-open-btn"
+                              style={{ flex: 1 }}
                               onClick={() => onOpenWork(work.filePath)}
                             >
                               Abrir en Editor
                             </button>
 
-                            <button
-                              type="button"
-                              className="btn-mini card-more-menu-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenCardMenuId(isMenuOpen ? null : cardKey);
-                              }}
-                              title="Más opciones para esta obra"
-                            >
-                              ⋯
-                            </button>
-
-                            {isMenuOpen && (
-                              <div
-                                className="card-floating-dropdown"
-                                onClick={(e) => e.stopPropagation()}
+                            <div className="card-more-menu-wrap">
+                              <button
+                                type="button"
+                                className="card-more-menu-btn"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOpenCardMenuId(isMenuOpen ? null : cardKey);
+                                }}
+                                title="Colecciones y opciones de esta obra"
                               >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    toggleFeaturedWork(work.id);
-                                    setOpenCardMenuId(null);
-                                  }}
+                                ⋯
+                              </button>
+
+                              {isMenuOpen && (
+                                <div
+                                  className="card-floating-dropdown"
+                                  onClick={(e) => e.stopPropagation()}
                                 >
-                                  ⭐ {isFeatured ? 'Quitar de Vitrina Destacada' : 'Fijar en Vitrina del Perfil'}
-                                </button>
-                                {work.previewPngBase64 && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setCropperModal({
-                                          mode: 'avatar',
-                                          sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
-                                        });
-                                        setOpenCardMenuId(null);
-                                      }}
-                                    >
-                                      ✂ Usar como Imagen de Perfil...
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setCropperModal({
-                                          mode: 'banner',
-                                          sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
-                                        });
-                                        setOpenCardMenuId(null);
-                                      }}
-                                    >
-                                      🖼 Usar como Imagen de Banner...
-                                    </button>
-                                  </>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    onToggleFavorite(work.id || work.filePath);
-                                    setOpenCardMenuId(null);
-                                  }}
-                                >
-                                  ♥ {work.favorite ? 'Quitar de Favoritos' : 'Marcar como Favorito'}
-                                </button>
-                                <button
-                                  type="button"
-                                  className="danger-item"
-                                  onClick={() => {
-                                    onDeleteWork(work.id || work.filePath);
-                                    setOpenCardMenuId(null);
-                                  }}
-                                >
-                                  🗑 Quitar de la Galería
-                                </button>
-                              </div>
-                            )}
+                                  <small className="dropdown-section-label">
+                                    🗂 Asignar a Colección:
+                                  </small>
+                                  {collections.map((col) => {
+                                    const inCol = getWorkCollectionIds(profile, work).includes(
+                                      col.id
+                                    );
+                                    return (
+                                      <button
+                                        key={col.id}
+                                        type="button"
+                                        onClick={() =>
+                                          onUpdateProfile(
+                                            toggleWorkInCollection(profile, work, col.id)
+                                          )
+                                        }
+                                      >
+                                        {inCol ? '✓ ' : '   '}
+                                        {col.icon} {col.name}
+                                      </button>
+                                    );
+                                  })}
+                                  <div className="dropdown-sep" />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      toggleFeaturedWork(work.id);
+                                      setOpenCardMenuId(null);
+                                    }}
+                                  >
+                                    ⭐ {isFeatured ? 'Quitar de Vitrina' : 'Fijar en Vitrina'}
+                                  </button>
+                                  {work.previewPngBase64 && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setCropperModal({
+                                            mode: 'avatar',
+                                            sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
+                                          });
+                                          setOpenCardMenuId(null);
+                                        }}
+                                      >
+                                        ✂ Usar como Avatar...
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setCropperModal({
+                                            mode: 'banner',
+                                            sourceDataUrl: `data:image/png;base64,${work.previewPngBase64}`
+                                          });
+                                          setOpenCardMenuId(null);
+                                        }}
+                                      >
+                                        🖼 Usar como Banner...
+                                      </button>
+                                    </>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onToggleFavorite(work.id || work.filePath);
+                                      setOpenCardMenuId(null);
+                                    }}
+                                  >
+                                    ♥ {work.favorite ? 'Quitar Favorito' : 'Marcar Favorito'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="danger-item"
+                                    onClick={() => {
+                                      onDeleteWork(work.id || work.filePath);
+                                      setOpenCardMenuId(null);
+                                    }}
+                                  >
+                                    🗑 Eliminar de Galería
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1036,93 +1240,76 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
           </>
         )}
 
-        {/* ====================================================================
-            TAB 2: CREATE NEW CANVAS STUDIO
-            ==================================================================== */}
         {hubTab === 'create' && (
           <section className="hub-panel-card">
             <div className="hub-section-header">
               <div>
-                <h2>✨ Estudio de Formatos: Crear Nuevo Sprite o Escena Pixel Art</h2>
+                <h2>✨ Crear Nuevo Sprite o Escena Pixel Art</h2>
                 <small>
                   Elige entre {ALL_CANVAS_SIZE_PRESETS.length} formatos optimizados o define dimensiones personalizadas hasta 1024×1024 px.
                 </small>
               </div>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() =>
-                  onCreateQuickProject({
-                    name: newName.trim() || 'Nuevo Proyecto',
-                    width: newWidth,
-                    height: newHeight,
-                    paletteId: newPaletteId,
-                    backgroundColor: newBgType === 'transparent' ? 'transparent' : newBgColor,
-                    template: 'blank'
-                  })
-                }
-              >
-                🚀 Crear y Abrir en el Editor ({newWidth}×{newHeight} px)
-              </button>
+              <div className="hub-header-btns">
+                <button type="button" className="btn-secondary" onClick={onOpenFileFromDisk}>
+                  <ActionSvg name="open" size={13} /> Abrir .tesela
+                </button>
+                <button type="button" className="btn-secondary" onClick={onImportPngFromDisk}>
+                  <ActionSvg name="importImg" size={13} /> Importar PNG
+                </button>
+              </div>
             </div>
 
             <div className="hub-create-split">
               <div className="hub-create-left">
-                <div className="hub-cat-pills" style={{ marginBottom: '10px' }}>
-                  <button
-                    type="button"
-                    className={`hub-cat-pill ${sizeCategory === 'all' ? 'active' : ''}`}
-                    onClick={() => setSizeCategory('all')}
-                  >
-                    Todos ({ALL_CANVAS_SIZE_PRESETS.length})
-                  </button>
-                  <button
-                    type="button"
-                    className={`hub-cat-pill ${sizeCategory === 'micro' ? 'active' : ''}`}
-                    onClick={() => setSizeCategory('micro')}
-                  >
-                    Micro / Iconos
-                  </button>
-                  <button
-                    type="button"
-                    className={`hub-cat-pill ${sizeCategory === 'sprite' ? 'active' : ''}`}
-                    onClick={() => setSizeCategory('sprite')}
-                  >
-                    Sprites Personajes
-                  </button>
-                  <button
-                    type="button"
-                    className={`hub-cat-pill ${sizeCategory === 'tile' ? 'active' : ''}`}
-                    onClick={() => setSizeCategory('tile')}
-                  >
-                    Tiles & Isométrico
-                  </button>
-                  <button
-                    type="button"
-                    className={`hub-cat-pill ${sizeCategory === 'pixelart' ? 'active' : ''}`}
-                    onClick={() => setSizeCategory('pixelart')}
-                  >
-                    Escenas & Pixel Art HD
-                  </button>
+                <div className="hub-cat-pills">
+                  {(
+                    [
+                      ['all', 'Todos (22)'],
+                      ['micro', 'Micro / Iconos'],
+                      ['sprite', 'Sprites Personajes'],
+                      ['tile', 'Tilesets / Iso'],
+                      ['pixelart', 'Escenas / Gran Formato']
+                    ] as const
+                  ).map(([catId, label]) => (
+                    <button
+                      key={catId}
+                      type="button"
+                      className={`hub-cat-pill ${sizeCategory === catId ? 'active' : ''}`}
+                      onClick={() => setSizeCategory(catId)}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
 
                 <div className="hub-size-presets-grid-large">
-                  {visibleSizePresets.map((p) => (
-                    <button
-                      key={`${p.label}-${p.w}x${p.h}`}
-                      type="button"
-                      className={`hub-size-chip ${
-                        newWidth === p.w && newHeight === p.h ? 'active' : ''
-                      }`}
-                      onClick={() => {
-                        setNewWidth(p.w);
-                        setNewHeight(p.h);
-                      }}
-                    >
-                      <strong>{p.label}</strong>
-                      <small>{p.subtitle}</small>
-                    </button>
-                  ))}
+                  {visibleSizePresets.map((preset) => {
+                    const isSelected = newWidth === preset.w && newHeight === preset.h;
+                    return (
+                      <button
+                        key={`${preset.category}-${preset.label}`}
+                        type="button"
+                        className={`hub-size-chip ${isSelected ? 'active' : ''}`}
+                        onClick={() => {
+                          setNewWidth(preset.w);
+                          setNewHeight(preset.h);
+                        }}
+                        onDoubleClick={() =>
+                          onCreateQuickProject({
+                            name: newName.trim() || `Lienzo ${preset.w}x${preset.h}`,
+                            width: preset.w,
+                            height: preset.h,
+                            paletteId: newPaletteId,
+                            backgroundColor: newBgType === 'transparent' ? 'transparent' : newBgColor,
+                            template: 'blank'
+                          })
+                        }
+                      >
+                        <strong>{preset.label}</strong>
+                        <small>{preset.subtitle}</small>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1131,20 +1318,14 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   <div
                     className="aspect-ratio-box"
                     style={{
-                      width: `${Math.max(
-                        38,
-                        Math.min(180, Math.round((newWidth / Math.max(newWidth, newHeight)) * 165))
-                      )}px`,
-                      height: `${Math.max(
-                        38,
-                        Math.min(140, Math.round((newHeight / Math.max(newWidth, newHeight)) * 135))
-                      )}px`
+                      width: `${Math.max(38, Math.min(130, Math.round((newWidth / Math.max(newWidth, newHeight)) * 124)))}px`,
+                      height: `${Math.max(38, Math.min(130, Math.round((newHeight / Math.max(newWidth, newHeight)) * 124)))}px`
                     }}
                   >
                     <strong>
-                      {newWidth} × {newHeight}
+                      {newWidth}×{newHeight}
                     </strong>
-                    <small>{(newWidth * newHeight).toLocaleString()} px</small>
+                    <small>px</small>
                   </div>
                 </div>
 
@@ -1154,7 +1335,6 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                     type="text"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    placeholder="Ej. Heroe_Cyberpunk o Escenario_Bosque"
                   />
                 </div>
 
@@ -1191,7 +1371,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                           setNewWidth(newHeight);
                           setNewHeight(newWidth);
                         }}
-                        title="Intercambiar orientación Horizontal ↔ Vertical"
+                        title="Invertir Horizontal ↔ Vertical"
                       >
                         ⇄
                       </button>
@@ -1264,16 +1444,13 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
           </section>
         )}
 
-        {/* ====================================================================
-            TAB 3: RICH ARTIST PROFILE & DECORATIONS STUDIO (PERFIL Y DECORACIONES)
-            ==================================================================== */}
         {hubTab === 'artist' && (
           <section className="hub-panel-card">
             <div className="hub-section-header">
               <div>
-                <h2>👑 Estudio de Perfil, Marcos Decorativos, Banner, Medallas y Vitrina</h2>
+                <h2>👑 Estudio de Perfil, Marcos Personalizables, Banner Vertical y Medallas</h2>
                 <small>
-                  Personaliza al máximo tu identidad artística con marcos animados, partículas sobre tu banner, 12 medallas coleccionables, nivel XP y vitrina de obras estrella.
+                  Personaliza las 7 formas geométricas del marco, 12 efectos animados, 10 adornos superiores, grosor, resplandor, altura vertical del banner y 12 medallas.
                 </small>
               </div>
               <button
@@ -1285,7 +1462,6 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               </button>
             </div>
 
-            {/* LIVE PREVIEW OF THE FULL DECORATED PROFILE BANNER */}
             <div className="hub-hero-banner-v3" style={{ ...heroBannerStyle, marginBottom: '12px' }}>
               {renderBannerArtworkBackdrop()}
               <BannerAmbientParticles effect={profile.bannerParticleEffect} />
@@ -1305,13 +1481,12 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                     className="xp-progress-fill"
                     style={{ width: `${xpInfo.progressPct}%` }}
                   />
-                  <span>{xpInfo.xpInCurrentLevel} / 500 XP próx. nivel</span>
                 </div>
               </div>
 
               <div className="hub-hero-bottom-scrim">
                 <div className="hub-hero-identity">
-                  <PixelAvatarBadge profile={profile} size={90} />
+                  <PixelAvatarBadge profile={profile} size={92} />
                   <div className="hub-hero-info">
                     <div className="hub-artist-title-row">
                       <h1 className="hero-shadow-title">{profile.displayName || 'Artista Pixel'}</h1>
@@ -1346,9 +1521,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             </div>
 
             <div className="form-grid-2">
-              {/* 1. AVATAR CROPPER & ANIMATED FRAME DECORATIONS */}
               <div className="fx-section">
-                <h4>1. Imagen de Perfil, Recorte y Marcos Decorativos</h4>
+                <h4>1. Marco de Avatar: 7 Formas, 12 Efectos, 10 Adornos y Calibre</h4>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
                   <button
                     type="button"
@@ -1370,7 +1544,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         })
                       }
                     >
-                      ✂ Reajustar Qué Parte Mostrar
+                      ✂ Reencuadrar Avatar (Con Tope)
                     </button>
                   )}
 
@@ -1391,13 +1565,36 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 </div>
 
                 <div className="form-row">
-                  <label>Decoración Animada del Marco de Perfil (7 Estilos)</label>
-                  <div className="avatar-fx-selector-grid">
+                  <label>Forma Geométrica del Marco (7 Formas)</label>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                    {AVATAR_SHAPE_OPTIONS.map((sh) => (
+                      <button
+                        key={sh.id}
+                        type="button"
+                        className={`subtool-chip ${
+                          (profile.avatarShape || 'circle') === sh.id ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            avatarShape: sh.id
+                          })
+                        }
+                      >
+                        {sh.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-row" style={{ marginTop: '8px' }}>
+                  <label>Efecto Especial Animado del Marco (12 Estilos)</label>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                     {AVATAR_FRAME_EFFECTS.map((fx) => (
                       <button
                         key={fx.id}
                         type="button"
-                        className={`preset-chip ${
+                        className={`subtool-chip ${
                           (profile.avatarFrameEffect || 'none') === fx.id ? 'active' : ''
                         }`}
                         onClick={() =>
@@ -1408,36 +1605,78 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                         }
                         title={fx.desc}
                       >
-                        <strong>{fx.label}</strong>
+                        {fx.label}
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div className="form-row" style={{ marginTop: '8px' }}>
-                  <label>Geometría del Marco de Perfil</label>
-                  <div className="segmented-group">
-                    <button
-                      type="button"
-                      className={(profile.avatarShape || 'circle') === 'circle' ? 'active' : ''}
-                      onClick={() => onUpdateProfile({ ...profile, avatarShape: 'circle' })}
-                    >
-                      ● Círculo
-                    </button>
-                    <button
-                      type="button"
-                      className={profile.avatarShape === 'rounded' ? 'active' : ''}
-                      onClick={() => onUpdateProfile({ ...profile, avatarShape: 'rounded' })}
-                    >
-                      ▢ Cuadrado Suave
-                    </button>
-                    <button
-                      type="button"
-                      className={profile.avatarShape === 'diamond' ? 'active' : ''}
-                      onClick={() => onUpdateProfile({ ...profile, avatarShape: 'diamond' })}
-                    >
-                      ❖ Diamante
-                    </button>
+                  <label>Adorno / Insignia Superior del Marco (10 Adornos)</label>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                    {AVATAR_CORNER_ORNAMENTS.map((orn) => (
+                      <button
+                        key={orn.id}
+                        type="button"
+                        className={`subtool-chip ${
+                          (profile.avatarCornerOrnament || 'none') === orn.id ? 'active' : ''
+                        }`}
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            avatarCornerOrnament: orn.id
+                          })
+                        }
+                      >
+                        {orn.icon} {orn.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="hub-editor-grid-3" style={{ marginTop: '10px' }}>
+                  <div className="form-row">
+                    <label>Grosor Borde ({profile.avatarBorderWidth ?? 3} px)</label>
+                    <input
+                      type="range"
+                      min={1}
+                      max={6}
+                      value={profile.avatarBorderWidth ?? 3}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          avatarBorderWidth: Number(e.target.value)
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="form-row">
+                    <label>Intensidad Halo ({profile.avatarGlowIntensity ?? 65}%)</label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={profile.avatarGlowIntensity ?? 65}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          avatarGlowIntensity: Number(e.target.value)
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="form-row">
+                    <label>Color del Marco</label>
+                    <input
+                      type="color"
+                      value={profile.avatarFrameColor || profile.bannerColor || '#F59E0B'}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          avatarFrameColor: e.target.value
+                        })
+                      }
+                    />
                   </div>
                 </div>
 
@@ -1477,19 +1716,18 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 </div>
               </div>
 
-              {/* 2. BANNER IMAGE, AMBIENT BLUR CROP & PARTICLE EFFECTS */}
               <div className="fx-section">
-                <h4>2. Banner de Portada, Encuadre Panorámico y Partículas</h4>
+                <h4>2. Banner Vertical, Imagen Completa y Partículas</h4>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
                   <button
                     type="button"
                     className="btn-primary"
                     onClick={openBannerCropperFromPc}
                   >
-                    🖼 Subir Imagen de Banner y Encuadrar...
+                    🖼 Subir Imagen de Banner...
                   </button>
 
-                  {(profile.bannerSourceDataUrl || profile.bannerImageDataUrl) && (
+                  {hasCustomBannerImage && (
                     <>
                       <button
                         type="button"
@@ -1502,7 +1740,21 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                           })
                         }
                       >
-                        ✂ Ajustar Encuadre del Banner
+                        ✂ Encuadrar Banner
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() =>
+                          onUpdateProfile({
+                            ...profile,
+                            bannerFitMode: activeBannerFitMode === 'full' ? 'cover' : 'full'
+                          })
+                        }
+                      >
+                        {activeBannerFitMode === 'full'
+                          ? '🖼 Modo: Imagen Completa'
+                          : '↔ Modo: Cubierta'}
                       </button>
                       <button
                         type="button"
@@ -1515,20 +1767,63 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                           })
                         }
                       >
-                        ✕ Quitar Imagen
+                        ✕ Quitar
                       </button>
                     </>
                   )}
                 </div>
 
                 <div className="form-row">
+                  <label>
+                    Altura Vertical del Banner ({bannerHeightPx} px · Más alto para ilustraciones verticales)
+                  </label>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <input
+                      type="range"
+                      min={240}
+                      max={480}
+                      step={10}
+                      value={bannerHeightPx}
+                      style={{ flex: 1 }}
+                      onChange={(e) =>
+                        onUpdateProfile({
+                          ...profile,
+                          bannerHeightPx: Number(e.target.value)
+                        })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="subtool-chip"
+                      onClick={() => onUpdateProfile({ ...profile, bannerHeightPx: 270 })}
+                    >
+                      270px
+                    </button>
+                    <button
+                      type="button"
+                      className="subtool-chip"
+                      onClick={() => onUpdateProfile({ ...profile, bannerHeightPx: 375 })}
+                    >
+                      375px
+                    </button>
+                    <button
+                      type="button"
+                      className="subtool-chip"
+                      onClick={() => onUpdateProfile({ ...profile, bannerHeightPx: 450 })}
+                    >
+                      450px
+                    </button>
+                  </div>
+                </div>
+
+                <div className="form-row" style={{ marginTop: '8px' }}>
                   <label>Efecto Ambiental de Partículas sobre el Banner</label>
-                  <div className="preset-grid">
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                     {BANNER_PARTICLE_EFFECTS.map((pe) => (
                       <button
                         key={pe.id}
                         type="button"
-                        className={`preset-chip ${
+                        className={`subtool-chip ${
                           (profile.bannerParticleEffect || 'none') === pe.id ? 'active' : ''
                         }`}
                         onClick={() =>
@@ -1546,13 +1841,13 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
 
                 <div className="form-row" style={{ marginTop: '8px' }}>
                   <label>
-                    Velo de Contraste Inferior para Lectura Nítida ({profile.bannerOverlayDim ?? 38}%)
+                    Contraste Inferior para Texto sobre el Banner ({profile.bannerOverlayDim ?? 24}%)
                   </label>
                   <input
                     type="range"
                     min={0}
                     max={85}
-                    value={profile.bannerOverlayDim ?? 38}
+                    value={profile.bannerOverlayDim ?? 24}
                     onChange={(e) =>
                       onUpdateProfile({
                         ...profile,
@@ -1610,9 +1905,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               </div>
             </div>
 
-            {/* 3. COLLECTIBLE PROFILE MEDALS & BADGES */}
             <div className="fx-section" style={{ marginTop: '12px' }}>
-              <h4>3. Vitrina de Medallas e Insignias Coleccionables (Haz clic para equipar en tu portada)</h4>
+              <h4>3. Vitrina de Medallas e Insignias Coleccionables (12 Medallas Equipables)</h4>
               <div className="collectible-medals-grid">
                 {COLLECTIBLE_PROFILE_BADGES.map((badge) => {
                   const isEquipped = (
@@ -1626,18 +1920,15 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                       style={isEquipped ? { borderColor: badge.color } : undefined}
                       onClick={() => toggleEquipBadge(badge.id)}
                     >
-                      <span className="medal-icon">{badge.icon}</span>
-                      <div className="medal-info">
-                        <strong>{badge.title}</strong>
-                        <small>{isEquipped ? '✓ Equipada en Perfil' : 'Clic para equipar'}</small>
-                      </div>
+                      <span className="medal-card-icon">{badge.icon}</span>
+                      <span className="medal-card-label">{badge.title}</span>
+                      {isEquipped && <span className="medal-card-check">✓</span>}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* 4. IDENTITY, CREATIVE STATUS & FEATURED WORKS */}
             <div className="fx-section" style={{ marginTop: '12px' }}>
               <h4>4. Identidad Artística, Estado Creativo en Vivo y Ficha del Estudio</h4>
               <div className="hub-editor-grid-3">
@@ -1792,591 +2083,684 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
           </section>
         )}
 
-        {/* ====================================================================
-            TAB 4: INTERFACE VISIBILITY MANAGER, UI DECORATIONS & 10 THEMES
-            ==================================================================== */}
-        {hubTab === 'customize' && (
+        {hubTab === 'system' && (
           <section className="hub-panel-card">
             <div className="hub-section-header">
               <div>
-                <h2>👁 Configuración de Qué Ver en Pantalla, Decoraciones de Interfaz y Temas</h2>
+                <h2>🎨 Interfaz, Visibilidad (Qué Ver), Temas y Actualizador</h2>
                 <small>
-                  Activa o desactiva cada módulo del Lienzo y del Inicio para mantener una interfaz limpia y ordenada a tu gusto.
+                  Todo organizado en sub-pestañas limpias para configurar qué módulos ver, cambiar el tema o actualizar Tesela.
                 </small>
               </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={onOpenPreferencesModal}
-              >
-                ⚙ Opciones Avanzadas de Tablero y Autoguardado
-              </button>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div className="segmented-group">
+                  <button
+                    type="button"
+                    className={systemSubTab === 'visibility' ? 'active' : ''}
+                    onClick={() => setSystemSubTab('visibility')}
+                  >
+                    👁 Qué Ver en Pantalla
+                  </button>
+                  <button
+                    type="button"
+                    className={systemSubTab === 'themes' ? 'active' : ''}
+                    onClick={() => setSystemSubTab('themes')}
+                  >
+                    🎨 10 Temas y Decoraciones UI
+                  </button>
+                  <button
+                    type="button"
+                    className={systemSubTab === 'updates' ? 'active' : ''}
+                    onClick={() => setSystemSubTab('updates')}
+                  >
+                    ⬆ Actualizaciones (v{version})
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={onOpenPreferencesModal}
+                >
+                  ⚙ Tablero y Autoguardado
+                </button>
+              </div>
             </div>
 
-            <div className="form-grid-2">
-              {/* LEFT: WHAT TO SEE IN THE CANVAS EDITOR & STARTUP HUB */}
-              <div className="fx-section">
-                <h4>1. ¿Qué Elementos Quieres Ver al Abrir un Lienzo?</h4>
-                <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 0 }}>
-                  Todo lo que ocultes aquí seguirá siempre disponible en los menús desplegables superiores (<code>Imagen y Lienzo ▾</code>, <code>Efectos FX ▾</code>, <code>Vista ▾</code>):
-                </p>
-
-                <div style={{ display: 'flex', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="subtool-chip active"
-                    onClick={() =>
-                      updateEditorVis({
-                        showTopQuickActions: true,
-                        showSubtoolbar: true,
-                        showLayerQuickJump: true,
-                        showBrushControls: true,
-                        showInkAndDither: true,
-                        showSymmetryControls: false,
-                        showGridAndTiledControls: true,
-                        showPixelRulers: true,
-                        showCompositionGuides: false,
-                        showFloatingNavigator: false,
-                        showReferenceWindow: false,
-                        showBottomActionDock: true,
-                        showTelemetryPod: true,
-                        showSelectionPod: true,
-                        showNudgePod: false,
-                        showZoomPod: true
-                      })
-                    }
-                  >
-                    ✨ Interfaz Limpia (Recomendado)
-                  </button>
-                  <button
-                    type="button"
-                    className="subtool-chip"
-                    onClick={() =>
-                      updateEditorVis({
-                        showTopQuickActions: false,
-                        showSubtoolbar: false,
-                        showPixelRulers: false,
-                        showCompositionGuides: false,
-                        showFloatingNavigator: false,
-                        showReferenceWindow: false,
-                        showBottomActionDock: false
-                      })
-                    }
-                  >
-                    🧘 Modo Zen (Solo Lienzo)
-                  </button>
-                  <button
-                    type="button"
-                    className="subtool-chip"
-                    onClick={() =>
-                      updateEditorVis({
-                        showTopQuickActions: true,
-                        showSubtoolbar: true,
-                        showLayerQuickJump: true,
-                        showBrushControls: true,
-                        showInkAndDither: true,
-                        showSymmetryControls: true,
-                        showGridAndTiledControls: true,
-                        showPixelRulers: true,
-                        showCompositionGuides: true,
-                        showFloatingNavigator: true,
-                        showReferenceWindow: true,
-                        showBottomActionDock: true,
-                        showTelemetryPod: true,
-                        showSelectionPod: true,
-                        showNudgePod: true,
-                        showZoomPod: true
-                      })
-                    }
-                  >
-                    🎛 Mostrar Todos los Módulos
-                  </button>
-                </div>
-
-                <div className="visibility-checkbox-grid">
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showSubtoolbar}
-                      onChange={(e) => updateEditorVis({ showSubtoolbar: e.target.checked })}
-                    />
-                    Sub-barra contextual de herramienta activa
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showLayerQuickJump}
-                      onChange={(e) => updateEditorVis({ showLayerQuickJump: e.target.checked })}
-                    />
-                    Selector rápido de capa en sub-barra
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showBrushControls}
-                      onChange={(e) => updateEditorVis({ showBrushControls: e.target.checked })}
-                    />
-                    Selector de punta, grosor y Pixel-Perfect
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showInkAndDither}
-                      onChange={(e) => updateEditorVis({ showInkAndDither: e.target.checked })}
-                    />
-                    Selectores de Tinta y Matriz de Trama (Dither)
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showSymmetryControls}
-                      onChange={(e) => updateEditorVis({ showSymmetryControls: e.target.checked })}
-                    />
-                    Botones de Simetría (H / V / Radial) en sub-barra
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showPixelRulers}
-                      onChange={(e) => updateEditorVis({ showPixelRulers: e.target.checked })}
-                    />
-                    <strong>Reglas Graduadas de Píxeles (X / Y) en el Lienzo</strong>
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showCompositionGuides}
-                      onChange={(e) =>
-                        updateEditorVis({ showCompositionGuides: e.target.checked })
-                      }
-                    />
-                    <strong>Guías de Composición (Regla de Tercios / Centro)</strong>
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showReferenceWindow}
-                      onChange={(e) => updateEditorVis({ showReferenceWindow: e.target.checked })}
-                    />
-                    <strong>Ventana Flotante de Imagen de Referencia</strong>
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showBottomActionDock}
-                      onChange={(e) => updateEditorVis({ showBottomActionDock: e.target.checked })}
-                    />
-                    Barra inferior de telemetría, selección y zoom
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={editorVis.showNudgePod}
-                      onChange={(e) => updateEditorVis({ showNudgePod: e.target.checked })}
-                    />
-                    Botones de desplazamiento 1px en barra inferior
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={preferences.showToolLabels !== false}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          showToolLabels: e.target.checked
-                        })
-                      }
-                    />
-                    Nombres junto a los iconos de herramientas
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={preferences.showContextualTips !== false}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          showContextualTips: e.target.checked
-                        })
-                      }
-                    />
-                    Banner de ayuda rápida sobre el lienzo
-                  </label>
-                </div>
-
-                <h4 style={{ marginTop: '14px' }}>2. ¿Qué Ver en la Pantalla de Inicio?</h4>
-                <div className="visibility-checkbox-grid">
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={visibleSections.showHeroBanner}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubVisibleSections: {
-                            ...visibleSections,
-                            showHeroBanner: e.target.checked
-                          }
-                        })
-                      }
-                    />
-                    Portada Hero con Banner e Imagen de Perfil
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={visibleSections.showContinueCard}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubVisibleSections: {
-                            ...visibleSections,
-                            showContinueCard: e.target.checked
-                          }
-                        })
-                      }
-                    />
-                    Barra de &ldquo;Continuar Lienzo Activo&rdquo;
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={visibleSections.showStatsRow}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubVisibleSections: {
-                            ...visibleSections,
-                            showStatsRow: e.target.checked
-                          }
-                        })
-                      }
-                    />
-                    Píldoras de estadísticas (Obras, Favoritos, Frames)
-                  </label>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={visibleSections.showQuickFormatStrip}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubVisibleSections: {
-                            ...visibleSections,
-                            showQuickFormatStrip: e.target.checked
-                          }
-                        })
-                      }
-                    />
-                    Tira de tamaños rápidos sobre la galería
-                  </label>
-                </div>
-              </div>
-
-              {/* RIGHT: INTERFACE DECORATIONS, LAYOUT & 10 THEMES */}
-              <div className="fx-section">
-                <h4>3. Decoraciones Visuales de la Interfaz y del Menú</h4>
-                <div className="form-grid-2">
-                  <div className="form-row">
-                    <label>Decoración de Bordes y Paneles</label>
-                    <select
-                      value={preferences.uiBorderDecoration || 'clean'}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          uiBorderDecoration: e.target.value as UiBorderDecoration
-                        })
-                      }
-                    >
-                      <option value="clean">Limpio de Estudio (Estándar)</option>
-                      <option value="neon-glow">⚡ Resplandor Neón de Acento</option>
-                      <option value="gold-trim">👑 Fileteado Real Dorado</option>
-                      <option value="glass-crystal">💎 Cristal Esmerilado</option>
-                      <option value="pixel-corners">🕹 Biselado Arcade Retro</option>
-                    </select>
-                  </div>
-
-                  <div className="form-row">
-                    <label>Textura Ambiental de Fondo</label>
-                    <select
-                      value={preferences.uiBackdropPattern || 'nebula'}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          uiBackdropPattern: e.target.value as UiBackdropPattern
-                        })
-                      }
-                    >
-                      <option value="nebula">🌌 Brillo Nebulosa Suave</option>
-                      <option value="dots">⠿ Matriz de Micropuntos</option>
-                      <option value="grid">▦ Retícula Técnica Sutil</option>
-                      <option value="scanlines">📺 Scanlines Retro CRT</option>
-                      <option value="solid">⬛ Sólido Puro</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="form-grid-2" style={{ marginTop: '8px' }}>
-                  <div className="form-row">
-                    <label>Disposición del Menú Inicial</label>
-                    <select
-                      value={layoutStyle}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubLayoutStyle: e.target.value as WorkspacePreferences['hubLayoutStyle']
-                        })
-                      }
-                    >
-                      <option value="sidebar">Barra Lateral Moderna</option>
-                      <option value="topdeck">Cubierta Superior</option>
-                      <option value="minimal">Lateral Compacto</option>
-                    </select>
-                  </div>
-
-                  <div className="form-row">
-                    <label>Tamaño de Tarjetas de Obras</label>
-                    <select
-                      value={cardSize}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          hubCardSize: e.target.value as WorkspacePreferences['hubCardSize']
-                        })
-                      }
-                    >
-                      <option value="large">Vitrina Grande</option>
-                      <option value="medium">Mediano Equilibrado</option>
-                      <option value="compact">Compacto</option>
-                    </select>
-                  </div>
-                </div>
-
-                <h4 style={{ marginTop: '14px' }}>4. Temas del Estudio (10 Estilos) y Color</h4>
-                <div className="hub-theme-cards-grid">
-                  {STUDIO_THEME_CARDS.map((t) => (
+            {systemSubTab === 'visibility' && (
+              <div className="form-grid-2">
+                <div className="fx-section">
+                  <h4>1. ¿Qué Elementos Quieres Ver al Abrir un Lienzo?</h4>
+                  <div style={{ display: 'flex', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' }}>
                     <button
-                      key={t.id}
                       type="button"
-                      className={`hub-theme-card ${preferences.theme === t.id ? 'active' : ''}`}
+                      className="subtool-chip active"
                       onClick={() =>
                         onUpdatePreferences({
                           ...preferences,
-                          theme: t.id
-                        })
-                      }
-                    >
-                      <div className="theme-card-swatches">
-                        <span style={{ backgroundColor: t.bg }} />
-                        <span style={{ backgroundColor: t.panel }} />
-                        <span style={{ backgroundColor: t.accent }} />
-                      </div>
-                      <div className="theme-card-meta">
-                        <strong>{t.name}</strong>
-                        <small>{t.desc}</small>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="form-row" style={{ marginTop: '10px' }}>
-                  <label>Color de Acento Principal</label>
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {ACCENT_SWATCHES.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        className={`accent-swatch-btn ${
-                          (preferences.accentColor || '#F59E0B').toUpperCase() === hex
-                            ? 'active'
-                            : ''
-                        }`}
-                        style={{ backgroundColor: hex }}
-                        onClick={() =>
-                          onUpdatePreferences({
-                            ...preferences,
-                            accentColor: hex,
-                            customThemeColors: preferences.customThemeColors
-                              ? { ...preferences.customThemeColors, accent: hex }
-                              : undefined
-                          })
-                        }
-                      />
-                    ))}
-                    <input
-                      type="color"
-                      value={preferences.accentColor || '#F59E0B'}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          accentColor: e.target.value.toUpperCase()
-                        })
-                      }
-                    />
-                  </div>
-                </div>
-
-                <div className="form-row" style={{ marginTop: '10px' }}>
-                  <label className="checkbox-line">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(preferences.customThemeColors?.enabled)}
-                      onChange={(e) =>
-                        onUpdatePreferences({
-                          ...preferences,
-                          customThemeColors: {
-                            ...currentCustomColors,
-                            enabled: e.target.checked
+                          bottomDockCollapsed: false,
+                          editorVisibility: {
+                            showTopQuickActions: true,
+                            showSubtoolbar: true,
+                            showLayerQuickJump: true,
+                            showBrushControls: true,
+                            showInkAndDither: true,
+                            showSymmetryControls: false,
+                            showGridAndTiledControls: true,
+                            showPixelRulers: true,
+                            showCompositionGuides: false,
+                            showFloatingNavigator: false,
+                            showReferenceWindow: false,
+                            showBottomActionDock: true,
+                            showTelemetryPod: true,
+                            showSelectionPod: true,
+                            showNudgePod: false,
+                            showZoomPod: true
                           }
                         })
                       }
+                    >
+                      ✨ Interfaz Limpia (Recomendado)
+                    </button>
+                    <button
+                      type="button"
+                      className="subtool-chip"
+                      onClick={() =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          bottomDockCollapsed: true,
+                          editorVisibility: {
+                            ...editorVis,
+                            showTopQuickActions: false,
+                            showSubtoolbar: false,
+                            showPixelRulers: false,
+                            showCompositionGuides: false,
+                            showFloatingNavigator: false,
+                            showReferenceWindow: false,
+                            showBottomActionDock: false
+                          }
+                        })
+                      }
+                    >
+                      🧘 Modo Zen (Solo Lienzo)
+                    </button>
+                    <button
+                      type="button"
+                      className="subtool-chip"
+                      onClick={() =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          bottomDockCollapsed: false,
+                          editorVisibility: {
+                            showTopQuickActions: true,
+                            showSubtoolbar: true,
+                            showLayerQuickJump: true,
+                            showBrushControls: true,
+                            showInkAndDither: true,
+                            showSymmetryControls: true,
+                            showGridAndTiledControls: true,
+                            showPixelRulers: true,
+                            showCompositionGuides: true,
+                            showFloatingNavigator: true,
+                            showReferenceWindow: true,
+                            showBottomActionDock: true,
+                            showTelemetryPod: true,
+                            showSelectionPod: true,
+                            showNudgePod: true,
+                            showZoomPod: true
+                          }
+                        })
+                      }
+                    >
+                      🎛 Mostrar Todos los Módulos
+                    </button>
+                  </div>
+
+                  <div className="visibility-checkbox-grid">
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showTopQuickActions}
+                        onChange={(e) =>
+                          updateEditorVis({ showTopQuickActions: e.target.checked })
+                        }
+                      />
+                      Accesos rápidos en barra superior (Deshacer / Exportar)
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showSubtoolbar}
+                        onChange={(e) => updateEditorVis({ showSubtoolbar: e.target.checked })}
+                      />
+                      Sub-barra contextual de herramienta activa
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showLayerQuickJump}
+                        onChange={(e) => updateEditorVis({ showLayerQuickJump: e.target.checked })}
+                      />
+                      Selector rápido de capa en sub-barra
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showBrushControls}
+                        onChange={(e) => updateEditorVis({ showBrushControls: e.target.checked })}
+                      />
+                      Selector de punta, grosor y Pixel-Perfect
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showInkAndDither}
+                        onChange={(e) => updateEditorVis({ showInkAndDither: e.target.checked })}
+                      />
+                      Selectores de Tinta y Matriz de Trama (Dither)
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showSymmetryControls}
+                        onChange={(e) =>
+                          updateEditorVis({ showSymmetryControls: e.target.checked })
+                        }
+                      />
+                      Botones de Simetría (H / V / Radial)
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showGridAndTiledControls}
+                        onChange={(e) =>
+                          updateEditorVis({ showGridAndTiledControls: e.target.checked })
+                        }
+                      />
+                      Controles de Cuadrícula, Mosaico y Papel Cebolla
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showPixelRulers}
+                        onChange={(e) => updateEditorVis({ showPixelRulers: e.target.checked })}
+                      />
+                      <strong>Reglas Graduadas de Píxeles (X / Y)</strong>
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showCompositionGuides}
+                        onChange={(e) =>
+                          updateEditorVis({ showCompositionGuides: e.target.checked })
+                        }
+                      />
+                      <strong>Guías de Composición (Tercios y Centro)</strong>
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showReferenceWindow}
+                        onChange={(e) =>
+                          updateEditorVis({ showReferenceWindow: e.target.checked })
+                        }
+                      />
+                      <strong>Ventana Flotante de Imagen de Referencia</strong>
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={preferences.showToolLabels !== false}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            showToolLabels: e.target.checked
+                          })
+                        }
+                      />
+                      Nombres junto a los iconos de herramientas
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={preferences.showContextualTips !== false}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            showContextualTips: e.target.checked
+                          })
+                        }
+                      />
+                      Banner de ayuda rápida sobre el lienzo
+                    </label>
+                  </div>
+                </div>
+
+                <div className="fx-section">
+                  <h4>2. Barra Inferior del Lienzo y Bloques de la Portada</h4>
+                  <div className="visibility-checkbox-grid">
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showBottomActionDock}
+                        onChange={(e) =>
+                          updateEditorVis({ showBottomActionDock: e.target.checked })
+                        }
+                      />
+                      Barra inferior del lienzo completa
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showTelemetryPod}
+                        onChange={(e) => updateEditorVis({ showTelemetryPod: e.target.checked })}
+                      />
+                      Pod de Coordenadas XY y color bajo el cursor
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showSelectionPod}
+                        onChange={(e) => updateEditorVis({ showSelectionPod: e.target.checked })}
+                      />
+                      Pod de Selección y Portapapeles
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showNudgePod}
+                        onChange={(e) => updateEditorVis({ showNudgePod: e.target.checked })}
+                      />
+                      Pod de Desplazamiento 1px
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={editorVis.showZoomPod}
+                        onChange={(e) => updateEditorVis({ showZoomPod: e.target.checked })}
+                      />
+                      Pod de Control de Zoom
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(preferences.showCrosshair)}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            showCrosshair: e.target.checked
+                          })
+                        }
+                      />
+                      Cruz guía del cursor (Crosshair)
+                    </label>
+                  </div>
+
+                  <h4 style={{ marginTop: '14px' }}>3. ¿Qué Ver en la Portada de Inicio?</h4>
+                  <div className="visibility-checkbox-grid">
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={visibleSections.showHeroBanner}
+                        onChange={(e) => updateHubVis({ showHeroBanner: e.target.checked })}
+                      />
+                      Portada Hero con Banner e Imagen de Perfil
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={visibleSections.showContinueCard}
+                        onChange={(e) => updateHubVis({ showContinueCard: e.target.checked })}
+                      />
+                      Barra de &ldquo;Continuar Lienzo Activo&rdquo;
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={visibleSections.showCollectionsBar !== false}
+                        onChange={(e) => updateHubVis({ showCollectionsBar: e.target.checked })}
+                      />
+                      Estantería de Colecciones de Sprites
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={visibleSections.showFeaturedVitrina !== false}
+                        onChange={(e) => updateHubVis({ showFeaturedVitrina: e.target.checked })}
+                      />
+                      Vitrina de Obras Destacadas (⭐)
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={visibleSections.showStatsRow}
+                        onChange={(e) => updateHubVis({ showStatsRow: e.target.checked })}
+                      />
+                      Píldoras de estadísticas
+                    </label>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={visibleSections.showQuickFormatStrip}
+                        onChange={(e) => updateHubVis({ showQuickFormatStrip: e.target.checked })}
+                      />
+                      Tira de tamaños rápidos sobre la galería
+                    </label>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {systemSubTab === 'themes' && (
+              <div className="form-grid-2">
+                <div className="fx-section">
+                  <h4>1. Decoraciones Visuales de la Interfaz y Disposición</h4>
+                  <div className="form-grid-2">
+                    <div className="form-row">
+                      <label>Decoración de Bordes y Paneles</label>
+                      <select
+                        value={preferences.uiBorderDecoration || 'clean'}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            uiBorderDecoration: e.target.value as UiBorderDecoration
+                          })
+                        }
+                      >
+                        <option value="clean">Limpio de Estudio (Estándar)</option>
+                        <option value="neon-glow">⚡ Resplandor Neón de Acento</option>
+                        <option value="gold-trim">👑 Fileteado Real Dorado</option>
+                        <option value="glass-crystal">💎 Cristal Esmerilado</option>
+                        <option value="pixel-corners">🕹 Biselado Arcade Retro</option>
+                      </select>
+                    </div>
+
+                    <div className="form-row">
+                      <label>Textura Ambiental de Fondo</label>
+                      <select
+                        value={preferences.uiBackdropPattern || 'nebula'}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            uiBackdropPattern: e.target.value as UiBackdropPattern
+                          })
+                        }
+                      >
+                        <option value="nebula">🌌 Brillo Nebulosa Suave</option>
+                        <option value="dots">⠿ Matriz de Micropuntos</option>
+                        <option value="grid">▦ Retícula Técnica Sutil</option>
+                        <option value="scanlines">📺 Scanlines Retro CRT</option>
+                        <option value="solid">⬛ Sólido Puro</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="form-grid-2" style={{ marginTop: '10px' }}>
+                    <div className="form-row">
+                      <label>Disposición del Menú Inicial</label>
+                      <select
+                        value={layoutStyle}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            hubLayoutStyle: e.target.value as WorkspacePreferences['hubLayoutStyle']
+                          })
+                        }
+                      >
+                        <option value="sidebar">Barra Lateral Moderna</option>
+                        <option value="topdeck">Cubierta Superior</option>
+                        <option value="minimal">Lateral Compacto</option>
+                      </select>
+                    </div>
+
+                    <div className="form-row">
+                      <label>Tamaño de Tarjetas de Obras</label>
+                      <select
+                        value={cardSize}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            hubCardSize: e.target.value as WorkspacePreferences['hubCardSize']
+                          })
+                        }
+                      >
+                        <option value="large">Vitrina Grande</option>
+                        <option value="medium">Mediano Equilibrado</option>
+                        <option value="compact">Compacto</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="form-row" style={{ marginTop: '10px' }}>
+                    <label>Mensaje de Saludo en tu Portada</label>
+                    <input
+                      type="text"
+                      value={preferences.customGreeting || ''}
+                      placeholder="Bienvenido a tu Estudio Creativo de Pixel Art"
+                      onChange={(e) =>
+                        onUpdatePreferences({
+                          ...preferences,
+                          customGreeting: e.target.value
+                        })
+                      }
                     />
-                    <strong>Editor Avanzado de 8 Canales de Color UI</strong>
-                  </label>
+                  </div>
+                </div>
 
-                  {preferences.customThemeColors?.enabled && (
-                    <>
-                      <div className="custom-ui-colors-grid eight-channels">
-                        {(
-                          [
-                            ['bgDeep', 'Fondo Base'],
-                            ['bgPanel', 'Paneles'],
-                            ['bgPanelAlt', 'Cabeceras'],
-                            ['bgCanvas', 'Lienzo'],
-                            ['borderStrong', 'Bordes'],
-                            ['accent', 'Acento 1°'],
-                            ['accentSecondary', 'Acento 2°'],
-                            ['textMain', 'Texto']
-                          ] as const
-                        ).map(([key, label]) => (
-                          <div key={key}>
-                            <small>{label}</small>
-                            <input
-                              type="color"
-                              value={currentCustomColors[key]}
-                              onChange={(e) =>
-                                onUpdatePreferences({
-                                  ...preferences,
-                                  customThemeColors: {
-                                    ...currentCustomColors,
-                                    [key]: e.target.value
-                                  }
-                                })
-                              }
-                            />
-                          </div>
-                        ))}
-                      </div>
+                <div className="fx-section">
+                  <h4>2. Temas del Estudio (10 Estilos) y Laboratorio de 8 Canales</h4>
+                  <div className="hub-theme-cards-grid">
+                    {STUDIO_THEME_CARDS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        className={`hub-theme-card ${preferences.theme === t.id ? 'active' : ''}`}
+                        onClick={() =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            theme: t.id
+                          })
+                        }
+                      >
+                        <div className="theme-card-swatches">
+                          <span style={{ backgroundColor: t.bg }} />
+                          <span style={{ backgroundColor: t.panel }} />
+                          <span style={{ backgroundColor: t.accent }} />
+                        </div>
+                        <div className="theme-card-meta">
+                          <strong>{t.name}</strong>
+                          <small>{t.desc}</small>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
 
-                      <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
-                        <input
-                          type="text"
-                          value={newThemeName}
-                          onChange={(e) => setNewThemeName(e.target.value)}
-                          placeholder="Nombre para guardar tu tema..."
-                          style={{ flex: 1 }}
-                        />
+                  <div className="form-row" style={{ marginTop: '10px' }}>
+                    <label>Color de Acento Principal</label>
+                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                      {ACCENT_SWATCHES.map((hex) => (
                         <button
+                          key={hex}
                           type="button"
-                          className="btn-secondary"
-                          onClick={() => {
-                            const entry: SavedUserTheme = {
-                              id: `ut-${Date.now()}`,
-                              name: newThemeName.trim() || 'Mi Tema',
-                              colors: { ...currentCustomColors, enabled: true }
-                            };
+                          className={`accent-swatch-btn ${
+                            (preferences.accentColor || '#F59E0B').toUpperCase() === hex
+                              ? 'active'
+                              : ''
+                          }`}
+                          style={{ backgroundColor: hex }}
+                          onClick={() =>
                             onUpdatePreferences({
                               ...preferences,
-                              savedUserThemes: [...(preferences.savedUserThemes || []), entry]
-                            });
-                          }}
-                        >
-                          + Guardar Tema
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* ====================================================================
-            TAB 5: AUTO-UPDATER & SYSTEM CENTER
-            ==================================================================== */}
-        {hubTab === 'updates' && (
-          <section className="hub-panel-card">
-            <div className="hub-section-header">
-              <div>
-                <h2>⬆ Centro de Auto-Actualización Conectado a GitHub Releases</h2>
-                <small>
-                  Tesela verifica y descarga automáticamente cada versión nueva publicada en el repositorio oficial para Windows y Linux.
-                </small>
-              </div>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={async () => {
-                  setLocalUpdateCheck({
-                    checking: true,
-                    available: false,
-                    currentVersion: version,
-                    latestVersion: version
-                  });
-                  const res = await api.checkUpdates();
-                  setLocalUpdateCheck(res);
-                }}
-              >
-                🔄 Buscar Nueva Versión Ahora
-              </button>
-            </div>
-
-            <div className="hub-update-status-card">
-              <div className="update-versions-row">
-                <div className="update-ver-box">
-                  <small>VERSIÓN INSTALADA</small>
-                  <strong>v{version}</strong>
-                </div>
-                <span className="update-arrow">➔</span>
-                <div className="update-ver-box latest">
-                  <small>ÚLTIMA VERSIÓN EN GITHUB</small>
-                  <strong>v{effectiveUpdate?.latestVersion || version}</strong>
-                </div>
-              </div>
-
-              {effectiveUpdate?.available ? (
-                <div className="update-available-banner">
-                  <div>
-                    <h3>🎉 ¡Nueva versión v{effectiveUpdate.latestVersion} disponible para instalar!</h3>
-                    <p>{effectiveUpdate.notes}</p>
+                              accentColor: hex,
+                              customThemeColors: preferences.customThemeColors
+                                ? { ...preferences.customThemeColors, accent: hex }
+                                : undefined
+                            })
+                          }
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        value={preferences.accentColor || '#F59E0B'}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            accentColor: e.target.value.toUpperCase()
+                          })
+                        }
+                      />
+                    </div>
                   </div>
+
+                  <div className="form-row" style={{ marginTop: '10px' }}>
+                    <label className="checkbox-line">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(preferences.customThemeColors?.enabled)}
+                        onChange={(e) =>
+                          onUpdatePreferences({
+                            ...preferences,
+                            customThemeColors: {
+                              ...currentCustomColors,
+                              enabled: e.target.checked
+                            }
+                          })
+                        }
+                      />
+                      <strong>Editor Avanzado de 8 Canales de Color UI</strong>
+                    </label>
+
+                    {preferences.customThemeColors?.enabled && (
+                      <>
+                        <div className="custom-ui-colors-grid eight-channels">
+                          {(
+                            [
+                              ['bgDeep', 'Fondo Base'],
+                              ['bgPanel', 'Paneles'],
+                              ['bgPanelAlt', 'Cabeceras'],
+                              ['bgCanvas', 'Lienzo'],
+                              ['borderStrong', 'Bordes'],
+                              ['accent', 'Acento 1°'],
+                              ['accentSecondary', 'Acento 2°'],
+                              ['textMain', 'Texto']
+                            ] as const
+                          ).map(([key, label]) => (
+                            <div key={key}>
+                              <small>{label}</small>
+                              <input
+                                type="color"
+                                value={currentCustomColors[key]}
+                                onChange={(e) =>
+                                  onUpdatePreferences({
+                                    ...preferences,
+                                    customThemeColors: {
+                                      ...currentCustomColors,
+                                      [key]: e.target.value
+                                    }
+                                  })
+                                }
+                              />
+                            </div>
+                          ))}
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+                          <input
+                            type="text"
+                            value={newThemeName}
+                            onChange={(e) => setNewThemeName(e.target.value)}
+                            placeholder="Nombre de tu tema..."
+                            style={{ flex: 1 }}
+                          />
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => {
+                              const nextSaved: SavedUserTheme = {
+                                id: `ut-${Date.now()}`,
+                                name: newThemeName.trim() || 'Mi Tema',
+                                colors: { ...currentCustomColors, enabled: true }
+                              };
+                              onUpdatePreferences({
+                                ...preferences,
+                                savedUserThemes: [...(preferences.savedUserThemes || []), nextSaved]
+                              });
+                            }}
+                          >
+                            + Guardar Tema
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {systemSubTab === 'updates' && (
+              <div className="hub-update-status-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                  <div className="update-versions-row">
+                    <div className="update-ver-box">
+                      <small>VERSIÓN INSTALADA</small>
+                      <strong>v{version}</strong>
+                    </div>
+                    <span className="update-arrow">➔</span>
+                    <div className="update-ver-box latest">
+                      <small>ÚLTIMA VERSIÓN EN GITHUB</small>
+                      <strong>v{effectiveUpdate?.latestVersion || version}</strong>
+                    </div>
+                  </div>
+
                   <button
                     type="button"
-                    className="btn-accent"
+                    className="btn-primary"
                     onClick={async () => {
-                      if (onTriggerSelfUpdate) {
-                        onTriggerSelfUpdate();
-                      } else if (effectiveUpdate.downloadUrl) {
-                        await api.installUpdate(effectiveUpdate.downloadUrl);
-                      }
+                      setLocalUpdateCheck({
+                        checking: true,
+                        available: false,
+                        currentVersion: version,
+                        latestVersion: version
+                      });
+                      const res = await api.checkUpdates();
+                      setLocalUpdateCheck(res);
                     }}
                   >
-                    ⬇ Descargar e Instalar v{effectiveUpdate.latestVersion} Automáticamente
+                    🔄 Buscar Nueva Versión Ahora
                   </button>
                 </div>
-              ) : (
-                <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-                  {effectiveUpdate?.notes ||
-                    `Estás ejecutando Tesela v${version}. Pulsa "Buscar Nueva Versión Ahora" para consultar GitHub Releases.`}
-                </p>
-              )}
-            </div>
+
+                {effectiveUpdate?.available ? (
+                  <div className="update-available-banner">
+                    <div>
+                      <h3>🎉 ¡Nueva versión v{effectiveUpdate.latestVersion} disponible para instalar!</h3>
+                      <p>{effectiveUpdate.notes}</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-accent"
+                      onClick={async () => {
+                        if (onTriggerSelfUpdate) {
+                          onTriggerSelfUpdate();
+                        } else if (effectiveUpdate.downloadUrl) {
+                          await api.installUpdate(effectiveUpdate.downloadUrl);
+                        }
+                      }}
+                    >
+                      ⬇ Descargar e Instalar v{effectiveUpdate.latestVersion} Automáticamente
+                    </button>
+                  </div>
+                ) : (
+                  <p style={{ color: 'var(--text-muted)', margin: 0 }}>
+                    {effectiveUpdate?.notes ||
+                      `Estás ejecutando Tesela v${version}. Pulsa "Buscar Nueva Versión Ahora" para consultar GitHub Releases.`}
+                  </p>
+                )}
+              </div>
+            )}
           </section>
         )}
       </div>
 
-      {/* INTERACTIVE IMAGE CROPPER MODAL FOR AVATAR OR BANNER */}
       {cropperModal && (
         <ImageCropperModal
           mode={cropperModal.mode}
@@ -2385,7 +2769,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             cropperModal.mode === 'avatar' ? profile.avatarCrop : profile.bannerCrop
           }
           initialAvatarShape={profile.avatarShape || 'circle'}
-          initialBannerOverlayDim={profile.bannerOverlayDim ?? 38}
+          initialBannerOverlayDim={profile.bannerOverlayDim ?? 24}
           recentProjects={recentProjects}
           onApply={(res) => {
             if (cropperModal.mode === 'avatar') {
@@ -2402,8 +2786,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 bannerImageDataUrl: res.croppedDataUrl,
                 bannerSourceDataUrl: res.sourceDataUrl,
                 bannerCrop: res.crop,
-                bannerFitMode: res.bannerFitMode || 'cover',
-                bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 28
+                bannerFitMode: res.bannerFitMode || 'full',
+                bannerOverlayDim: res.bannerOverlayDim ?? profile.bannerOverlayDim ?? 24
               });
             }
             setCropperModal(null);

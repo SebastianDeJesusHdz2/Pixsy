@@ -291,10 +291,10 @@ export const App: React.FC = () => {
   });
   const [recentProjects, setRecentProjects] = useState<RecentProjectItem[]>([]);
   const [dataDirectory, setDataDirectory] = useState<string>('');
-  const [appVersion, setAppVersion] = useState<string>('0.2.0.1');
+  const [appVersion, setAppVersion] = useState<string>('0.2.1');
   const [liveUpdateInfo, setLiveUpdateInfo] = useState<UpdateStatus | null>(null);
+  const celHasPixelsCacheRef = useRef<Map<string, boolean>>(new Map());
 
-  // View Mode: Startup Works Hub ('hub') vs Pixel Editor ('editor')
   const [viewMode, setViewMode] = useState<'hub' | 'editor'>('hub');
   const [openTopMenu, setOpenTopMenu] = useState<
     'file' | 'edit' | 'image' | 'fx' | 'view' | null
@@ -303,12 +303,10 @@ export const App: React.FC = () => {
   const [referenceImageDataUrl, setReferenceImageDataUrl] = useState<string>('');
   const [referenceOpacity, setReferenceOpacity] = useState<number>(90);
 
-  // Autosave tracking
   const [dirtyRevision, setDirtyRevision] = useState<number>(0);
   const lastSavedRevisionRef = useRef<number>(0);
   const [autosaveStatusText, setAutosaveStatusText] = useState<string>('✓ Autoguardado activo');
 
-  // Resizable & Tabbed Docks State
   const [showLeftDock, setShowLeftDock] = useState<boolean>(true);
   const [showRightDock, setShowRightDock] = useState<boolean>(true);
   const [leftDockWidth, setLeftDockWidth] = useState<number>(248);
@@ -323,13 +321,11 @@ export const App: React.FC = () => {
   const isResizingLeftRef = useRef<boolean>(false);
   const isResizingRightRef = useRef<boolean>(false);
 
-  // Layer Solo, Search & Filter
   const [soloLayerId, setSoloLayerId] = useState<string | null>(null);
   const [layerSearchQuery, setLayerSearchQuery] = useState<string>('');
   const [layerColorFilter, setLayerColorFilter] = useState<string>('');
   const [focusActiveTagFrames, setFocusActiveTagFrames] = useState<boolean>(false);
 
-  // Active layer, frame, and playback
   const [activeLayerId, setActiveLayerId] = useState<string>(() =>
     choosePreferredDrawingLayerId(project)
   );
@@ -340,7 +336,6 @@ export const App: React.FC = () => {
   const [previewScale, setPreviewScale] = useState<number>(3);
   const [previewFrameIdx, setPreviewFrameIdx] = useState<number>(0);
 
-  // Active Tool & Sub-toolbar Settings
   const [activeTool, setActiveTool] = useState<ToolId>('pencil');
   const [brushSize, setBrushSize] = useState<number>(1);
   const [brushShape, setBrushShape] = useState<BrushShape>('square');
@@ -353,7 +348,6 @@ export const App: React.FC = () => {
   const [sampleAllLayers, setSampleAllLayers] = useState<boolean>(true);
   const [eightConnectedFill, setEightConnectedFill] = useState<boolean>(false);
 
-  // Colors, Recent History & Shading Ramp
   const [primaryColor, setPrimaryColor] = useState<string>('#F05B4F');
   const [secondaryColor, setSecondaryColor] = useState<string>('#293040');
   const [recentColors, setRecentColors] = useState<string[]>([
@@ -372,11 +366,9 @@ export const App: React.FC = () => {
     setRecentColors((prev) => [clean, ...prev.filter((c) => c.toUpperCase() !== clean)].slice(0, 12));
   }, []);
 
-  // Selection & Clipboard
   const [selectionBounds, setSelectionBounds] = useState<SelectionBounds | null>(null);
   const [clipboard, setClipboard] = useState<PixelClipboard | null>(null);
 
-  // Viewport Zoom & Pan
   const [zoom, setZoom] = useState<number>(14);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoverPixel, setHoverPixel] = useState<{ x: number; y: number } | null>(null);
@@ -384,11 +376,9 @@ export const App: React.FC = () => {
     'Tesela v0.1.5 listo · Centro de Trabajos al inicio, Autoguardado inteligente y Estudio del Artista'
   );
 
-  // Undo / Redo Stacks per project ID
   const [undoMap, setUndoMap] = useState<Record<string, HistoryEntry[]>>({});
   const [redoMap, setRedoMap] = useState<Record<string, HistoryEntry[]>>({});
 
-  // Modals
   const [showNewModal, setShowNewModal] = useState<boolean>(false);
   const [showResizeModal, setShowResizeModal] = useState<boolean>(false);
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
@@ -397,13 +387,11 @@ export const App: React.FC = () => {
   const [showGuideModal, setShowGuideModal] = useState<boolean>(false);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
 
-  // New Tag Creator state in right panel
   const [newTagName, setNewTagName] = useState<string>('');
   const [newTagFrom, setNewTagFrom] = useState<number>(1);
   const [newTagTo, setNewTagTo] = useState<number>(2);
   const [newTagDir, setNewTagDir] = useState<AnimationDirection>('forward');
 
-  // Canvas & interaction refs
   const mainCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewportContainerRef = useRef<HTMLDivElement | null>(null);
@@ -422,7 +410,6 @@ export const App: React.FC = () => {
   const workingCelBytesRef = useRef<Uint8ClampedArray | null>(null);
   const [liveBufferTick, setLiveBufferTick] = useState<number>(0);
 
-  // Load workspace & check GitHub updates on mount
   useEffect(() => {
     api.loadWorkspace().then((res) => {
       if (res.workspace?.activeProject) {
@@ -478,13 +465,11 @@ export const App: React.FC = () => {
       setAppVersion(res.version || '0.2.0');
     });
 
-    // Background GitHub Update check
     api.checkUpdates().then((info) => {
       setLiveUpdateInfo(info);
     }).catch(() => void 0);
   }, []);
 
-  // Drag-resize handlers for Left Dock, Right Dock, and Bottom Timeline
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       if (isResizingTimelineRef.current) {
@@ -601,7 +586,6 @@ export const App: React.FC = () => {
     [activeTabIdx, maxHistorySteps]
   );
 
-  // Persist workspace metadata & state changes
   useEffect(() => {
     const timer = setTimeout(() => {
       api.saveWorkspace({
@@ -621,7 +605,6 @@ export const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, [project, preferences, profile, recentProjects, leftDockTab, rightDockTab, bottomDockCollapsed]);
 
-  // Background Autosave to Local Gallery (%LOCALAPPDATA%\Tesela\projects\) when autosaveEnabled !== false
   useEffect(() => {
     if (preferences.autosaveEnabled === false) {
       setAutosaveStatusText('⏸ Autoguardado desactivado');
@@ -885,7 +868,6 @@ export const App: React.FC = () => {
     [effectiveRenderProject, activeFrameIdx]
   );
 
-  // Build data URL of current sprite for Profile Avatar capture
   const currentSpriteDataUrl = useMemo(() => {
     try {
       const off = document.createElement('canvas');
@@ -922,7 +904,6 @@ export const App: React.FC = () => {
     });
   }, [hoverPixel, project.width, project.height, currentFrameComposite]);
 
-  // Render Main Interactive Canvas
   useEffect(() => {
     const canvas = mainCanvasRef.current;
     if (!canvas) return;
@@ -1090,7 +1071,6 @@ export const App: React.FC = () => {
       ctx.restore();
     }
 
-    // Rule-of-Thirds & Center Cross Composition Guides (when enabled in Visibility Settings)
     if (preferences.editorVisibility?.showCompositionGuides) {
       const cw = width * zoom;
       const ch = height * zoom;
@@ -1099,7 +1079,7 @@ export const App: React.FC = () => {
       ctx.setLineDash([4, 4]);
       ctx.lineWidth = 1;
       ctx.beginPath();
-      // Thirds
+
       ctx.moveTo(centerOffsetX + cw / 3, centerOffsetY);
       ctx.lineTo(centerOffsetX + cw / 3, centerOffsetY + ch);
       ctx.moveTo(centerOffsetX + (cw * 2) / 3, centerOffsetY);
@@ -1110,7 +1090,6 @@ export const App: React.FC = () => {
       ctx.lineTo(centerOffsetX + cw, centerOffsetY + (ch * 2) / 3);
       ctx.stroke();
 
-      // Subtle Center Cross
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
       ctx.beginPath();
       ctx.moveTo(centerOffsetX + cw / 2, centerOffsetY);
@@ -1121,7 +1100,6 @@ export const App: React.FC = () => {
       ctx.restore();
     }
 
-    // Graduated Pixel Rulers along top and left edges (when enabled in Visibility Settings)
     if (preferences.editorVisibility?.showPixelRulers !== false && zoom >= 4) {
       ctx.save();
       ctx.fillStyle = 'rgba(11, 13, 19, 0.72)';
@@ -1258,7 +1236,6 @@ export const App: React.FC = () => {
     viewMode
   ]);
 
-  // Render Live Preview Mini-Canvas
   useEffect(() => {
     const pCanvas = previewCanvasRef.current;
     if (!pCanvas) return;
@@ -1790,7 +1767,6 @@ export const App: React.FC = () => {
     [project.frames, activeFrameIdx, activeLayerId, updateActiveProject]
   );
 
-  // Selection & Clipboard Operations
   const handleCopySelection = useCallback(() => {
     const activeFrame = project.frames[activeFrameIdx];
     if (!activeFrame) return;
@@ -2235,7 +2211,6 @@ export const App: React.FC = () => {
     setStatusMessage('Vínculo de celda actualizado.');
   };
 
-  // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -2570,7 +2545,7 @@ export const App: React.FC = () => {
         if (openTopMenu) setOpenTopMenu(null);
       }}
     >
-      {/* 1. CLEAN MODERN TOP MENU BAR WITH DROPDOWNS & VISIBILITY CONFIGURATOR */}
+
       <header className="studio-topbar">
         <div className="brand-pill">
           <span className="brand-tesela-icon">❖</span>
@@ -2579,7 +2554,7 @@ export const App: React.FC = () => {
         </div>
 
         <div className="topbar-actions">
-          {/* LEFT CLUSTER: VIEW SWITCHER + CLEAN DROPDOWN MENUS */}
+
           <div className="btn-cluster" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
@@ -2602,7 +2577,6 @@ export const App: React.FC = () => {
               <span>{viewMode === 'hub' ? '🎨 Ir al Editor' : '🏠 Inicio'}</span>
             </button>
 
-            {/* DROPDOWN 1: ARCHIVO */}
             <div className="top-dropdown-wrap">
               <button
                 type="button"
@@ -2686,7 +2660,7 @@ export const App: React.FC = () => {
 
             {viewMode === 'editor' && (
               <>
-                {/* DROPDOWN 2: EDITAR & SELECCION */}
+
                 <div className="top-dropdown-wrap">
                   <button
                     type="button"
@@ -2799,7 +2773,6 @@ export const App: React.FC = () => {
                   )}
                 </div>
 
-                {/* DROPDOWN 3: LIENZO E IMAGEN */}
                 <div className="top-dropdown-wrap">
                   <button
                     type="button"
@@ -2923,7 +2896,6 @@ export const App: React.FC = () => {
                   )}
                 </div>
 
-                {/* DROPDOWN 4: EFECTOS (FX) */}
                 <div className="top-dropdown-wrap">
                   <button
                     type="button"
@@ -3039,7 +3011,6 @@ export const App: React.FC = () => {
               </>
             )}
 
-            {/* DROPDOWN 5: VISTA, PANELES, TEMAS Y GUÍA */}
             <div className="top-dropdown-wrap">
               <button
                 type="button"
@@ -3159,7 +3130,6 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* COMPACT ESSENTIAL QUICK ACTIONS IN EDITOR */}
           {viewMode === 'editor' && editorVis.showTopQuickActions && (
             <div className="btn-cluster">
               <button
@@ -3189,7 +3159,6 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* RIGHT CLUSTER: CLEAN AUTOSAVE + VISIBILITY + PROFILE PILL */}
           <div className="btn-cluster" style={{ marginLeft: 'auto', flexShrink: 0 }}>
             <button
               type="button"
@@ -3238,7 +3207,6 @@ export const App: React.FC = () => {
               <ActionSvg name="settings" size={14} />
             </button>
 
-            {/* COMPACT ARTIST PROFILE & FAVORITES PILL */}
             <button
               type="button"
               className="artist-topbar-pill"
@@ -3290,7 +3258,7 @@ export const App: React.FC = () => {
         />
       ) : (
         <>
-          {/* 2. CONTEXTUAL SUB-TOOLBAR (CLEAN & CONFIGURABLE VISIBILITY) */}
+
           {editorVis.showSubtoolbar && (
           <div className="studio-subtoolbar">
         {editorVis.showLayerQuickJump && (
@@ -3528,9 +3496,8 @@ export const App: React.FC = () => {
       </div>
       )}
 
-      {/* 3. MAIN WORKSPACE AREA */}
       <div className="studio-main">
-        {/* LEFT DOCK: TABBED & RESIZABLE COLOR STUDIO (OR COLLAPSED EAR) */}
+
         {showLeftDock ? (
           <ColorStudio
             width={leftDockWidth}
@@ -3598,7 +3565,6 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* FRIENDLY VERTICAL TOOL DOCK */}
         <nav className={`tool-strip ${preferences.showToolLabels !== false ? 'labeled-mode' : ''}`}>
           <button
             type="button"
@@ -3638,7 +3604,6 @@ export const App: React.FC = () => {
           </div>
         </nav>
 
-        {/* CENTER VIEWPORT */}
         <main className="center-stage">
           <div className="project-tabs-bar">
             {projects.map((p, idx) => (
@@ -3710,7 +3675,7 @@ export const App: React.FC = () => {
               setZoom((z) => Math.max(1, Math.min(48, z + delta)));
             }}
           >
-            {/* FLOATING REFERENCE IMAGE WINDOW (v0.2.0) */}
+
             {editorVis.showReferenceWindow && (
               <div className="floating-reference-window">
                 <div className="floating-ref-header">
@@ -3789,7 +3754,6 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* BOTTOM CANVAS ACTION DOCK (CONFIGURABLE VISIBILITY) */}
           {editorVis.showBottomActionDock && (
           <footer className="bottom-action-dock">
             {editorVis.showTelemetryPod && (
@@ -3983,10 +3947,9 @@ export const App: React.FC = () => {
           )}
         </main>
 
-        {/* RIGHT DOCK: TABBED & RESIZABLE INSPECTOR (OR COLLAPSED EAR) */}
         {showRightDock ? (
           <aside className="dock-right" style={{ width: `${rightDockWidth}px` }}>
-            {/* Left Vertical Resizer Handle for Right Dock + Permanent Floating Collapse Pill */}
+
             <div
               className="dock-vertical-resizer left-edge"
               onMouseDown={() => {
@@ -4008,7 +3971,6 @@ export const App: React.FC = () => {
               </button>
             </div>
 
-            {/* TOP TABS FOR RIGHT DOCK (Save sections into tabs!) */}
             <div className="dock-tabs-header">
               <button
                 type="button"
@@ -4371,12 +4333,11 @@ export const App: React.FC = () => {
         )}
       </div>
 
-      {/* 4. BOTTOM DOCK: TABBED & COLLAPSIBLE TIMELINE / WORKS GALLERY */}
       <section
         className={`timeline-dock-v3 ${bottomDockCollapsed ? 'is-collapsed' : ''}`}
         style={{ height: bottomDockCollapsed ? '32px' : `${timelineHeight}px` }}
       >
-        {/* Top Draggable Resize Splitter Handle */}
+
         {!bottomDockCollapsed && (
           <div
             className="timeline-resize-handle"
@@ -4401,10 +4362,9 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* BAR 1: SECTION TABS + ANIMATION TAG PILLS + COLLAPSE/HEIGHT PRESETS */}
         <div className="animation-tags-switcher-bar">
           <div className="anim-pills-scroll">
-            {/* Section Tabs in Bottom Dock */}
+
             <div className="bottom-section-tabs">
               <button
                 type="button"
@@ -4522,7 +4482,6 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        {/* CONTENT OF BOTTOM DOCK WHEN NOT COLLAPSED */}
         {!bottomDockCollapsed && bottomDockTab === 'timeline' && (
           <>
             <div className="timeline-header-split">
@@ -4946,16 +4905,25 @@ export const App: React.FC = () => {
 
                         let hasPixels = false;
                         if (resolved?.pixelsBase64) {
-                          const bytes = base64ToBytes(
-                            resolved.pixelsBase64,
-                            project.width,
-                            project.height
-                          );
-                          for (let i = 3; i < bytes.length; i += 4) {
-                            if (bytes[i] > 0) {
-                              hasPixels = true;
-                              break;
+                          const cached = celHasPixelsCacheRef.current.get(resolved.pixelsBase64);
+                          if (cached !== undefined) {
+                            hasPixels = cached;
+                          } else {
+                            const bytes = base64ToBytes(
+                              resolved.pixelsBase64,
+                              project.width,
+                              project.height
+                            );
+                            for (let i = 3; i < bytes.length; i += 4) {
+                              if (bytes[i] > 0) {
+                                hasPixels = true;
+                                break;
+                              }
                             }
+                            if (celHasPixelsCacheRef.current.size > 800) {
+                              celHasPixelsCacheRef.current.clear();
+                            }
+                            celHasPixelsCacheRef.current.set(resolved.pixelsBase64, hasPixels);
                           }
                         }
 
@@ -4991,7 +4959,6 @@ export const App: React.FC = () => {
           </>
         )}
 
-        {/* BOTTOM DOCK TAB 2: EMBEDDED HORIZONTAL WORKS & FAVORITES GALLERY */}
         {!bottomDockCollapsed && bottomDockTab === 'gallery' && (
           <div className="bottom-gallery-strip">
             <div className="bottom-gallery-cards">
@@ -5049,7 +5016,6 @@ export const App: React.FC = () => {
       </>
       )}
 
-      {/* MODALS */}
       {showProfileModal && (
         <ArtistProfileModal
           profile={profile}
@@ -5158,7 +5124,13 @@ export const App: React.FC = () => {
       {showVisibilityModal && (
         <InterfaceVisibilityModal
           preferences={preferences}
+          showLeftDock={showLeftDock}
+          showRightDock={showRightDock}
+          bottomDockCollapsed={bottomDockCollapsed}
           onUpdatePreferences={(prefs) => setPreferences(prefs)}
+          onToggleLeftDock={(show) => setShowLeftDock(show)}
+          onToggleRightDock={(show) => setShowRightDock(show)}
+          onToggleBottomDock={(collapsed) => setBottomDockCollapsed(collapsed)}
           onClose={() => setShowVisibilityModal(false)}
         />
       )}

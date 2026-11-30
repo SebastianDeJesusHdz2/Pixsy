@@ -99,53 +99,58 @@ export class DataStore {
     }
   }
 
-  private ensureSampleWorksSeeded(existingRecents: RecentProjectItem[]): RecentProjectItem[] {
+  public seedLocalShowcaseWorks(): AppWorkspaceData {
+    const ws = this.loadWorkspace();
     const sampleWorks = getAllSampleGalleryWorks();
-    const list = [...existingRecents];
+    const list = [...ws.recentProjects];
 
     for (const work of sampleWorks) {
       const fileName = `${work.id}.tesela`;
       const targetPath = path.join(this.projectsDir, fileName);
-      if (!fs.existsSync(targetPath)) {
-        work.filePath = targetPath;
-        fs.writeFileSync(targetPath, JSON.stringify(work, null, 2), 'utf8');
-      }
-      const alreadyInList = list.some(
+      work.filePath = targetPath;
+      fs.writeFileSync(targetPath, JSON.stringify(work, null, 2), 'utf8');
+
+      const existingIdx = list.findIndex(
         (r) => r.id === work.id || r.filePath === targetPath
       );
-      if (!alreadyInList) {
-        list.push({
-          id: work.id,
-          name: work.name,
-          filePath: targetPath,
-          width: work.width,
-          height: work.height,
-          frameCount: work.frames.length,
-          layerCount: work.layers.length,
-          updatedAt: new Date().toISOString(),
-          previewPngBase64: this.buildPreviewBase64(work),
-          favorite: work.id === 'proj-crimson-dragon' || work.id === 'proj-jade-sanctuary' || work.id === 'proj-cyber-samurai'
-        });
+      const item: RecentProjectItem = {
+        id: work.id,
+        name: work.name,
+        filePath: targetPath,
+        width: work.width,
+        height: work.height,
+        frameCount: work.frames.length,
+        layerCount: work.layers.length,
+        updatedAt: new Date().toISOString(),
+        previewPngBase64: this.buildPreviewBase64(work),
+        favorite:
+          work.id === 'proj-valkyrie-seraph' ||
+          work.id === 'proj-abyssal-leviathan' ||
+          work.id === 'proj-crimson-dragon' ||
+          work.id === 'proj-jade-sanctuary'
+      };
+      if (existingIdx >= 0) {
+        list[existingIdx] = { ...list[existingIdx], ...item };
+      } else {
+        list.unshift(item);
       }
     }
-    return list;
+
+    ws.recentProjects = list;
+    return this.saveWorkspace(ws);
   }
 
   public loadWorkspace(): AppWorkspaceData {
     this.ensureDirectories();
     if (!fs.existsSync(this.workspaceFilePath)) {
-      const seededRecents = this.ensureSampleWorksSeeded([]);
-      const allSamples = getAllSampleGalleryWorks();
-      const firstWork = allSamples[0];
-      firstWork.filePath = path.join(this.projectsDir, `${firstWork.id}.tesela`);
-
+      const blankWork = createBlankProject('Nuevo Lienzo', 32, 32);
       const initial: AppWorkspaceData = {
         schemaVersion: 1,
         preferences: { ...DEFAULT_PREFERENCES },
         profile: { ...DEFAULT_PROFILE },
-        recentProjects: seededRecents,
+        recentProjects: [],
         customPalettes: [],
-        activeProject: firstWork
+        activeProject: blankWork
       };
       this.saveWorkspace(initial);
       return initial;
@@ -157,12 +162,11 @@ export class DataStore {
       const activeProject =
         parsed.activeProject && parsed.activeProject.width && parsed.activeProject.layers
           ? this.sanitizeProject(parsed.activeProject)
-          : getAllSampleGalleryWorks()[0];
+          : createBlankProject('Nuevo Lienzo', 32, 32);
 
-      const rawRecents = Array.isArray(parsed.recentProjects)
+      const recentProjects = Array.isArray(parsed.recentProjects)
         ? parsed.recentProjects.slice(0, 40)
         : [];
-      const recentProjects = this.ensureSampleWorksSeeded(rawRecents);
 
       return {
         schemaVersion: 1,
@@ -177,9 +181,9 @@ export class DataStore {
         schemaVersion: 1,
         preferences: { ...DEFAULT_PREFERENCES },
         profile: { ...DEFAULT_PROFILE },
-        recentProjects: this.ensureSampleWorksSeeded([]),
+        recentProjects: [],
         customPalettes: [],
-        activeProject: getAllSampleGalleryWorks()[0]
+        activeProject: createBlankProject('Nuevo Lienzo', 32, 32)
       };
       return fallback;
     }

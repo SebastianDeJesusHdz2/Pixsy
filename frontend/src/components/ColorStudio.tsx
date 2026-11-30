@@ -66,7 +66,6 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
   const [editTarget, setEditTarget] = useState<'primary' | 'secondary'>('primary');
   const activeHex = editTarget === 'primary' ? primaryColor : secondaryColor;
 
-  // Collapsible states when in 'all' tab
   const [collapsedColor, setCollapsedColor] = useState(false);
   const [collapsedRamps, setCollapsedRamps] = useState(false);
   const [collapsedPalette, setCollapsedPalette] = useState(false);
@@ -128,7 +127,6 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
     [setActiveHex]
   );
 
-  // Render 2D Saturation-Value Square Canvas
   useEffect(() => {
     const canvas = svCanvasRef.current;
     if (!canvas) return;
@@ -207,7 +205,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
 
   return (
     <aside className="dock-left" style={{ width: `${width}px` }}>
-      {/* TOP DOCK SECTION TABS BAR (Save sections into tabs so they never clutter!) */}
+
       <div className="dock-tabs-header">
         <div className="dock-tabs-scroll-strip">
           <button
@@ -253,7 +251,6 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
         </button>
       </div>
 
-      {/* ALWAYS-VISIBLE COMPACT DUAL SWATCH STRIP */}
       <div className="compact-color-header">
         <div className="color-targets-row" style={{ marginBottom: 0 }}>
           <button
@@ -294,7 +291,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
       </div>
 
       <div className="dock-content-body">
-        {/* 1. COLOR PICKER & 2D SV SPECTRUM */}
+
         {showColorSection && (
           <div className="dock-section">
             <div className="dock-title-row">
@@ -491,7 +488,6 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
                   </div>
                 )}
 
-                {/* Quick Mini Palette Preview inside Color tab so you don't even have to switch tabs for quick picks */}
                 {activeTab === 'color' && (
                   <div className="mini-palette-drawer">
                     <div className="dock-title-row" style={{ marginTop: '8px', marginBottom: '4px' }}>
@@ -531,7 +527,6 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
           </div>
         )}
 
-        {/* 2. SHADING RAMP GENERATOR */}
         {showRampsSection && (
           <div className="dock-section">
             <div className="dock-title-row">
@@ -635,7 +630,6 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
           </div>
         )}
 
-        {/* 3. PALETTE STUDIO */}
         {showPaletteSection && (
           <div className="dock-section dock-palette-grow">
             <div className="dock-title-row">
@@ -778,7 +772,6 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
         )}
       </div>
 
-      {/* RIGHT VERTICAL RESIZE HANDLE FOR LEFT DOCK + PERMANENT FLOATING COLLAPSE PILL */}
       <div
         className="dock-vertical-resizer right-edge"
         onMouseDown={onStartResizeWidth}

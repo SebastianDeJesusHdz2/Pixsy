@@ -1,4 +1,4 @@
-# Tesela · Versión 0.2.0.1
+# Tesela · Versión 0.2.1
 
 **Tesela** es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
 
@@ -7,6 +7,16 @@
 ## Galería de Obras y Animaciones Creadas en Tesela
 
 A continuación se muestran capturas y animaciones exportadas directamente por los codificadores nativos de **Tesela** (`GIF89a LZW` y `PNG Nearest-Neighbor`):
+
+| Serafín Valkiria del Eclipse (`80×80 px` · 5 Capas · 8 Fotogramas) | Leviatán Abisal Bioluminiscente (`96×64 px` · 5 Capas · 8 Fotogramas) |
+| :---: | :---: |
+| ![Serafín Valkiria del Eclipse](assets/showcase/valkiria-serafin.gif) | ![Leviatán Abisal Bioluminiscente](assets/showcase/leviatan-abisal.gif) |
+| **Serafín Valkiria del Eclipse** — Halo solar con runas orbitales (`Addition`), 6 alas articuladas, manto carmesí y lanza astral (`Screen`) | **Leviatán Abisal Bioluminiscente** — Fosa marina, cuerpo serpentino acorazado de 8 fases, órganos bioluminiscentes (`Addition`) y vórtice hidro-plasma |
+
+| Spritesheet Horizontal de 8 Fotogramas (`Serafín Valkiria del Eclipse`) |
+| :---: |
+| ![Spritesheet Serafín Valkiria](assets/showcase/valkiria-spritesheet.png) |
+| Exportado directamente con `generateSpritesheet` + Atlas `.json` |
 
 | Escenario Panorámico Pixel Art (`128×80 px` · 5 Capas · 4 Fotogramas) |
 | :---: |
@@ -24,6 +34,21 @@ A continuación se muestran capturas y animaciones exportadas directamente por l
 | 4 capas · 6 fotogramas · Orbe y runas orbitales | 3 capas · 6 fotogramas · Ciclo de ataque | Exportado con `generateSpritesheet` + Atlas `.json` |
 
 ---
+
+## Novedades de la versión 0.2.1
+
+- **Sistema de Colecciones de Sprites (`🗂 Colecciones de Sprites`)**:
+  - Organiza tus obras en colecciones temáticas (*⚔ Personajes y Héroes*, *🐉 Jefes y Criaturas*, *🏯 Escenarios y Mundos*, *💎 Iconos, Armas y UI*) o crea tus propias colecciones con nombre, icono y color personalizados (`＋ Nueva Colección`).
+  - Cada colección muestra una tarjeta con miniaturas de los sprites que contiene y permite filtrar la galería o asignar/quitar sprites desde el menú `⋯`.
+- **Personalización Expandida del Marco de Avatar**:
+  - **7 Formas Geométricas**: *● Círculo*, *▢ Cuadrado Suave*, *❖ Diamante*, *⬡ Hexágono*, *⯃ Octágono*, *🛡 Escudo Real* y *🕹 Marco Pixel*.
+  - **12 Efectos Especiales Animados**: Incluye *🌿 Jade Esmeralda*, *❄ Cristal Ártico*, *🌑 Eclipse Abisal*, *✨ Halo Celestial* y *🕹 Arcade Dorado*, además de controles para ajustar el **grosor del borde (`1px–6px`)**, **intensidad de resplandor (`0%–100%`)**, **color del marco** y **10 adornos superiores** (*👑 Corona*, *⭐ Estrella*, *⚡ Rayo*, *💎 Gema*, *🔥 Llama*, *🌸 Sakura*, *🪽 Alas*, *⚔ Espada* y *🎮 Control*).
+- **Banner Vertical de Gran Altura (`240px–480px`) y Ventana de Mini Perfil Rediseñada**:
+  - El banner ocupa un mayor espacio vertical (`375px` por defecto, ajustable hasta `480px`) para lucir ilustraciones verticales completas con relleno ambiental desenfocado.
+  - La **Ventana de Mini Perfil** cuenta con 3 vistas organizadas (*👤 Mi Tarjeta*, *🗂 Colecciones* y *👑 Marco y Banner*).
+- **Icono Multi-Resolución en Barra de Tareas y Arranque Limpio para Nuevos Usuarios**:
+  - Se genera un icono `.ico` multi-resolución (`16×16` a `256×256` en formato DIB/PNG) desempaquetado con `AppUserModelId` nativo para la barra de tareas de Windows.
+  - Las nuevas instalaciones inician con la galería vacía (`0` proyectos precargados), manteniendo cualquier proyecto local fuera del repositorio.
 
 ## Correcciones y Mejoras de la versión 0.2.0.1
 
