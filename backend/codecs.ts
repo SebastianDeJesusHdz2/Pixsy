@@ -555,7 +555,7 @@ export function generateSpritesheet(
     frames: framesMeta,
     meta: {
       app: 'Tesela Pixel Studio',
-      version: '0.2.1',
+      version: '0.3.0',
       format: 'RGBA8888',
       size: { w: sheetWidth, h: sheetHeight },
       scale: String(scale),

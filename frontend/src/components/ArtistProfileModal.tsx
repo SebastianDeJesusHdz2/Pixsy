@@ -79,6 +79,9 @@ export const COLLECTIBLE_PROFILE_BADGES: Array<{
   title: string;
   color: string;
 }> = [
+  { id: 'first-light', icon: '🌅', title: 'Primera luz', color: '#f9bd73' },
+  { id: 'cartographer', icon: '🧭', title: 'Cartógrafo', color: '#63d6ca' },
+  { id: 'stargazer', icon: '🔭', title: 'Astrónomo', color: '#ba9aff' },
   { id: 'pixel-master', icon: '👑', title: 'Maestro del Píxel', color: '#F59E0B' },
   { id: 'sprite-forger', icon: '🔥', title: 'Forjador de Sprites', color: '#F43F5E' },
   { id: 'animator-2d', icon: '🎬', title: 'Animador 2D', color: '#38BDF8' },
@@ -94,6 +97,10 @@ export const COLLECTIBLE_PROFILE_BADGES: Array<{
 ];
 
 export const DEFAULT_SPRITE_COLLECTIONS: SpriteCollection[] = [
+  {
+    id: 'col-animation', name: 'Animaciones', icon: '🎞', color: '#ae97fd'
+  },
+  { id: 'col-tiles', name: 'Terrenos y mosaicos', icon: '🌿', color: '#83c775' },
   {
     id: 'col-heroes',
     name: 'Personajes y Héroes',
@@ -126,7 +133,8 @@ export const DEFAULT_SPRITE_COLLECTIONS: SpriteCollection[] = [
 
 export function getEffectiveCollections(profile: ArtistProfile): SpriteCollection[] {
   if (profile.collections && profile.collections.length > 0) {
-    return profile.collections;
+    const extra = DEFAULT_SPRITE_COLLECTIONS.filter(c => ['col-animation','col-tiles'].includes(c.id) && !profile.collections!.some(saved => saved.id === c.id));
+    return [...profile.collections,...extra];
   }
   return DEFAULT_SPRITE_COLLECTIONS;
 }
@@ -137,7 +145,7 @@ export function getWorkCollectionIds(
 ): string[] {
   const map = profile.projectCollectionsMap || {};
   const explicit = map[work.id] || map[work.filePath] || work.collectionIds;
-  if (explicit && explicit.length > 0) {
+  if (explicit) {
     return explicit;
   }
   const n = (work.name || '').toLowerCase();
@@ -306,7 +314,7 @@ export const PixelAvatarBadge: React.FC<{
   const showOrnament = ornamentObj && ornamentObj.id !== 'none' && size >= 34;
 
   const customGlowStyle: React.CSSProperties =
-    glowPct > 0
+    glowPct > 0 && fxClass === 'avatar-fx-none'
       ? {
           boxShadow: `0 0 ${Math.round(14 * glowPct)}px ${frameColor}88`
         }
@@ -378,12 +386,8 @@ export const PixelAvatarBadge: React.FC<{
   );
 };
 
-export function computeArtistXpInfo(recentProjects: RecentProjectItem[]) {
-  const worksCount = recentProjects.length;
-  const favsCount = recentProjects.filter((w) => w.favorite).length;
-  const totalFrames = recentProjects.reduce((acc, w) => acc + (w.frameCount || 1), 0);
-  const totalLayers = recentProjects.reduce((acc, w) => acc + (w.layerCount || 1), 0);
-  const totalXp = worksCount * 150 + totalFrames * 35 + totalLayers * 40 + favsCount * 90;
+export function computeArtistXpInfo(profile: ArtistProfile) {
+  const totalXp = profile.progress?.xp ?? 0;
   const level = Math.max(1, Math.floor(totalXp / 500) + 1);
   const xpInCurrentLevel = totalXp % 500;
   const progressPct = Math.min(100, Math.round((xpInCurrentLevel / 500) * 100));
@@ -403,6 +407,30 @@ export function computeArtistXpInfo(recentProjects: RecentProjectItem[]) {
     xpInCurrentLevel,
     progressPct,
     autoRank
+  };
+}
+
+export const rewardGroups = [
+  [{id:'royal-gold',label:'Oro real'},{id:'cyber-neon',label:'Neón'},{id:'sakura-dream',label:'Sakura'},{id:'crimson-abyss',label:'Carmesí'},{id:'emerald-sanctuary',label:'Esmeralda'}],
+  AVATAR_SHAPE_OPTIONS, AVATAR_FRAME_EFFECTS, AVATAR_CORNER_ORNAMENTS, BANNER_PARTICLE_EFFECTS,
+  COLLECTIBLE_PROFILE_BADGES.map(b => ({id: b.id, label: b.title})),
+  ['clean','neon-glow','gold-trim','glass-crystal','pixel-corners'].map(id => ({id,label:id})),
+  ['nebula','dots','grid','scanlines','solid'].map(id => ({id,label:id}))
+];
+export function requiredLevel(id: string) {
+  const group = rewardGroups.find(items => items.some(item => item.id === id));
+  return group ? group.findIndex(item => item.id === id) + 1 : 1;
+}
+export function allowedProfile(profile: ArtistProfile): ArtistProfile {
+  const level = computeArtistXpInfo(profile).level;
+  const permitted = (id?: string) => !id || requiredLevel(id) <= level;
+  return {...profile,
+    profileCardTheme: permitted(profile.profileCardTheme) ? profile.profileCardTheme : 'royal-gold',
+    avatarFrameEffect: permitted(profile.avatarFrameEffect) ? profile.avatarFrameEffect : 'none',
+    avatarShape: permitted(profile.avatarShape) ? profile.avatarShape : 'circle',
+    avatarCornerOrnament: permitted(profile.avatarCornerOrnament) ? profile.avatarCornerOrnament : 'none',
+    bannerParticleEffect: permitted(profile.bannerParticleEffect) ? profile.bannerParticleEffect : 'none',
+    badges: (profile.badges || []).filter(permitted)
   };
 }
 
@@ -430,7 +458,7 @@ export const BannerAmbientParticles: React.FC<{
           style={{
             left: `${8 + idx * 12}%`,
             top: `${14 + ((idx * 23) % 68)}%`,
-            animationDelay: `${(idx * 0.65).toFixed(2)}s`,
+            animationDelay: `-${(idx * 0.65).toFixed(2)}s`,
             animationDuration: `${3.8 + (idx % 3) * 1.1}s`
           }}
         >
@@ -478,7 +506,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
   } | null>(null);
 
   const collections = useMemo(() => getEffectiveCollections(profile), [profile]);
-  const xpInfo = useMemo(() => computeArtistXpInfo(recentProjects), [recentProjects]);
+  const xpInfo = useMemo(() => computeArtistXpInfo(profile), [profile]);
 
   const favCount = useMemo(
     () => recentProjects.filter((r) => r.favorite).length,
@@ -1017,7 +1045,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                   <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                     {AVATAR_SHAPE_OPTIONS.map((sh) => (
                       <button
-                        key={sh.id}
+                        key={sh.id} disabled={xpInfo.level < requiredLevel(sh.id)}
                         type="button"
                         className={`subtool-chip ${
                           (profile.avatarShape || 'circle') === sh.id ? 'active' : ''
@@ -1040,7 +1068,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                   <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                     {AVATAR_FRAME_EFFECTS.map((fx) => (
                       <button
-                        key={fx.id}
+                        key={fx.id} disabled={xpInfo.level < requiredLevel(fx.id)}
                         type="button"
                         className={`subtool-chip ${
                           (profile.avatarFrameEffect || 'none') === fx.id ? 'active' : ''
@@ -1064,7 +1092,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                   <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                     {AVATAR_CORNER_ORNAMENTS.map((orn) => (
                       <button
-                        key={orn.id}
+                        key={orn.id} disabled={xpInfo.level < requiredLevel(orn.id)}
                         type="button"
                         className={`subtool-chip ${
                           (profile.avatarCornerOrnament || 'none') === orn.id ? 'active' : ''
@@ -1211,7 +1239,7 @@ export const ArtistProfileModal: React.FC<ArtistProfileModalProps> = ({
                   <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                     {BANNER_PARTICLE_EFFECTS.map((bp) => (
                       <button
-                        key={bp.id}
+                        key={bp.id} disabled={xpInfo.level < requiredLevel(bp.id)}
                         type="button"
                         className={`subtool-chip ${
                           (profile.bannerParticleEffect || 'none') === bp.id ? 'active' : ''

@@ -143,14 +143,13 @@ export class DataStore {
   public loadWorkspace(): AppWorkspaceData {
     this.ensureDirectories();
     if (!fs.existsSync(this.workspaceFilePath)) {
-      const blankWork = createBlankProject('Nuevo Lienzo', 32, 32);
       const initial: AppWorkspaceData = {
         schemaVersion: 1,
         preferences: { ...DEFAULT_PREFERENCES },
         profile: { ...DEFAULT_PROFILE },
         recentProjects: [],
         customPalettes: [],
-        activeProject: blankWork
+        activeProject: null
       };
       this.saveWorkspace(initial);
       return initial;
@@ -162,7 +161,7 @@ export class DataStore {
       const activeProject =
         parsed.activeProject && parsed.activeProject.width && parsed.activeProject.layers
           ? this.sanitizeProject(parsed.activeProject)
-          : createBlankProject('Nuevo Lienzo', 32, 32);
+          : null;
 
       const recentProjects = Array.isArray(parsed.recentProjects)
         ? parsed.recentProjects.slice(0, 40)
@@ -183,7 +182,7 @@ export class DataStore {
         profile: { ...DEFAULT_PROFILE },
         recentProjects: [],
         customPalettes: [],
-        activeProject: createBlankProject('Nuevo Lienzo', 32, 32)
+        activeProject: null
       };
       return fallback;
     }
@@ -202,7 +201,7 @@ export class DataStore {
       : {};
 
     const preservedRecents =
-      Array.isArray(data.recentProjects) && data.recentProjects.length > 0
+      Array.isArray(data.recentProjects)
         ? data.recentProjects
         : Array.isArray(current.recentProjects)
         ? current.recentProjects
@@ -214,7 +213,7 @@ export class DataStore {
       profile: { ...DEFAULT_PROFILE, ...(current.profile || {}), ...(data.profile || {}) },
       recentProjects: preservedRecents.slice(0, 30),
       customPalettes: Array.isArray(data.customPalettes) ? data.customPalettes : [],
-      activeProject: this.sanitizeProject(data.activeProject)
+      activeProject: data.activeProject ? this.sanitizeProject(data.activeProject) : null
     };
 
     const tmpFile = `${this.workspaceFilePath}.tmp`;

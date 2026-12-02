@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
-import { ArtistProfileModal, PixelAvatarBadge } from './components/ArtistProfileModal';
+import { ArtistProfileModal, PixelAvatarBadge, allowedProfile, requiredLevel } from './components/ArtistProfileModal';
 import { ColorStudio } from './components/ColorStudio';
 import { ActionSvg, BrushShapeSvg, ToolSvgIcon } from './components/Icons';
 import {
@@ -246,9 +246,11 @@ function choosePreferredDrawingLayerId(proj: SpriteProject): string {
 }
 
 export const App: React.FC = () => {
-  const [projects, setProjects] = useState<SpriteProject[]>([createBlankProjectClient()]);
+  const [projects, setProjects] = useState<SpriteProject[]>([]);
   const [activeTabIdx, setActiveTabIdx] = useState<number>(0);
-  const project = projects[Math.min(activeTabIdx, projects.length - 1)] || projects[0];
+  const placeholder = useMemo(() => createBlankProjectClient(), []);
+  const [ready, setReady] = useState(false);
+  const project = projects[Math.min(activeTabIdx, projects.length - 1)] || placeholder;
 
   const [palettes, setPalettes] = useState<PalettePreset[]>(BUILT_IN_PALETTES);
   const [preferences, setPreferences] = useState<WorkspacePreferences>({
@@ -412,16 +414,14 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     api.loadWorkspace().then((res) => {
-      if (res.workspace?.activeProject) {
-        const loaded = res.workspace.activeProject;
-        setProjects([loaded]);
-        setActiveTabIdx(0);
-        setActiveLayerId(choosePreferredDrawingLayerId(loaded));
-        setActiveFrameIdx(0);
+      const saved = res.workspace.profile;
+      if (saved) {
+        const day = new Date().toLocaleDateString('en-CA');
+        const progress = saved.progress || { xp: 0, edited: [], day };
+        setProfile(allowedProfile({...saved, progress: {...progress, day,
+          xp: progress.xp + (progress.day !== day ? 50 : 0)}}));
       }
-      if (res.workspace?.profile) {
-        setProfile(res.workspace.profile);
-      }
+      setReady(true);
       if (Array.isArray(res.workspace?.recentProjects)) {
         setRecentProjects(res.workspace.recentProjects);
       }
@@ -434,7 +434,6 @@ export const App: React.FC = () => {
           showContextualTips: true,
           openHubOnStartup: true,
           autosaveEnabled: true,
-          autosaveIntervalSec: 15,
           autosaveOnCloseOrSwitch: true,
           maxUndoSteps: 60,
           autoFitOnOpen: true,
@@ -447,13 +446,12 @@ export const App: React.FC = () => {
           bottomDockCollapsed: false,
           ...res.workspace.preferences
         };
+        const level = 1 + Math.floor((saved?.progress?.xp || 0) / 500);
+        if (requiredLevel(prefs.uiBorderDecoration || 'clean') > level) prefs.uiBorderDecoration = 'clean';
+        if (requiredLevel(prefs.uiBackdropPattern || 'nebula') > level) prefs.uiBackdropPattern = 'nebula';
         setPreferences(prefs);
         setPixelPerfect(prefs.pixelPerfectDefault);
-        if (prefs.openHubOnStartup === false) {
-          setViewMode('editor');
-        } else {
-          setViewMode('hub');
-        }
+        setViewMode('hub');
         if (prefs.timelineHeight) setTimelineHeight(prefs.timelineHeight);
         if (prefs.leftDockWidth) setLeftDockWidth(prefs.leftDockWidth);
         if (prefs.rightDockWidth) setRightDockWidth(prefs.rightDockWidth);
@@ -581,12 +579,18 @@ export const App: React.FC = () => {
         copy[idx] = { ...nextProj, updatedAt: new Date().toISOString() };
         return copy;
       });
+      if (recordHistory) setProfile(prev => {
+        const progress = prev.progress;
+        if (!progress || progress.edited.includes(project.id)) return prev;
+        return {...prev, progress: {...progress, xp: progress.xp + 125, edited: [...progress.edited, project.id]}};
+      });
       setDirtyRevision((rev) => rev + 1);
     },
-    [activeTabIdx, maxHistorySteps]
+    [activeTabIdx, maxHistorySteps, project.id]
   );
 
   useEffect(() => {
+    if (!ready) return;
     const timer = setTimeout(() => {
       api.saveWorkspace({
         schemaVersion: 1,
@@ -599,11 +603,11 @@ export const App: React.FC = () => {
         profile,
         recentProjects,
         customPalettes: [],
-        activeProject: project
+        activeProject: projects.length ? project : null
       });
     }, 1000);
     return () => clearTimeout(timer);
-  }, [project, preferences, profile, recentProjects, leftDockTab, rightDockTab, bottomDockCollapsed]);
+  }, [ready, projects.length, project, preferences, profile, recentProjects, leftDockTab, rightDockTab, bottomDockCollapsed]);
 
   useEffect(() => {
     if (preferences.autosaveEnabled === false) {
@@ -2213,6 +2217,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (viewMode !== 'editor') return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
         return;
@@ -2368,7 +2373,7 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    project,
+    viewMode, project,
     primaryColor,
     secondaryColor,
     handleStepActiveLayer,
@@ -2415,6 +2420,13 @@ export const App: React.FC = () => {
     return vars as React.CSSProperties;
   }, [preferences.accentColor, preferences.customThemeColors]);
 
+  const updatePreferences = (next: WorkspacePreferences) => {
+    const level = 1 + Math.floor((profile.progress?.xp || 0) / 500);
+    setPreferences({...next,
+      uiBorderDecoration: requiredLevel(next.uiBorderDecoration || 'clean') <= level ? next.uiBorderDecoration : 'clean',
+      uiBackdropPattern: requiredLevel(next.uiBackdropPattern || 'nebula') <= level ? next.uiBackdropPattern : 'nebula'
+    });
+  };
   const favWorksCount = useMemo(
     () => recentProjects.filter((r) => r.favorite).length,
     [recentProjects]
@@ -2546,7 +2558,7 @@ export const App: React.FC = () => {
       }}
     >
 
-      <header className="studio-topbar">
+      {viewMode === 'editor' && <header className="studio-topbar">
         <div className="brand-pill">
           <span className="brand-tesela-icon">❖</span>
           <strong>TESELA</strong>
@@ -2558,23 +2570,24 @@ export const App: React.FC = () => {
           <div className="btn-cluster" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
-              className={`top-btn top-btn-hub-switch ${viewMode === 'hub' ? 'active-hub' : ''}`}
+              className={`top-btn top-btn-hub-switch`}
               onClick={async () => {
                 setOpenTopMenu(null);
-                if (viewMode === 'editor') {
-                  await flushAutosaveNow();
+                try {
+                  for (const work of projects) {
+                    const result = await api.saveToGallery(work);
+                    if (!result.saved) throw new Error('No se pudo guardar la obra.');
+                    setRecentProjects(result.recentProjects);
+                  }
+                  setProjects([]); setActiveTabIdx(0); setIsPlaying(false);
+                  setUndoMap({}); setRedoMap({}); setDirtyRevision(0);
+                  lastSavedRevisionRef.current = 0;
                   setViewMode('hub');
-                } else {
-                  setViewMode('editor');
-                }
+                } catch (error) { window.alert(String(error)); }
               }}
-              title={
-                viewMode === 'hub'
-                  ? 'Ir al Editor de Píxeles con el trabajo activo'
-                  : 'Volver al Menú de Inicio y Mis Obras (guarda automáticamente)'
-              }
+              title="Guardar y cerrar los lienzos abiertos"
             >
-              <span>{viewMode === 'hub' ? '🎨 Ir al Editor' : '🏠 Inicio'}</span>
+              <span>🏠 Inicio</span>
             </button>
 
             <div className="top-dropdown-wrap">
@@ -3219,7 +3232,7 @@ export const App: React.FC = () => {
             </button>
           </div>
         </div>
-      </header>
+      </header>}
 
       {viewMode === 'hub' ? (
         <StudioHubView
@@ -3227,14 +3240,12 @@ export const App: React.FC = () => {
           recentProjects={recentProjects}
           palettes={palettes}
           preferences={preferences}
-          activeProject={project}
-          currentSpriteDataUrl={currentSpriteDataUrl}
+          currentSpriteDataUrl={undefined}
           version={appVersion}
           liveUpdateInfo={liveUpdateInfo}
-          onUpdateProfile={(next) => setProfile(next)}
-          onUpdatePreferences={(next) => setPreferences(next)}
+          onUpdateProfile={(next) => setProfile(allowedProfile(next))}
+          onUpdatePreferences={updatePreferences}
           onOpenWork={(fp) => handleOpenGalleryWork(fp)}
-          onResumeActiveProject={() => setViewMode('editor')}
           onCreateQuickProject={(params) => handleCreateNewProjectAndOpen(params)}
           onOpenNewProjectModal={() => setShowNewModal(true)}
           onOpenFileFromDisk={handleOpenFromDiskDialog}
@@ -3243,18 +3254,6 @@ export const App: React.FC = () => {
           onDeleteWork={(idOrPath) => handleDeleteGalleryWork(idOrPath)}
           onOpenPreferencesModal={() => setShowPrefsModal(true)}
           onOpenGuideModal={() => setShowGuideModal(true)}
-          onTriggerSelfUpdate={async () => {
-            if (liveUpdateInfo?.downloadUrl) {
-              setStatusMessage(`Descargando actualización v${liveUpdateInfo.latestVersion}...`);
-              const res = await api.installUpdate(liveUpdateInfo.downloadUrl);
-              if (!res.started && res.error) {
-                setStatusMessage(res.error);
-                setShowPrefsModal(true);
-              }
-            } else {
-              setShowPrefsModal(true);
-            }
-          }}
         />
       ) : (
         <>
@@ -3695,8 +3694,8 @@ export const App: React.FC = () => {
                       type="button"
                       className="btn-icon-tiny"
                       onClick={async () => {
-                        const res = await api.chooseCustomAvatarDialog();
-                        if (res.chosen && res.dataUrl) {
+                        const res = await api.pickAvatarImageDialog();
+                        if (res.picked && res.dataUrl) {
                           setReferenceImageDataUrl(res.dataUrl);
                         }
                       }}
@@ -3707,7 +3706,7 @@ export const App: React.FC = () => {
                     <button
                       type="button"
                       className="btn-icon-tiny"
-                      onClick={() => updateEditorVis({ showReferenceWindow: false })}
+                      onClick={() => toggleEditorVisField('showReferenceWindow')}
                       title="Cerrar ventana de referencia"
                     >
                       ✕
@@ -5022,7 +5021,7 @@ export const App: React.FC = () => {
           recentProjects={recentProjects}
           activeProject={project}
           currentSpriteDataUrl={currentSpriteDataUrl}
-          onUpdateProfile={(next) => setProfile(next)}
+          onUpdateProfile={(next) => setProfile(allowedProfile(next))}
           onSaveCurrentToGallery={(fav) => handleSaveCurrentToGallery(fav)}
           onToggleFavorite={(idOrPath) => handleToggleFavoriteWork(idOrPath)}
           onDeleteWork={(idOrPath) => handleDeleteGalleryWork(idOrPath)}
@@ -5127,7 +5126,7 @@ export const App: React.FC = () => {
           showLeftDock={showLeftDock}
           showRightDock={showRightDock}
           bottomDockCollapsed={bottomDockCollapsed}
-          onUpdatePreferences={(prefs) => setPreferences(prefs)}
+          onUpdatePreferences={updatePreferences}
           onToggleLeftDock={(show) => setShowLeftDock(show)}
           onToggleRightDock={(show) => setShowRightDock(show)}
           onToggleBottomDock={(collapsed) => setBottomDockCollapsed(collapsed)}
@@ -5141,7 +5140,7 @@ export const App: React.FC = () => {
           project={project}
           dataDirectory={dataDirectory}
           version={appVersion}
-          onUpdatePreferences={(prefs) => setPreferences(prefs)}
+          onUpdatePreferences={updatePreferences}
           onUpdateGridChecker={(size, colA, colB) =>
             updateActiveProject((prev) => ({
               ...prev,

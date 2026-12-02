@@ -300,6 +300,7 @@ export type UiBackdropPattern =
   | 'scanlines';
 
 export interface ArtistProfile {
+  progress?: { xp: number; day: string; edited: string[] };
   displayName: string;
   title: string;
   motto?: string;
@@ -399,7 +400,8 @@ export interface EditorVisibilityConfig {
 }
 
 export interface WorkspacePreferences {
-  language: 'es';
+  language: 'es' | 'en';
+  libraryFirst?: boolean;
   theme: StudioThemeId;
   accentColor?: string;
   customThemeColors?: CustomThemeColors;
@@ -444,7 +446,7 @@ export interface AppWorkspaceData {
   profile?: ArtistProfile;
   recentProjects: RecentProjectItem[];
   customPalettes: PalettePreset[];
-  activeProject: SpriteProject;
+  activeProject: SpriteProject | null;
 }
 
 export interface UpdateStatus {

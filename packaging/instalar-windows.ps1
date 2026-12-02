@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $appName = 'Tesela'
-$appVersion = '0.2.1'
+$appVersion = '0.3.0'
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Tesela'
 $unpackedSource = Join-Path $projectRoot 'release\win-unpacked'
 $iconSource = Join-Path $projectRoot 'assets\icon.ico'

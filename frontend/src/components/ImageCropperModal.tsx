@@ -3,6 +3,7 @@ import { api } from '../api';
 import { AvatarShape, ImageCropSettings, RecentProjectItem } from '../types';
 
 interface ImageCropperModalProps {
+  language?: 'es' | 'en';
   mode: 'avatar' | 'banner';
   initialSourceDataUrl: string;
   initialCrop?: ImageCropSettings;
@@ -21,6 +22,7 @@ interface ImageCropperModalProps {
 }
 
 export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
+  language,
   mode,
   initialSourceDataUrl,
   initialCrop,
@@ -30,6 +32,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
   onApply,
   onClose
 }) => {
+  const tr = (es: string,en: string) => language==='en' ? en : es;
   const [sourceDataUrl, setSourceDataUrl] = useState<string>(initialSourceDataUrl);
   const [zoom, setZoom] = useState<number>(
     mode === 'avatar' ? Math.max(1, initialCrop?.zoom ?? 1.15) : initialCrop?.zoom ?? 1
@@ -92,7 +95,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
     const containScale = Math.min(cropW / effW, cropH / effH);
     const fullFitZoom = Number((containScale / baseCoverScale).toFixed(3));
 
-    const minZoom = mode === 'avatar' ? 1.0 : Math.min(0.15, fullFitZoom);
+    const minZoom = 1;
     const activeZoom = Math.max(minZoom, zoom);
 
     const drawW = effW * baseCoverScale * activeZoom;
@@ -131,7 +134,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       const baseCoverScale = Math.max(cropW / effW, cropH / effH);
       const containScale = Math.min(cropW / effW, cropH / effH);
       const fullFitZoom = Number((containScale / baseCoverScale).toFixed(3));
-      const minZ = mode === 'avatar' ? 1.0 : Math.min(0.15, fullFitZoom);
+      const minZ = 1;
       const z = Math.max(minZ, targetZoom ?? zoom);
 
       const drawW = effW * baseCoverScale * z;
@@ -183,11 +186,11 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       } else {
 
         if (!initialCrop) {
-          setZoom(fullFitZ < 0.95 ? fullFitZ : 1.0);
+          setZoom(1);
           setOffsetX(0);
           setOffsetY(0);
         } else {
-          const safeZ = Math.max(Math.min(0.15, fullFitZ), initialCrop.zoom);
+          const safeZ = Math.max(1, initialCrop.zoom);
           setZoom(safeZ);
         }
       }
@@ -231,7 +234,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       const effW = Math.max(1, isRot90 ? img.height : img.width);
       const effH = Math.max(1, isRot90 ? img.width : img.height);
       const baseScale = Math.max(boxW / effW, boxH / effH);
-      const activeZoom = mode === 'avatar' ? Math.max(1.0, zoom) : zoom;
+      const activeZoom = Math.max(1, zoom);
       const finalScale = baseScale * activeZoom;
 
       const clamped = clampOffsetPair(offsetX, offsetY, activeZoom, rotation);
@@ -417,15 +420,9 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
       },
       avatarShape: mode === 'avatar' ? avatarShape : undefined,
       bannerOverlayDim: mode === 'banner' ? bannerOverlayDim : undefined,
-      bannerFitMode:
-        mode === 'banner'
-          ? zoom <= geometryInfo.fullFitZoom + 0.05
-            ? 'full'
-            : 'cover'
-          : undefined
+      bannerFitMode: mode === 'banner' ? 'cover' : undefined
     });
   };
-
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
@@ -437,8 +434,8 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
             <span>✂</span>
             <h3>
               {mode === 'avatar'
-                ? 'Ajustar Imagen de Perfil (Con Tope Automático de Bordes)'
-                : 'Personalizar Banner de Portada (Modo Imagen Completa o Panorámico)'}
+                ? tr('Encuadrar avatar','Crop avatar')
+                : tr('Encuadrar banner','Crop banner')}
             </h3>
           </div>
           <button type="button" className="btn-icon" onClick={onClose}>
@@ -452,8 +449,8 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
             <div className="cropper-stage-column">
               <div className="cropper-stage-header">
                 <span>
-                  🖱 <strong>Arrastra la imagen</strong> (tope automático para no salirte de los bordes) ·{' '}
-                  <strong>Rueda</strong> para Zoom
+                  🖱 <strong>{tr("Arrastra la imagen", "Drag the image")}</strong> {tr("(tope automático para no salirte de los bordes) ·", "within the crop boundaries ·")}{' '}
+                  <strong>Rueda</strong> {tr("para Zoom", "to zoom")}
                 </span>
                 <button
                   type="button"
@@ -467,7 +464,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                     }
                   }}
                 >
-                  📁 Elegir otra imagen de mi PC...
+                  {tr("📁 Elegir otra imagen de mi PC...", "Choose an image…")}
                 </button>
               </div>
 
@@ -500,7 +497,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
               </div>
 
               <div className="cropper-quick-presets">
-                <span className="subtool-label">Encuadre Rápido:</span>
+                <span className="subtool-label">{tr("Encuadre Rápido:", "Quick framing")}</span>
                 {mode === 'banner' && (
                   <button
                     type="button"
@@ -508,14 +505,14 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                       Math.abs(zoom - geometryInfo.fullFitZoom) < 0.04 ? 'active' : ''
                     }`}
                     onClick={() => {
-                      setZoom(geometryInfo.fullFitZoom);
+                      setZoom(1);
                       setOffsetX(0);
                       setOffsetY(0);
                       setAmbientBlurFill(true);
                     }}
                     title="Encaja el 100% del alto y ancho de tu imagen para que se vea completa de principio a fin"
                   >
-                    🖼 Ver Imagen Completa (100%)
+                    {tr("Centrar encuadre", "Center crop")}
                   </button>
                 )}
                 <button
@@ -542,7 +539,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                     setOffsetY(clamped.oy);
                   }}
                 >
-                  Enfocar Rostro / Parte Superior
+                  {tr("Enfocar Rostro / Parte Superior", "Focus on face")}
                 </button>
                 <button
                   type="button"
@@ -553,7 +550,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                     setOffsetY(0);
                   }}
                 >
-                  Detalle Cercano (2.4x)
+                  {tr("Detalle Cercano (2.4x)", "Close-up (2.4×)")}
                 </button>
                 <button
                   type="button"
@@ -577,13 +574,13 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                   onClick={() => setFlipH((f) => !f)}
                   title="Invertir horizontalmente"
                 >
-                  ⇄ Espejo
+                  {tr("⇄ Espejo", "Mirror")}
                 </button>
               </div>
 
               {recentProjects.length > 0 && (
                 <div className="cropper-gallery-strip">
-                  <small>O elige cualquiera de tus obras para recortar una sección:</small>
+                  <small>{tr("O elige cualquiera de tus obras para recortar una sección:", "Or crop one of your artworks")}</small>
                   <div className="cropper-gallery-thumbs">
                     {recentProjects.map((w) =>
                       w.previewPngBase64 ? (
@@ -615,16 +612,16 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
             <div className="cropper-controls-column">
               <div className="fx-section">
                 <h4>
-                  1. Zoom y Desplazamiento{' '}
+                  {tr("1. Zoom y Desplazamiento", "Zoom and position")}{' '}
                   {mode === 'avatar' && (
                     <span style={{ color: 'var(--accent-emerald)', fontSize: '10.5px' }}>
-                      (✓ Tope de Bordes Activo)
+                      {tr("(✓ Tope de Bordes Activo)", "Edge limits enabled")}
                     </span>
                   )}
                 </h4>
                 <div className="form-row">
                   <label>
-                    Zoom / Acercamiento: {Math.round(zoom * 100)}%{' '}
+                    {tr("Zoom / Acercamiento:", "Zoom")} {Math.round(zoom * 100)}%{' '}
                     {mode === 'avatar' && '(Mínimo 100% para cubrir siempre el marco)'}
                   </label>
                   <input
@@ -642,7 +639,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                 <div className="form-grid-2" style={{ marginTop: '6px' }}>
                   <div className="form-row">
                     <label>
-                      Posición Horizontal ({offsetX} px · Tope ±{geometryInfo.maxOx}px)
+                      {tr("Posición Horizontal (", "Horizontal position (")}{offsetX} {tr("px · Tope ±", "px · limit ±")}{geometryInfo.maxOx}px)
                     </label>
                     <input
                       type="range"
@@ -657,7 +654,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                   </div>
                   <div className="form-row">
                     <label>
-                      Posición Vertical ({offsetY} px · Tope ±{geometryInfo.maxOy}px)
+                      {tr("Posición Vertical (", "Vertical position (")}{offsetY} {tr("px · Tope ±", "px · limit ±")}{geometryInfo.maxOy}px)
                     </label>
                     <input
                       type="range"
@@ -674,27 +671,27 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
 
                 <div className="form-grid-2" style={{ marginTop: '8px' }}>
                   <div className="form-row">
-                    <label>Filtro de Escalado</label>
+                    <label>{tr("Filtro de Escalado", "Scaling filter")}</label>
                     <div className="segmented-group">
                       <button
                         type="button"
                         className={pixelated ? 'active' : ''}
                         onClick={() => setPixelated(true)}
                       >
-                        Pixel Art Nítido
+                        {tr("Pixel Art Nítido", "Sharp pixels")}
                       </button>
                       <button
                         type="button"
                         className={!pixelated ? 'active' : ''}
                         onClick={() => setPixelated(false)}
                       >
-                        Foto Suave
+                        {tr("Foto Suave", "Smooth photo")}
                       </button>
                     </div>
                   </div>
 
                   <div className="form-row">
-                    <label>Color Base</label>
+                    <label>{tr("Color Base", "Base color")}</label>
                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                       <input
                         type="color"
@@ -716,7 +713,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
 
                 {mode === 'avatar' && (
                   <div className="form-row" style={{ marginTop: '10px' }}>
-                    <label>Forma del Marco de tu Imagen de Perfil</label>
+                    <label>{tr("Forma del Marco de tu Imagen de Perfil", "Avatar frame shape")}</label>
                     <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                       {(
                         [
@@ -744,19 +741,10 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
 
                 {mode === 'banner' && (
                   <>
-                    <div className="form-row" style={{ marginTop: '10px' }}>
-                      <label className="checkbox-line">
-                        <input
-                          type="checkbox"
-                          checked={ambientBlurFill}
-                          onChange={(e) => setAmbientBlurFill(e.target.checked)}
-                        />
-                        <strong>Relleno Ambiental Difuminado en Bordes</strong> (permite ver tu imagen completa al 100% sin barras oscuras a los lados)
-                      </label>
-                    </div>
+
                     <div className="form-row" style={{ marginTop: '8px' }}>
                       <label>
-                        Oscurecimiento Suave para Texto sobre el Banner ({bannerOverlayDim}%)
+                        {tr("Oscurecimiento Suave para Texto sobre el Banner (", "Banner shading (")}{bannerOverlayDim}%)
                       </label>
                       <input
                         type="range"
@@ -771,7 +759,7 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
               </div>
 
               <div className="fx-section" style={{ marginTop: '10px' }}>
-                <h4>2. Vista Previa en Tiempo Real</h4>
+                <h4>{tr("2. Vista Previa en Tiempo Real", "Live preview")}</h4>
                 <div className="cropper-live-preview-box">
                   <canvas
                     ref={previewCanvasRef}
@@ -781,11 +769,11 @@ export const ImageCropperModal: React.FC<ImageCropperModalProps> = ({
                   />
                   {mode === 'avatar' ? (
                     <small style={{ color: 'var(--text-muted)' }}>
-                      El tope automático garantiza que tu avatar siempre esté 100% cubierto por la imagen sin espacios vacíos.
+                      {tr("El tope automático garantiza que tu avatar siempre esté 100% cubierto por la imagen sin espacios vacíos.", "Your avatar always fills the frame.")}
                     </small>
                   ) : (
                     <small style={{ color: 'var(--text-muted)' }}>
-                      Pulsa <strong>&ldquo;🖼 Ver Imagen Completa (100%)&rdquo;</strong> para que toda tu ilustración se vea completa en el banner.
+                      Pulsa <strong>&ldquo;Centrar encuadre&rdquo;</strong> para centrar la imagen y cubrir todo el banner.
                     </small>
                   )}
                 </div>

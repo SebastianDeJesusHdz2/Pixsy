@@ -5750,3 +5750,54 @@ body,
   max-width: 95vw;
 }
 
+
+/* Library and account navigation */
+.home-shell { flex-direction:column; min-height:0 }
+.home-shell [hidden] {display:none!important}
+.home-bar,.home-library-heading,.home-tools,.home-library-heading>div,.home-tabs {display:flex;align-items:center;gap:12px}
+.home-bar {min-height:62px;padding:0 max(4vw,24px);background:var(--bg-panel);border-bottom:1px solid var(--border-strong)}
+.home-bar button,.home-library-heading button,.home-tabs button,.home-mini button {border:1px solid var(--border-strong);background:var(--bg-panel-alt);color:var(--text-main);border-radius:8px;padding:9px 15px;cursor:pointer}
+.home-bar .home-brand {font-size:23px;font-weight:750;letter-spacing:-1px;background:none;border:0;padding-left:0}
+.home-brand span {color:var(--accent)}
+.home-tools {margin-left:auto;position:relative}
+.home-tools button {display:inline-flex;gap:9px;align-items:center}
+.home-tools .home-account {padding:4px 12px 4px 5px}
+.home-mini {position:absolute;top:110%;right:0;z-index:10;min-width:220px;display:grid;gap:10px;padding:20px;background:var(--bg-panel);border:1px solid var(--border-strong);border-radius:12px;box-shadow:0 10px 28px #0006}
+.home-mini progress {width:100%;accent-color:var(--accent)}
+.home-stage {padding:24px max(4vw,calc((100vw - 1380px)/2)) 50px;gap:20px}
+.home-stage>* {flex-shrink:0}
+.home-library-heading {justify-content:space-between}
+.home-stage h1,.home-stage h2 {margin:0;letter-spacing:-.035em}
+.home-library-heading h1 {font-size:32px}
+.home-library-heading .btn-primary,.home-tabs button[aria-pressed=true] {background:var(--accent);color:#15151a;border-color:transparent;font-weight:700}
+.home-stage .hub-hero-banner-v3 {justify-content:flex-end;isolation:isolate}
+.home-banner-art {position:absolute;inset:0;background:linear-gradient(90deg,#101223ee 6%,#17182f55 60%,transparent),url('../../assets/showcase/santuario-jade.png') center 48% / cover;image-rendering:pixelated;opacity:.88}
+.home-stage .hub-hero-bottom-scrim {position:relative;margin-top:auto;z-index:3;color:white}
+.home-stage .hub-collections-section {order:2}
+.home-stage .hub-featured-vitrina {order:3}
+.home-stage .hub-gallery-showcase-section>h2 {margin:2px 0 12px}
+.home-stage .collections-shelf-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px}
+.home-stage .collection-shelf-card {min-width:0;min-height:88px;border-top-width:3px;background:var(--bg-panel-alt)}
+.home-stage .collection-shelf-icon {font-size:20px}
+.home-stage .collection-shelf-mini-thumbs:has(.collection-empty-tag) {display:none}
+.home-stage .avatar-picker-row {display:grid;grid-template-columns:repeat(auto-fit,minmax(116px,1fr));gap:10px}
+.home-stage .avatar-preset-btn {justify-content:start;padding:9px}
+.home-tabs {flex-wrap:wrap;padding:14px 0}
+.home-general,.home-rewards {display:grid;gap:14px;padding:18px;background:var(--bg-panel-alt);border-radius:var(--hub-radius)}
+.home-general label {display:flex;align-items:center;gap:16px;justify-content:space-between;max-width:520px}
+.home-stage button:disabled {opacity:.45;cursor:not-allowed}
+.home-stage .banner-particle-node {font-size:clamp(18px,2vw,34px);text-shadow:0 0 7px currentColor,1px 2px 3px #000;animation-name:home-particles}
+@keyframes home-particles {0%,100%{transform:translateY(8px);opacity:.8}50%{transform:translateY(-18px) scale(1.12);opacity:1}}
+@media(prefers-reduced-motion:reduce){.home-stage .banner-particle-node{animation:none}}
+
+.home-greeting {position:absolute;z-index:3;top:18px;left:24px;color:white;text-shadow:0 1px 4px black}
+.home-stage .hub-gallery-toolbar-v2 .segmented-group {flex-shrink:0}
+.home-rewards p {margin:0;padding-bottom:8px;border-bottom:1px solid var(--border-strong)}
+.home-stage .page-artist progress {accent-color:var(--accent)}
+
+.home-mini {border-top:3px solid var(--mini-accent,var(--accent));background:linear-gradient(150deg,color-mix(in srgb,var(--mini-accent,var(--accent)) 15%,var(--bg-panel)),var(--bg-panel) 70%)}
+.mini-cyber-neon {--mini-accent:#45dbe7}
+.mini-sakura-dream {--mini-accent:#ed84af}
+.mini-crimson-abyss {--mini-accent:#ef586a}
+.mini-emerald-sanctuary {--mini-accent:#47d198}
+.home-card-style {display:block;margin:0 0 12px}

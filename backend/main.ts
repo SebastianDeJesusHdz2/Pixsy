@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.2.1';
+const APP_VERSION = '0.3.0';
 const APP_ID = 'com.sebastiandejesushdz2.tesela';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
@@ -101,45 +101,50 @@ function createMainWindow(): void {
       setTimeout(async () => {
         try {
           if (mainWindow && !mainWindow.isDestroyed()) {
-            const domCheck = await mainWindow.webContents.executeJavaScript(`
-              (async () => {
-                const firstDropdownBtn = document.querySelector('.top-dropdown-wrap > button');
-                if (firstDropdownBtn) firstDropdownBtn.click();
-                await new Promise((r) => setTimeout(r, 80));
-                const menuEl = document.querySelector('.top-dropdown-menu');
-                const rect = menuEl ? menuEl.getBoundingClientRect() : null;
-                const topbarStyle = window.getComputedStyle(document.querySelector('.studio-topbar'));
-                const actionsStyle = window.getComputedStyle(document.querySelector('.topbar-actions'));
-                return {
-                  hasTopbar: Boolean(document.querySelector('.studio-topbar')),
-                  dropdownCount: document.querySelectorAll('.top-dropdown-wrap').length,
-                  menuOpened: Boolean(menuEl),
-                  menuHeight: rect ? rect.height : 0,
-                  menuWidth: rect ? rect.width : 0,
-                  topbarOverflowY: topbarStyle.overflowY,
-                  actionsOverflowY: actionsStyle.overflowY,
-                  hasHubV2: Boolean(document.querySelector('.studio-hub-v2')),
-                  hasHeroV3: Boolean(document.querySelector('.hub-hero-banner-v3'))
-                };
-              })()
-            `);
-            if (
-              !domCheck.hasTopbar ||
-              !domCheck.menuOpened ||
-              domCheck.menuHeight < 80 ||
-              domCheck.topbarOverflowY !== 'visible' ||
-              domCheck.actionsOverflowY !== 'visible'
-            ) {
-              console.error('Fallo en verificación DOM v0.2.0.1:', domCheck);
-              app.exit(1);
-              return;
+            const check = async (script: string) => {
+              if (!await mainWindow!.webContents.executeJavaScript(script)) throw new Error(script);
+            };
+            await check("document.querySelector('[data-new-canvas]') && !document.querySelector('.hub-nav-menu')");
+            if (process.argv.includes('--capture-home')) {
+              await new Promise(resolve=>setTimeout(resolve,200));
+              const shot = await mainWindow.webContents.capturePage();
+              fs.writeFileSync(path.join(process.cwd(), 'assets', 'showcase', 'menu-0.3.png'), shot.toPNG());
             }
+            await check("document.querySelector('[data-settings]').click(); true");
+            await check("Boolean(document.querySelector('.home-general select'))");
+            await check("const language = document.querySelector('.home-general select'); language.value='en'; language.dispatchEvent(new Event('change',{bubbles:true})); true");
+            await check("document.querySelector('.home-general').innerText.includes('Menu language')");
+            await check("document.querySelector('.home-account').click(); true");
+            await check("document.querySelector('.home-mini button').click(); true");
+            await check("document.querySelectorAll('.home-tabs button')[4].click(); true");
+            await check("document.querySelector('.home-rewards').innerText.includes('Level 1')");
+            if (process.argv.includes('--capture-home')) {
+              await new Promise(resolve=>setTimeout(resolve,200));
+              const shot = await mainWindow.webContents.capturePage();
+              fs.writeFileSync(path.join(process.cwd(), 'assets', 'showcase', 'profile-0.3.png'), shot.toPNG());
+            }
+            await check("document.querySelector('.home-brand').click(); true");
+            await check("document.querySelector('[data-new-canvas]').click(); true");
+            await check("Boolean(document.querySelector('.hub-create-split'))");
+            const waitFor = async (selector: string) => {
+              for (let i=0; i<50; i++) {
+                if (await mainWindow!.webContents.executeJavaScript(`Boolean(document.querySelector(${JSON.stringify(selector)}))`)) return;
+                await new Promise(resolve=>setTimeout(resolve,100));
+              }
+              throw new Error(selector);
+            };
+            await check("document.querySelector('.hub-create-launch-btn').click(); true");
+            await waitFor('.project-tab');
+            await check("document.querySelectorAll('.project-tab').length===1");
+            await check("document.querySelector('.top-btn-hub-switch').click(); true");
+            await waitFor('.home-library-heading');
+            await check("!document.querySelector('.project-tab') && Boolean(document.querySelector('.hub-work-card-v2'))");
           }
           if (fs.existsSync(store.dataDirectory)) {
             fs.rmSync(store.dataDirectory, { recursive: true, force: true });
           }
-        } catch {
-          void 0;
+        } catch (error) {
+          console.error(error); app.exit(1); return;
         }
         app.exit(0);
       }, 650);
@@ -150,6 +155,10 @@ function createMainWindow(): void {
 function registerIpcHandlers(): void {
   ipcMain.handle('tesela:loadWorkspace', () => {
     const workspace = store.loadWorkspace();
+    if (workspace.activeProject) {
+      // Preserve the last session before opening the library, including unsaved edits.
+      store.createAutosaveSnapshot(workspace.activeProject);
+    }
     return {
       workspace,
       builtInPalettes: BUILT_IN_PALETTES,

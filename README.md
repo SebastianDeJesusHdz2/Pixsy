@@ -1,8 +1,19 @@
-# Tesela · Versión 0.2.1
+# Tesela · Versión 0.3.0
 
 **Tesela** es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
 
 ---
+
+## Versión 0.3.0 · Biblioteca del artista
+
+![Biblioteca de Tesela con banner, colecciones y acceso a Nuevo lienzo](assets/showcase/menu-0.3.png)
+
+- El inicio reúne el banner del artista, las colecciones y las obras. **Nuevo lienzo** abre el selector de formatos. Al volver desde el editor, Tesela guarda los lienzos abiertos en la galería y cierra sus pestañas.
+- El mini perfil da acceso a identidad, avatar, banner, medallas y recompensas. La progresión comienza en nivel 1, con 125 XP por la primera edición de cada obra y 50 XP al regresar otro día. Cada 500 XP desbloquean un nivel.
+- En la rueda de configuración puedes elegir español o inglés para el menú, ajustar el guardado, cambiar la apariencia y ordenar la biblioteca.
+- Se amplió la selección de colecciones e iconos y se ajustaron el recorte del banner y la visibilidad de sus partículas.
+
+![Perfil y recompensas por nivel](assets/showcase/profile-0.3.png)
 
 ## Galería de Obras y Animaciones Creadas en Tesela
 
@@ -199,7 +210,7 @@ npm run pack:win
 npm run install:win
 ```
 
-Genera el instalador `release/Tesela Setup 0.1.5.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
+Genera el instalador `release/Tesela Setup 0.3.0.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
 
 ### Empaquetado e instalación en Linux
 
