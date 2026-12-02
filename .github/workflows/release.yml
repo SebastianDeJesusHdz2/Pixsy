@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+      - 'rebuild/v*'
   workflow_dispatch:
 
 permissions:
@@ -19,8 +20,15 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
+      - name: Resolve source tag
+        id: source
+        shell: bash
+        run: echo "ref=${GITHUB_REF#refs/tags/rebuild/}" >> "$GITHUB_OUTPUT"
+
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.ref }}
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -39,20 +47,36 @@ jobs:
 
       - name: Package Windows x64 Installer (.exe)
         if: matrix.os == 'windows-latest'
-        run: npm run pack:win
+        run: npm run pack:win -- --publish never
 
       - name: Package Linux x64 (.AppImage & .tar.gz)
         if: matrix.os == 'ubuntu-latest'
-        run: npm run pack:linux
+        run: npm run pack:linux -- --publish never
 
-      - name: Publish Release Assets to GitHub Releases
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+      - name: Collect packages
+        uses: actions/upload-artifact@v4
         with:
-          draft: false
-          prerelease: false
-          generate_release_notes: true
-          files: |
+          name: tesela-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
             release/*.exe
             release/*.AppImage
             release/*.tar.gz
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - id: release
+        run: echo "tag=${GITHUB_REF_NAME#rebuild/}" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: packages/*
