@@ -26,8 +26,8 @@
   "build": {
     "appId": "com.sebastiandejesushdz2.tesela",
     "productName": "Pixsy",
-    "buildVersion": "0.3.11",
-    "artifactName": "${productName} Setup 0.3.11.${ext}",
+    "buildVersion": "0.3.11.1",
+    "artifactName": "${productName} Setup 0.3.11.1.${ext}",
     "asarUnpack": [
       "assets/**/*"
     ],

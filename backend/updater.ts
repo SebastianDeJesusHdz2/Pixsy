@@ -2,6 +2,7 @@ import { spawn } from 'child_process';
 import fs from 'fs';
 import https from 'https';
 import os from 'os';
+import { pipeline } from 'stream/promises';
 import path from 'path';
 import { UpdateStatus } from './types';
 
@@ -90,7 +91,8 @@ export async function checkGitHubUpdate(currentVersion: string): Promise<UpdateS
     }
     notes = String(release.body || `Versión v${tagName} disponible en GitHub Releases.`);
   } catch {
-    void 0;
+    return { checking: false, available: false, currentVersion, latestVersion: currentVersion,
+      error: 'No se pudo consultar GitHub Releases.' };
   }
 
   const available = compareSemver(latestReleaseVer, currentVersion) > 0;
@@ -115,7 +117,22 @@ export async function checkGitHubUpdate(currentVersion: string): Promise<UpdateS
   };
 }
 
-export async function downloadAndInstallUpdate(
+type InstallResult = { started: boolean; error?: string };
+let pendingInstall: Promise<InstallResult> | undefined;
+
+export function downloadAndInstallUpdate(downloadUrl: string): Promise<InstallResult> {
+  if (!pendingInstall) {
+    pendingInstall = installRelease(downloadUrl)
+      .catch((error: Error) => ({ started: false, error: error.message }))
+      .then(result => {
+        if (!result.started) pendingInstall = undefined;
+        return result;
+      });
+  }
+  return pendingInstall;
+}
+
+async function installRelease(
   downloadUrl: string
 ): Promise<{ started: boolean; error?: string }> {
   if (!downloadUrl) {
@@ -158,29 +175,32 @@ export async function downloadAndInstallUpdate(
   const ext = isWin ? '.exe' : '.AppImage';
   const targetFile = path.join(os.tmpdir(), `Tesela-Update-${Date.now()}${ext}`);
 
-  await new Promise<void>((resolve, reject) => {
-    const download = (url: string) => {
-      https
-        .get(url, { headers: { 'User-Agent': 'Tesela-Desktop-Updater/0.1.3' } }, (res) => {
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const download = (url: string, redirects = 0) => {
+        const req = https.get(url, { headers: { 'User-Agent': 'Pixsy-Updater' } }, res => {
           if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-            download(res.headers.location);
+            res.resume();
+            if (redirects === 8) return reject(new Error('Demasiadas redirecciones.'));
+            download(new URL(res.headers.location, url).href, redirects + 1);
             return;
           }
           if (res.statusCode !== 200) {
+            res.resume();
             reject(new Error(`Error de descarga HTTP ${res.statusCode}`));
             return;
           }
-          const out = fs.createWriteStream(targetFile);
-          res.pipe(out);
-          out.on('finish', () => {
-            out.close();
-            resolve();
-          });
-        })
-        .on('error', reject);
-    };
-    download(downloadUrl);
-  });
+          pipeline(res, fs.createWriteStream(targetFile)).then(resolve, reject);
+        });
+        req.setTimeout(30000, () => req.destroy(new Error('La descarga dejó de responder.')));
+        req.on('error', reject);
+      };
+      download(downloadUrl);
+    });
+  } catch (error) {
+    await fs.promises.rm(targetFile, { force: true });
+    throw error;
+  }
 
   if (isWin) {
     // NSIS owns the upgrade and restarts the installed app after the files are in place.

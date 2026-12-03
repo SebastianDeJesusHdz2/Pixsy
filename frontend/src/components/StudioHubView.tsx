@@ -288,6 +288,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   const [newBgColor, setNewBgColor] = useState<string>('#181C26');
 
   const [localUpdateCheck, setLocalUpdateCheck] = useState<UpdateStatus | null>(null);
+  const [installBusy, setInstallBusy] = useState(false);
+  const [installError, setInstallError] = useState('');
   const effectiveUpdate = localUpdateCheck || liveUpdateInfo;
 
   const visibleSections: HubVisibleSections = {
@@ -2359,62 +2361,40 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
 
             {systemSubTab === 'updates' && (
               <div className="hub-update-status-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-                  <div className="update-versions-row">
-                    <div className="update-ver-box">
-                      <small>{tr("VERSIÓN INSTALADA", "INSTALLED VERSION")}</small>
-                      <strong>v{version}</strong>
-                    </div>
-                    <span className="update-arrow">➔</span>
-                    <div className="update-ver-box latest">
-                      <small>{tr("ÚLTIMA VERSIÓN EN GITHUB", "LATEST RELEASE")}</small>
-                      <strong>v{effectiveUpdate?.latestVersion || version}</strong>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={async () => {
-                      setLocalUpdateCheck({
-                        checking: true,
-                        available: false,
-                        currentVersion: version,
-                        latestVersion: version
-                      });
-                      const res = await api.checkUpdates();
-                      setLocalUpdateCheck(res);
-                    }}
-                  >
-                    {tr("🔄 Buscar Nueva Versión Ahora", "Check for updates")}
-                  </button>
+                <div className="pixsy-release-heading">
+                  <h2>{t('Actualizaciones de Pixsy','Pixsy updates')}</h2>
+                  {effectiveUpdate?.releaseUrl && <button className="btn-secondary" onClick={()=>api.openExternalUrl(effectiveUpdate.releaseUrl!)}>{t('Ver en GitHub','View on GitHub')} ↗</button>}
                 </div>
-
-                {effectiveUpdate?.available ? (
-                  <div className="update-available-banner">
-                    <div>
-                      <h3>{tr("🎉 ¡Nueva versión v", "New version v")}{effectiveUpdate.latestVersion} {tr("disponible para instalar!", "available")}</h3>
-                      <p>{effectiveUpdate.notes}</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-accent"
-                      onClick={async () => {
-                        if (effectiveUpdate.downloadUrl) {
-                          const result = await api.installUpdate(effectiveUpdate.downloadUrl);
-                          if (!result.started) window.alert(result.error);
-                        }
-                      }}
-                    >
-                      ⬇ Descargar e Instalar v{effectiveUpdate.latestVersion} Automáticamente
-                    </button>
-                  </div>
-                ) : (
-                  <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-                    {effectiveUpdate?.notes ||
-                      `Estás ejecutando Pixsy v${version}. Pulsa "Buscar Nueva Versión Ahora" para consultar GitHub Releases.`}
-                  </p>
-                )}
+                <div className="update-versions-row">
+                  <div className="update-ver-box"><small>{t('Instalada','Installed')}</small><strong>v{version}</strong></div>
+                  <div className="update-ver-box latest"><small>GitHub Releases</small><strong>{effectiveUpdate && !effectiveUpdate.checking && !effectiveUpdate.error ? 'v'+effectiveUpdate.latestVersion : '—'}</strong></div>
+                </div>
+                <p role="status" aria-live="polite">{installError || (installBusy
+                  ? t('Descargando la actualización. Pixsy volverá a abrirse al terminar.','Downloading the update. Pixsy will reopen when finished.')
+                  : effectiveUpdate?.checking ? t('Consultando GitHub…','Checking GitHub…')
+                  : effectiveUpdate?.error ? t('No se pudo consultar GitHub. Vuelve a intentarlo.','GitHub could not be reached. Please try again.')
+                  : effectiveUpdate?.available ? t('Hay una actualización disponible.','An update is available.')
+                  : effectiveUpdate ? t('Tienes la versión más reciente.','You have the latest release.')
+                  : t('Consulta si hay una versión nueva.','Check for a new release.'))}</p>
+                <div className="pixsy-release-actions">
+                  <button type="button" className="btn-secondary" disabled={installBusy || effectiveUpdate?.checking} onClick={async()=>{
+                    setInstallError('');
+                    setLocalUpdateCheck({ checking:true,available:false,currentVersion:version,latestVersion:version });
+                    try { setLocalUpdateCheck(await api.checkUpdates()); }
+                    catch { setLocalUpdateCheck({ checking:false,available:false,currentVersion:version,latestVersion:version,error:'offline' }); }
+                  }}>{t('Buscar actualización','Check for updates')}</button>
+                  {effectiveUpdate?.available && effectiveUpdate.downloadUrl && <button type="button" className="btn-primary" disabled={installBusy} onClick={async()=>{
+                    setInstallBusy(true);
+                    setInstallError('');
+                    try {
+                      const result=await api.installUpdate(effectiveUpdate.downloadUrl!);
+                      if (!result.started) throw new Error(result.error || t('No se pudo iniciar la instalación.','Installation could not start.'));
+                    } catch (error) {
+                      setInstallBusy(false);
+                      setInstallError(String(error));
+                    }
+                  }}>{installBusy ? t('Actualizando…','Updating…') : t('Actualizar a','Update to')+' v'+effectiveUpdate.latestVersion}</button>}
+                </div>
               </div>
             )}
           </section>

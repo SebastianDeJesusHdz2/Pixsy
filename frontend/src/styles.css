@@ -5841,3 +5841,8 @@ body,
 .home-mini.mini-aurora-prism {border-color:#bcf5de;color:#f5faff;background:linear-gradient(145deg,transparent 8%,#4cdbb650 24%,transparent 38%,#9b76ed55 55%,transparent 68%),linear-gradient(120deg,#142942,#182337 56%,#36294b);background-size:150% 150%;animation:pixsy-aurora 9s ease-in-out infinite alternate}
 @keyframes pixsy-aurora {to {background-position:100% 80%}}
 @media(prefers-reduced-motion:reduce){.home-mini.mini-aurora-prism{animation:none}}
+
+.pixsy-release-heading,.pixsy-release-actions {display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.pixsy-release-heading {justify-content:space-between}
+.page-system .hub-update-status-card {display:grid;gap:16px}
+.page-system .hub-update-status-card p {margin:0;color:var(--text-main)}
