@@ -1,8 +1,15 @@
-# Tesela · Versión 0.3.0
+# Pixsy · Versión 0.3.0.1
 
-**Tesela** es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
+**Pixsy** (antes Tesela) es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
 
 ---
+
+## Versión 0.3.0.1 · Pixsy
+
+- Nuevo nombre y monograma pixelado para Windows. La actualización conserva el identificador de instalación, los proyectos `.tesela`, el perfil y las preferencias locales. Las tarjetas Atlas lunar y Prisma auroral se desbloquean en los niveles 16 y 17.
+- En el editor, **Dibujo** reúne pincel, tinta y trama. **Lienzo** reúne capa, simetría y cuadrícula. Los paneles recuerdan su tamaño, pestaña y estado al volver a abrir la aplicación.
+- **Configuración → Accesibilidad** incorpora movimiento reducido, foco de teclado destacado y controles amplios. El mini perfil muestra lema, especialidades, número de obras y progreso.
+- En **Perfil → Identidad** puedes buscar y seleccionar entre 80 especialidades, además de conservar las etiquetas que ya tenías.
 
 ## Versión 0.3.0 · Biblioteca del artista
 
@@ -210,7 +217,7 @@ npm run pack:win
 npm run install:win
 ```
 
-Genera el instalador `release/Tesela Setup 0.3.0.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
+Genera el instalador `release/Pixsy Setup 0.3.0.1.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
 
 ### Empaquetado e instalación en Linux
 

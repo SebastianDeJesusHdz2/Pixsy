@@ -5,31 +5,18 @@ const zlib = require('zlib');
 const assetsDir = path.join(__dirname, '..', 'assets');
 fs.mkdirSync(assetsDir, { recursive: true });
 
-const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#131722" />
-      <stop offset="100%" stop-color="#0B0D13" />
-    </linearGradient>
-  </defs>
-  <rect x="12" y="12" width="232" height="232" rx="48" fill="url(#bg)" stroke="#F59E0B" stroke-width="6" />
-  <rect x="56" y="56" width="36" height="36" fill="#F59E0B" />
-  <rect x="92" y="56" width="36" height="36" fill="#FBBF24" />
-  <rect x="128" y="56" width="36" height="36" fill="#F05B4F" />
-  <rect x="56" y="92" width="36" height="36" fill="#38BDF8" />
-  <rect x="92" y="92" width="36" height="36" fill="#F5F8FF" />
-  <rect x="128" y="92" width="36" height="36" fill="#F59E0B" />
-  <rect x="164" y="92" width="36" height="36" fill="#C9343E" />
-  <rect x="56" y="128" width="36" height="36" fill="#1E6F8C" />
-  <rect x="92" y="128" width="36" height="36" fill="#38BDF8" />
-  <rect x="128" y="128" width="36" height="36" fill="#10B981" />
-  <rect x="164" y="128" width="36" height="36" fill="#F7C179" />
-  <rect x="92" y="164" width="36" height="36" fill="#10B981" />
-  <rect x="128" y="164" width="36" height="36" fill="#A9E86B" />
-</svg>
-`;
-
-fs.writeFileSync(path.join(assetsDir, 'icon.svg'), svgContent, 'utf8');
+// Shared 16-pixel master for the taskbar, executable and in-app wordmark.
+const glyph = [
+  '................','................','...mmmmmm.......','...mwwwwwm..g...',
+  '...mw...wm.ggg..','...mw...wm..g...','...mwwwwwm......','...mwwwwm.......',
+  '...mw.......g...','...mw.....ggg...','...mw......gg...',
+  '...mw...........','...mm...........','................','................','................'
+];
+const colors = { m: '#a895ff', w: '#f9f6ff', g: '#60f6bf' };
+const cells = glyph.flatMap((row,y) => [...row].flatMap((c,x) =>
+  colors[c] ? [`<rect x="${x}" y="${y}" width="1" height="1" fill="${colors[c]}"/>`] : []));
+const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="#302054"/>${cells.join('')}</svg>`;
+fs.writeFileSync(path.join(assetsDir, 'icon.svg'), svgContent);
 
 function crc32(buf) {
   let c = 0xffffffff;
@@ -63,74 +50,13 @@ function insideRoundedRect(x, y, rx, ry, rw, rh, rad) {
 
 function renderIconRgba(size) {
   const rgba = Buffer.alloc(size * size * 4);
-  const mosaic = [
-    [[245, 158, 11], [251, 191, 36], [240, 91, 79], null],
-    [[56, 189, 248], [245, 248, 255], [245, 158, 11], [201, 52, 62]],
-    [[30, 111, 140], [56, 189, 248], [16, 185, 129], [247, 193, 121]],
-    [null, [16, 185, 129], [169, 232, 107], [245, 158, 11]]
-  ];
-
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const ux = (x + 0.5) * (256 / size);
-      const uy = (y + 0.5) * (256 / size);
-      const idx = (y * size + x) * 4;
-
-      if (!insideRoundedRect(ux, uy, 8, 8, 240, 240, 48)) {
-        rgba[idx] = 0;
-        rgba[idx + 1] = 0;
-        rgba[idx + 2] = 0;
-        rgba[idx + 3] = 0;
-        continue;
-      }
-
-      const borderThickness = size <= 24 ? 16 : 10;
-      const isInner = insideRoundedRect(
-        ux,
-        uy,
-        8 + borderThickness,
-        8 + borderThickness,
-        240 - borderThickness * 2,
-        240 - borderThickness * 2,
-        40
-      );
-      if (!isInner) {
-        rgba[idx] = 245;
-        rgba[idx + 1] = 158;
-        rgba[idx + 2] = 11;
-        rgba[idx + 3] = 255;
-        continue;
-      }
-
-      const t = (ux + uy) / 512;
-      let r = Math.round(24 * (1 - t) + 12 * t);
-      let g = Math.round(29 * (1 - t) + 15 * t);
-      let b = Math.round(44 * (1 - t) + 22 * t);
-
-      if (ux >= 48 && ux < 208 && uy >= 48 && uy < 208) {
-        const col = Math.floor((ux - 48) / 40);
-        const row = Math.floor((uy - 48) / 40);
-        const inCellX = (ux - 48) % 40;
-        const inCellY = (uy - 48) % 40;
-        const cellColor = mosaic[row] && mosaic[row][col];
-        if (cellColor) {
-          const gap = size <= 24 ? 1.5 : 2.5;
-          if (inCellX >= gap && inCellX < 40 - gap && inCellY >= gap && inCellY < 40 - gap) {
-            r = cellColor[0];
-            g = cellColor[1];
-            b = cellColor[2];
-          } else {
-            r = 11;
-            g = 13;
-            b = 19;
-          }
-        }
-      }
-
-      rgba[idx] = r;
-      rgba[idx + 1] = g;
-      rgba[idx + 2] = b;
-      rgba[idx + 3] = 255;
+  for (let y=0; y<size; y++) {
+    for (let x=0; x<size; x++) {
+      const gx=(x+0.5)*16/size, gy=(y+0.5)*16/size;
+      if (!insideRoundedRect(gx,gy,0,0,16,16,3)) continue;
+      const color=colors[glyph[Math.floor(gy)][Math.floor(gx)]] || '#302054';
+      const offset=(y*size+x)*4;
+      rgba.writeUInt32BE(parseInt(color.slice(1)+'ff',16),offset);
     }
   }
   return rgba;
@@ -234,4 +160,4 @@ sizes.forEach((sz, idx) => {
 const icoBuffer = Buffer.concat([icoHeader, dirBuf, ...payloads]);
 fs.writeFileSync(path.join(assetsDir, 'icon.ico'), icoBuffer);
 
-console.log('Iconos multi-resolucion de Tesela generados en:', assetsDir);
+console.log('Iconos multi-resolucion de Pixsy generados en:', assetsDir);

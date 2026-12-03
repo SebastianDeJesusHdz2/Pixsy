@@ -326,7 +326,7 @@ export interface ArtistProfile {
   featuredWorkIds?: string[];
   collections?: SpriteCollection[];
   projectCollectionsMap?: Record<string, string[]>;
-  profileCardTheme?: 'royal-gold' | 'cyber-neon' | 'sakura-dream' | 'crimson-abyss' | 'emerald-sanctuary';
+  profileCardTheme?: 'royal-gold' | 'cyber-neon' | 'sakura-dream' | 'crimson-abyss' | 'emerald-sanctuary' | 'lunar-atlas' | 'aurora-prism';
 }
 
 export interface CustomThemeColors {
@@ -422,6 +422,13 @@ export interface WorkspacePreferences {
   leftDockTab?: 'color' | 'palette' | 'ramps' | 'all';
   rightDockTab?: 'preview' | 'tags' | 'slices' | 'profile';
   bottomDockCollapsed?: boolean;
+  showLeftDock?: boolean;
+  showRightDock?: boolean;
+  contextTab?: 'draw' | 'canvas';
+  colorSections?: Partial<Record<'color' | 'ramps' | 'palette', boolean>>;
+  reduceMotion?: boolean;
+  strongFocus?: boolean;
+  spaciousControls?: boolean;
   defaultCanvasWidth: number;
   defaultCanvasHeight: number;
   defaultFps: number;

@@ -146,7 +146,7 @@ export const api: TeselaBridge = {
         profile: {
           displayName: 'Artista Pixel',
           title: 'Creador de Sprites & Animación 2D',
-          bio: 'Colección personal de sprites creados en Tesela.',
+          bio: 'Colección personal de sprites creados en Pixsy.',
           avatarPresetId: 'knight',
           bannerColor: '#F59E0B'
         },
@@ -156,7 +156,7 @@ export const api: TeselaBridge = {
       },
       builtInPalettes: BUILT_IN_PALETTES,
       dataDirectory: 'LocalStorage (Modo Web)',
-      version: '0.3.0'
+      version: '0.3.0.1'
     };
   },
   async saveWorkspace(data) {

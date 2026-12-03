@@ -13,6 +13,8 @@ import { PalettePreset, ShadingRamp } from '../types';
 import { ActionSvg } from './Icons';
 
 interface ColorStudioProps {
+  collapsedSections: Partial<Record<'color' | 'ramps' | 'palette', boolean>>;
+  onToggleSection: (section: 'color' | 'ramps' | 'palette') => void;
   width: number;
   activeTab: 'color' | 'palette' | 'ramps' | 'all';
   primaryColor: string;
@@ -39,6 +41,7 @@ interface ColorStudioProps {
 }
 
 export const ColorStudio: React.FC<ColorStudioProps> = ({
+  collapsedSections, onToggleSection,
   width,
   activeTab,
   primaryColor,
@@ -66,9 +69,9 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
   const [editTarget, setEditTarget] = useState<'primary' | 'secondary'>('primary');
   const activeHex = editTarget === 'primary' ? primaryColor : secondaryColor;
 
-  const [collapsedColor, setCollapsedColor] = useState(false);
-  const [collapsedRamps, setCollapsedRamps] = useState(false);
-  const [collapsedPalette, setCollapsedPalette] = useState(false);
+  const collapsedColor = collapsedSections.color;
+  const collapsedRamps = collapsedSections.ramps;
+  const collapsedPalette = collapsedSections.palette;
 
   const setActiveHex = useCallback(
     (hex: string) => {
@@ -298,7 +301,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
               <button
                 type="button"
                 className="section-fold-btn"
-                onClick={() => activeTab === 'all' && setCollapsedColor((c) => !c)}
+                onClick={() => activeTab === 'all' && onToggleSection('color')}
               >
                 {activeTab === 'all' ? (collapsedColor ? '▸ ' : '▾ ') : ''}Espectro 2D
               </button>
@@ -533,7 +536,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
               <button
                 type="button"
                 className="section-fold-btn"
-                onClick={() => activeTab === 'all' && setCollapsedRamps((c) => !c)}
+                onClick={() => activeTab === 'all' && onToggleSection('ramps')}
               >
                 {activeTab === 'all' ? (collapsedRamps ? '▸ ' : '▾ ') : ''}Rampas Hue-Shift
               </button>
@@ -636,7 +639,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
               <button
                 type="button"
                 className="section-fold-btn"
-                onClick={() => activeTab === 'all' && setCollapsedPalette((c) => !c)}
+                onClick={() => activeTab === 'all' && onToggleSection('palette')}
               >
                 {activeTab === 'all' ? (collapsedPalette ? '▸ ' : '▾ ') : ''}Paleta ({palette.length})
               </button>

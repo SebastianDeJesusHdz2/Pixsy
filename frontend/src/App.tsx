@@ -1,3 +1,4 @@
+const pixsyIcon = new URL('../../assets/icon.png', import.meta.url).href;
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { ArtistProfileModal, PixelAvatarBadge, allowedProfile, requiredLevel } from './components/ArtistProfileModal';
@@ -283,9 +284,9 @@ export const App: React.FC = () => {
     displayName: 'Artista Pixel',
     title: 'Creador de Sprites & Animación 2D',
     motto: 'Cada píxel cuenta una historia.',
-    bio: 'Colección personal de sprites, personajes animados y escenas pixel art creados en Tesela.',
+    bio: 'Colección personal de sprites, personajes animados y escenas pixel art creados en Pixsy.',
     specialtyTags: ['Pixel Art', 'Sprites RPG', 'Animación 2D', 'Escenarios'],
-    currentGoal: 'Creando mi galería de personajes y mundos en Tesela',
+    currentGoal: 'Creando mi galería de personajes y mundos en Pixsy',
     avatarPresetId: 'knight',
     bannerColor: '#F59E0B',
     bannerSecondaryColor: '#38BDF8',
@@ -375,7 +376,7 @@ export const App: React.FC = () => {
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoverPixel, setHoverPixel] = useState<{ x: number; y: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>(
-    'Tesela v0.1.5 listo · Centro de Trabajos al inicio, Autoguardado inteligente y Estudio del Artista'
+    'Pixsy · Estudio de píxeles'
   );
 
   const [undoMap, setUndoMap] = useState<Record<string, HistoryEntry[]>>({});
@@ -457,6 +458,8 @@ export const App: React.FC = () => {
         if (prefs.rightDockWidth) setRightDockWidth(prefs.rightDockWidth);
         if (prefs.leftDockTab) setLeftDockTab(prefs.leftDockTab);
         if (prefs.rightDockTab) setRightDockTab(prefs.rightDockTab);
+        setShowLeftDock(prefs.showLeftDock ?? true);
+        setShowRightDock(prefs.showRightDock ?? true);
         if (prefs.bottomDockCollapsed !== undefined) setBottomDockCollapsed(prefs.bottomDockCollapsed);
       }
       setDataDirectory(res.dataDirectory || '');
@@ -598,7 +601,7 @@ export const App: React.FC = () => {
           ...preferences,
           leftDockTab,
           rightDockTab,
-          bottomDockCollapsed
+          bottomDockCollapsed, showLeftDock, showRightDock, leftDockWidth, rightDockWidth, timelineHeight
         },
         profile,
         recentProjects,
@@ -607,7 +610,7 @@ export const App: React.FC = () => {
       });
     }, 1000);
     return () => clearTimeout(timer);
-  }, [ready, projects.length, project, preferences, profile, recentProjects, leftDockTab, rightDockTab, bottomDockCollapsed]);
+  }, [ready, projects.length, project, preferences, profile, recentProjects, leftDockTab, rightDockTab, bottomDockCollapsed, showLeftDock, showRightDock, leftDockWidth, rightDockWidth, timelineHeight]);
 
   useEffect(() => {
     if (preferences.autosaveEnabled === false) {
@@ -2549,7 +2552,7 @@ export const App: React.FC = () => {
 
   return (
     <div
-      className={`studio-shell theme-${preferences.theme} ui-border-${
+      className={`studio-shell mode-${viewMode} ${preferences.reduceMotion ? 'reduce-motion' : ''} ${preferences.strongFocus ? 'strong-focus' : ''} ${preferences.spaciousControls ? 'spacious-controls' : ''} theme-${preferences.theme} ui-border-${
         preferences.uiBorderDecoration || 'clean'
       } ui-backdrop-${preferences.uiBackdropPattern || 'nebula'}`}
       style={customThemeStyle}
@@ -2560,8 +2563,8 @@ export const App: React.FC = () => {
 
       {viewMode === 'editor' && <header className="studio-topbar">
         <div className="brand-pill">
-          <span className="brand-tesela-icon">❖</span>
-          <strong>TESELA</strong>
+          <img className="pixsy-mark" src={pixsyIcon} alt=""/>
+          <strong>PIXSY</strong>
           <span className="version-tag">v{appVersion}</span>
         </div>
 
@@ -3260,7 +3263,14 @@ export const App: React.FC = () => {
 
           {editorVis.showSubtoolbar && (
           <div className="studio-subtoolbar">
-        {editorVis.showLayerQuickJump && (
+        <nav className="context-switch" aria-label="Opciones del editor">
+          {(['draw','canvas'] as const).map(tab => <button type="button" key={tab}
+            aria-pressed={(preferences.contextTab || 'draw') === tab}
+            onClick={() => setPreferences(prev => ({...prev,contextTab:tab}))}>
+            {tab === 'draw' ? 'Dibujo' : 'Lienzo'}
+          </button>)}
+        </nav>
+        {preferences.contextTab === 'canvas' && editorVis.showLayerQuickJump && (
         <div className="subtool-group quick-jump-subtool">
           <span className="subtool-label">Capa:</span>
           <select
@@ -3294,7 +3304,7 @@ export const App: React.FC = () => {
         </div>
         )}
 
-        {editorVis.showBrushControls && (
+        {preferences.contextTab !== 'canvas' && editorVis.showBrushControls && (
         <div className="subtool-group">
           <span className="subtool-label">Pincel:</span>
           {(['square', 'circle', 'diamond', 'cross'] as BrushShape[]).map((sh) => (
@@ -3326,7 +3336,7 @@ export const App: React.FC = () => {
         </div>
         )}
 
-        {editorVis.showInkAndDither && (
+        {preferences.contextTab !== 'canvas' && editorVis.showInkAndDither && (
         <div className="subtool-group">
           <span className="subtool-label">Tinta:</span>
           <select
@@ -3343,7 +3353,7 @@ export const App: React.FC = () => {
         </div>
         )}
 
-        {(activeTool === 'bucket' || activeTool === 'magicWand') && (
+        {preferences.contextTab !== 'canvas' && (activeTool === 'bucket' || activeTool === 'magicWand') && (
           <div className="subtool-group highlight-subtool">
             <button
               className={`subtool-chip ${fillContiguous ? 'active' : ''}`}
@@ -3377,7 +3387,7 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {editorVis.showInkAndDither && (
+        {preferences.contextTab !== 'canvas' && editorVis.showInkAndDither && (
         <div className="subtool-group">
           <span className="subtool-label">Trama:</span>
           <select
@@ -3397,7 +3407,7 @@ export const App: React.FC = () => {
         </div>
         )}
 
-        {editorVis.showSymmetryControls && (
+        {preferences.contextTab === 'canvas' && editorVis.showSymmetryControls && (
         <div className="subtool-group">
           <span className="subtool-label">Simetría:</span>
           <button
@@ -3438,7 +3448,7 @@ export const App: React.FC = () => {
         </div>
         )}
 
-        {editorVis.showGridAndTiledControls && (
+        {preferences.contextTab === 'canvas' && editorVis.showGridAndTiledControls && (
         <div className="subtool-group">
           <button
             className={`subtool-chip ${project.grid.showPixelGrid ? 'active' : ''}`}
@@ -3482,16 +3492,6 @@ export const App: React.FC = () => {
         </div>
         )}
 
-        <div className="subtool-group" style={{ marginLeft: 'auto', borderRight: 'none' }}>
-          <button
-            type="button"
-            className="subtool-chip"
-            onClick={() => setShowVisibilityModal(true)}
-            title="Activar o desactivar módulos visibles en el editor"
-          >
-            👁 Configurar Módulos
-          </button>
-        </div>
       </div>
       )}
 
@@ -3499,6 +3499,10 @@ export const App: React.FC = () => {
 
         {showLeftDock ? (
           <ColorStudio
+            collapsedSections={preferences.colorSections || {}}
+            onToggleSection={section=>setPreferences(prev=>({...prev,colorSections:{
+              ...prev.colorSections,[section]:!prev.colorSections?.[section]
+            }}))}
             width={leftDockWidth}
             activeTab={leftDockTab}
             primaryColor={primaryColor}

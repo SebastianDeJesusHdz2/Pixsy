@@ -5801,3 +5801,43 @@ body,
 .mini-crimson-abyss {--mini-accent:#ef586a}
 .mini-emerald-sanctuary {--mini-accent:#47d198}
 .home-card-style {display:block;margin:0 0 12px}
+
+.pixsy-mark {width:26px;height:26px;vertical-align:middle;image-rendering:pixelated}
+.home-brand .pixsy-mark {margin-right:3px}
+.context-switch {display:inline-flex;flex:none;padding:3px;gap:2px;background:var(--bg-deep);border-radius:8px}
+.context-switch button,.specialty-picker button {background:transparent;color:var(--text-muted);border:1px solid transparent;padding:5px 10px;border-radius:6px;cursor:pointer}
+.context-switch button[aria-pressed=true],.specialty-picker button[aria-pressed=true] {color:var(--text-main);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--bg-panel))}
+.mode-editor .studio-topbar {background:var(--bg-panel);box-shadow:none;padding-inline:12px}
+.mode-editor .brand-pill {background:transparent;box-shadow:none;border:0;gap:8px}
+.mode-editor .top-btn:not(.top-btn-accent):not(.top-btn-update-ready) {box-shadow:none;background:transparent;border-color:transparent}
+.mode-editor .top-btn:hover,.mode-editor .tool-btn:hover {background:var(--bg-panel-alt)}
+.mode-editor .studio-subtoolbar {background:var(--bg-panel);padding:5px 12px;gap:10px}
+.mode-editor .subtool-group {border-color:var(--border-strong);padding-inline:8px}
+.mode-editor .tool-strip,.mode-editor .dock-left,.mode-editor .dock-right {background:var(--bg-panel);box-shadow:none}
+.mode-editor .tool-btn {border-radius:7px;box-shadow:none}
+.mode-editor .tool-btn.active,.mode-editor .project-tab.active {box-shadow:inset 3px 0 var(--accent);background:var(--bg-panel-alt);color:var(--text-main)}
+.mode-editor .dock-section {border:0;border-bottom:1px solid var(--border-strong);border-radius:0;background:transparent;box-shadow:none;padding-block:12px}
+.mode-editor .dock-title-row {font-weight:650;letter-spacing:.01em}
+.mode-editor .timeline-dock-v3 {border-top:2px solid var(--border-strong);background:var(--bg-panel);box-shadow:none}
+.page-system .hub-panel-card {max-width:1160px;width:100%;margin-inline:auto;padding:clamp(18px,2vw,30px);background:var(--bg-panel);box-sizing:border-box}
+.page-system .home-tabs {border-bottom:1px solid var(--border-strong);margin-bottom:18px}
+.page-system .home-general {padding:0;gap:0;background:transparent}
+.page-system .home-general label {width:100%;max-width:680px;padding:14px 6px;border-bottom:1px solid var(--border-strong)}
+.page-system .home-general select {min-width:130px}
+.page-system .fx-section {background:var(--bg-panel-alt);border:1px solid var(--border-strong);padding:16px;border-radius:10px}
+.home-mini {width:280px;max-height:75vh;overflow:auto;box-sizing:border-box;gap:8px}
+.home-mini strong {font-size:19px}.home-mini em,.home-mini small {color:var(--text-muted)}
+.mini-specialties,.specialty-picker {display:flex;gap:6px;flex-wrap:wrap}
+.mini-specialties span {font-size:11px;color:var(--accent)}
+.mini-crimson-abyss {background:radial-gradient(ellipse at 96% 0,#cc51674d,transparent 54%),repeating-linear-gradient(135deg,transparent 0 17px,#96204722 18px 19px),var(--bg-panel)}
+.mini-emerald-sanctuary {background:radial-gradient(ellipse at 100% 0,#62e1ad66,transparent 48%),repeating-linear-gradient(60deg,transparent 0 18px,#54bd9d22 19px 20px),var(--bg-panel);box-shadow:inset 0 0 0 1px #69d7ae70,0 12px 25px #0005}
+.specialty-picker {max-height:210px;overflow:auto;padding:8px 2px}
+.specialty-picker button {border-color:var(--border-strong);color:var(--text-main)}
+.reduce-motion *, .reduce-motion *::before,.reduce-motion *::after {animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+.strong-focus :focus-visible {outline:3px solid var(--accent)!important;outline-offset:2px}
+.spacious-controls :is(.top-btn,.subtool-chip,.tool-btn,.home-tabs button,.home-general select,.specialty-picker button) {min-height:32px}
+
+.home-mini.mini-lunar-atlas {border-color:#9ec9ff;background:radial-gradient(ellipse at 104% 2%,#dbeeff 0 6%,#95b7fa 7% 8%,transparent 9%),repeating-radial-gradient(ellipse at 100% 0,transparent 0 22px,#a9c6ff3b 23px 24px),linear-gradient(125deg,#132136,#332d53);color:#f2f6ff}
+.home-mini.mini-aurora-prism {border-color:#bcf5de;color:#f5faff;background:linear-gradient(145deg,transparent 8%,#4cdbb650 24%,transparent 38%,#9b76ed55 55%,transparent 68%),linear-gradient(120deg,#142942,#182337 56%,#36294b);background-size:150% 150%;animation:pixsy-aurora 9s ease-in-out infinite alternate}
+@keyframes pixsy-aurora {to {background-position:100% 80%}}
+@media(prefers-reduced-motion:reduce){.home-mini.mini-aurora-prism{animation:none}}

@@ -85,7 +85,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
                   className={template === 'guardian' ? 'active' : ''}
                   onClick={() => {
                     setTemplate('guardian');
-                    setName('Guardián de Tesela');
+                    setName('Guardián de Pixsy');
                     setWidth(32);
                     setHeight(32);
                   }}
@@ -1224,7 +1224,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Opciones del Estudio, Autoguardado, Temas de Color y Actualizador · Tesela v{version}</h3>
+          <h3>Opciones del Estudio, Autoguardado, Temas de Color y Actualizador · Pixsy v{version}</h3>
           <button className="btn-icon" onClick={onClose}>✕</button>
         </div>
         <div className="modal-body">
@@ -1524,7 +1524,7 @@ export const PreferencesModal: React.FC<PreferencesModalProps> = ({
                       })
                     }
                   />
-                  <strong>Abrir siempre en el Centro de Trabajos al iniciar Tesela</strong> (muestra tus proyectos antes de entrar al editor)
+                  <strong>Abrir siempre en el Centro de Trabajos al iniciar Pixsy</strong> (muestra tus proyectos antes de entrar al editor)
                 </label>
 
                 <label className="checkbox-line">

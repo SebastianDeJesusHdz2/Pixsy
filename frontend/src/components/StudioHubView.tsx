@@ -1,3 +1,4 @@
+const pixsyIcon = new URL('../../../assets/icon.png', import.meta.url).href;
 import React, { useMemo, useState } from 'react';
 import { api } from '../api';
 import {
@@ -146,6 +147,89 @@ export interface StudioHubViewProps {
   onOpenGuideModal: () => void;
 }
 
+const specialtyCatalog = [
+  "Pixel Art",
+  "Animación 2D",
+  "Sprites",
+  "Game Dev",
+  "Fantasía & Sci-Fi",
+  "RPG",
+  "JRPG",
+  "Metroidvania",
+  "Plataformas",
+  "Aventura",
+  "Roguelike",
+  "Puzles",
+  "Simulación",
+  "Arcade",
+  "Isométrico",
+  "Top-down",
+  "Vista lateral",
+  "Perspectiva",
+  "Tilesets",
+  "Autotiles",
+  "Mapas",
+  "Terrenos",
+  "Fondos",
+  "Parallax",
+  "Interiores",
+  "Paisajes",
+  "Arquitectura",
+  "Naturaleza",
+  "Bosques",
+  "Océanos",
+  "Desiertos",
+  "Espacio",
+  "Ciudades",
+  "Ruinas",
+  "Personajes",
+  "Retratos",
+  "Criaturas",
+  "Monstruos",
+  "Dragones",
+  "Robots",
+  "Animales",
+  "Plantas",
+  "Vehículos",
+  "Objetos",
+  "Armas",
+  "Armaduras",
+  "Inventarios",
+  "Iconos",
+  "Cursores",
+  "Tipografía",
+  "Interfaz",
+  "HUD",
+  "Emotes",
+  "Avatares",
+  "8-bit",
+  "16-bit",
+  "1-bit",
+  "Game Boy",
+  "NES",
+  "SNES",
+  "Paletas limitadas",
+  "Monocromo",
+  "Dithering",
+  "Iluminación",
+  "Sombras",
+  "Contornos",
+  "Texturas",
+  "Efectos FX",
+  "Partículas",
+  "Agua",
+  "Fuego",
+  "Ciclos de caminar",
+  "Ciclos de vuelo",
+  "Ataques",
+  "Idle",
+  "Fantasía",
+  "Ciencia ficción",
+  "Cyberpunk",
+  "Steampunk",
+  "Terror"
+];
+
 const englishNames: Record<string,string> = {
   'col-heroes':'Characters and heroes','col-bosses':'Bosses and creatures','col-worlds':'Worlds and scenery',
   'col-props':'Items and icons','col-animation':'Animations','col-tiles':'Tiles and terrain',
@@ -172,7 +256,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   const [profileTab, setProfileTab] = useState(0);
   const [mini, setMini] = useState(false);
   const [hubTab, setHubTab] = useState<'gallery' | 'create' | 'artist' | 'system'>('gallery');
-  const [systemSubTab, setSystemSubTab] = useState<'general' | 'visibility' | 'themes' | 'updates'>('general');
+  const [systemSubTab, setSystemSubTab] = useState<'general' | 'accessibility' | 'visibility' | 'themes' | 'updates'>('general');
 
   const t = (es: string, en: string) => preferences.language === 'en' ? en : es;
   const tr = t;
@@ -181,7 +265,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   const [galleryFilter, setGalleryFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'favorites' | 'recent' | 'name' | 'size'>('favorites');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [newTagInput, setNewTagInput] = useState<string>('');
+  const [tagFilter, setTagFilter] = useState('');
   const [newThemeName, setNewThemeName] = useState<string>(t('Mi tema','My theme'));
   const [openCardMenuId, setOpenCardMenuId] = useState<string | null>(null);
 
@@ -481,12 +565,15 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
       onClick={() => setOpenCardMenuId(null)}
     >
       <header className="home-bar">
-        <button className="home-brand" onClick={()=>setHubTab('gallery')} aria-label={t('Inicio','Home')}><span>❖</span> Tesela</button>
+        <button className="home-brand" onClick={()=>setHubTab('gallery')} aria-label={t('Inicio','Home')}><img className="pixsy-mark" src={pixsyIcon} alt=""/> Pixsy</button>
         {hubTab !== 'gallery' && <button onClick={()=>setHubTab('gallery')}>← {t('Biblioteca','Library')}</button>}
         <div className="home-tools">
         <button data-settings onClick={()=>setHubTab('system')} aria-label={t('Configuración','Settings')}><ActionSvg name="settings" size={20}/></button>
         <button className="home-account" aria-expanded={mini} onClick={()=>setMini(!mini)}><PixelAvatarBadge profile={profile} size={30}/>{profile.displayName}</button>
-        {mini && <div className={'home-mini mini-'+(profile.profileCardTheme || 'royal-gold')}><PixelAvatarBadge profile={profile} size={50}/><strong>{profile.displayName}</strong><span>{profile.title} · {t('Nivel','Level')} {xpInfo.level}</span><progress value={xpInfo.xpInCurrentLevel} max={500}/><button onClick={()=>{setHubTab('artist');setMini(false)}}>{t('Ver perfil','View profile')} →</button></div>}</div>
+        {mini && <div className={'home-mini mini-'+(profile.profileCardTheme || 'royal-gold')}><PixelAvatarBadge profile={profile} size={50}/><strong>{profile.displayName}</strong><span>{profile.title} · {t('Nivel','Level')} {xpInfo.level}</span><small>{xpInfo.xpInCurrentLevel} / 500 XP · {recentProjects.length} {t('obras','works')}</small>
+          <div className="mini-specialties">{(profile.specialtyTags||[]).slice(0,4).map(tag=><span key={tag}>#{tag}</span>)}</div>
+          {profile.motto && <em>{profile.motto}</em>}
+          <progress value={xpInfo.xpInCurrentLevel} max={500}/><button onClick={()=>{setHubTab('artist');setMini(false)}}>{t('Ver perfil','View profile')} →</button></div>}</div>
       </header>
       <main key={hubTab} className={'hub-content-stage home-stage page-'+hubTab}>
         {hubTab === 'gallery' && (
@@ -1179,7 +1266,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
           <section className="hub-panel-card">
             <h1>{t('Perfil del artista','Artist profile')}</h1>
             <nav className="home-tabs">{[t('Identidad','Identity'),t('Avatar y marco','Avatar and frame'),'Banner',t('Medallas','Badges'),t('Recompensas','Rewards')].map((label,i)=><button key={i} aria-pressed={profileTab===i} onClick={()=>setProfileTab(i)}>{label}</button>)}</nav>
-            {profileTab===4 && <section className="home-rewards"><h2>{t('Progreso y recompensas','Progress and rewards')} · {xpInfo.totalXp} XP</h2><p>{t('125 XP por editar cada obra por primera vez. 50 XP por volver otro día. Cada 500 XP subes un nivel.','125 XP for the first edit of each work. 50 XP for returning on another day. Every 500 XP earns a level.')}</p>{COLLECTIBLE_PROFILE_BADGES.map((_,i)=><p key={i}><b>{t('Nivel','Level')} {i+1}</b>　{rewardGroups.flatMap(group=>group[i] ? [localized(group[i].id, group[i].label)] : []).join(' · ')}</p>)}</section>}
+            {profileTab===4 && <section className="home-rewards"><h2>{t('Progreso y recompensas','Progress and rewards')} · {xpInfo.totalXp} XP</h2><p>{t('125 XP por editar cada obra por primera vez. 50 XP por volver otro día. Cada 500 XP subes un nivel.','125 XP for the first edit of each work. 50 XP for returning on another day. Every 500 XP earns a level.')}</p>{Array.from({length:17},(_,i)=><p key={i}><b>{t('Nivel','Level')} {i+1}</b>　{rewardGroups.flatMap(group=>group.filter(item=>requiredLevel(item.id)===i+1).map(item=>localized(item.id,item.label))).join(' · ')}</p>)}</section>}
             {profileTab===0 && <label className="home-card-style">{t('Estilo del mini perfil','Mini profile style')} <select value={profile.profileCardTheme||'royal-gold'} onChange={e=>onUpdateProfile({...profile,profileCardTheme:e.target.value as ArtistProfile['profileCardTheme']})}>{rewardGroups[0].map(item=><option key={item.id} value={item.id} disabled={requiredLevel(item.id)>xpInfo.level}>{localized(item.id,item.label)} · Lv. {requiredLevel(item.id)}</option>)}</select></label>}
             <div className="hub-hero-banner-v3" style={{ ...heroBannerStyle, marginBottom: '12px' }}>
               {renderBannerArtworkBackdrop()}
@@ -1727,61 +1814,13 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
 
               <div className="form-row" style={{ marginTop: '8px' }}>
                 <label>{tr("Etiquetas de Especialidad", "Specialties")}</label>
-                <div className="hub-tags-editor-wrap">
-                  {(profile.specialtyTags || []).map((tag) => (
-                    <span key={tag} className="hub-editable-tag">
-                      #{tag}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateProfile({
-                            ...profile,
-                            specialtyTags: (profile.specialtyTags || []).filter((t) => t !== tag)
-                          })
-                        }
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  ))}
-                  <div className="hub-tag-add-inline">
-                    <input
-                      type="text"
-                      value={newTagInput}
-                      placeholder={t('Añadir etiqueta…','Add tag…')}
-                      onChange={(e) => setNewTagInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && newTagInput.trim()) {
-                          e.preventDefault();
-                          const clean = newTagInput.trim();
-                          if (!(profile.specialtyTags || []).includes(clean)) {
-                            onUpdateProfile({
-                              ...profile,
-                              specialtyTags: [...(profile.specialtyTags || []), clean]
-                            });
-                          }
-                          setNewTagInput('');
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="btn-mini"
-                      onClick={() => {
-                        const clean = newTagInput.trim();
-                        if (!clean) return;
-                        if (!(profile.specialtyTags || []).includes(clean)) {
-                          onUpdateProfile({
-                            ...profile,
-                            specialtyTags: [...(profile.specialtyTags || []), clean]
-                          });
-                        }
-                        setNewTagInput('');
-                      }}
-                    >
-                      +
-                    </button>
-                  </div>
+                <input type="search" aria-label={t('Filtrar etiquetas','Filter tags')} placeholder={t('Buscar especialidad…','Search specialties…')} value={tagFilter} onChange={e=>setTagFilter(e.target.value)}/>
+                <div className="specialty-picker">
+                  {Array.from(new Set([...(profile.specialtyTags || []), ...specialtyCatalog])).filter(tag=>tag.toLocaleLowerCase().includes(tagFilter.trim().toLocaleLowerCase())).map(tag=>{
+                    const selected = profile.specialtyTags || [];
+                    const active = selected.includes(tag);
+                    return <button type="button" key={tag} aria-pressed={active} onClick={()=>onUpdateProfile({...profile,specialtyTags:active ? selected.filter(value=>value!==tag) : [...selected,tag]})}>{active && '✓ '}{tag}</button>;
+                  })}
                 </div>
               </div>
             </div>
@@ -1791,7 +1830,10 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
         {hubTab === 'system' && (
           <section className="hub-panel-card">
             <h1>{t('Configuración','Settings')}</h1>
-            <nav className="home-tabs">{(['general','themes','visibility','updates'] as const).map((id,i)=><button key={id} aria-pressed={systemSubTab===id} onClick={()=>setSystemSubTab(id)}>{['General',t('Apariencia','Appearance'),t('Visibilidad','Visibility'),t('Sistema','System')][i]}</button>)}</nav>
+            <nav className="home-tabs">{(['general','themes','visibility','accessibility','updates'] as const).map((id,i)=><button key={id} aria-pressed={systemSubTab===id} onClick={()=>setSystemSubTab(id)}>{['General',t('Apariencia','Appearance'),t('Visibilidad','Visibility'),t('Accesibilidad','Accessibility'),t('Sistema','System')][i]}</button>)}</nav>
+            {systemSubTab==='accessibility' && <div className="home-general">
+              {([['reduceMotion','Reducir animaciones','Reduce motion'],['strongFocus','Resaltar foco de teclado','Highlight keyboard focus'],['spaciousControls','Controles más amplios','Roomier controls']] as const).map(([key,es,en])=><label key={key}>{t(es,en)}<input type="checkbox" checked={Boolean(preferences[key])} onChange={e=>onUpdatePreferences({...preferences,[key]:e.target.checked})}/></label>)}
+            </div>}
             {systemSubTab==='general' && <div className="home-general"><label>{t('Idioma del menú','Menu language')}<select value={preferences.language} onChange={e=>onUpdatePreferences({...preferences,language:e.target.value as 'es'|'en'})}><option value="es">Español</option><option value="en">English</option></select></label><label>{t('Autoguardado','Autosave')}<input type="checkbox" checked={preferences.autosaveEnabled!==false} onChange={e=>onUpdatePreferences({...preferences,autosaveEnabled:e.target.checked})}/></label><label>{t('Intervalo','Interval')}<select value={preferences.autosaveIntervalSec} onChange={e=>onUpdatePreferences({...preferences,autosaveIntervalSec:Number(e.target.value)})}>{[5,10,15,30,60].map(n=><option key={n} value={n}>{n} s</option>)}</select></label></div>}
             {systemSubTab === 'visibility' && (
               <div className="form-grid-2">
@@ -2370,7 +2412,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                 ) : (
                   <p style={{ color: 'var(--text-muted)', margin: 0 }}>
                     {effectiveUpdate?.notes ||
-                      `Estás ejecutando Tesela v${version}. Pulsa "Buscar Nueva Versión Ahora" para consultar GitHub Releases.`}
+                      `Estás ejecutando Pixsy v${version}. Pulsa "Buscar Nueva Versión Ahora" para consultar GitHub Releases.`}
                   </p>
                 )}
               </div>

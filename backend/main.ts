@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.3.0';
+const APP_VERSION = '0.3.0.1';
 const APP_ID = 'com.sebastiandejesushdz2.tesela';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
@@ -65,17 +65,17 @@ function sanitizeFileName(name: string, fallback = 'sprite'): string {
 
 function createMainWindow(): void {
   const iconPath = getIconPath();
-  const appIcon = nativeImage.createFromPath(iconPath);
+  const appIcon = nativeImage.createFromPath(path.join(path.dirname(iconPath), 'icon.png'));
 
   mainWindow = new BrowserWindow({
     width: 1500,
     height: 930,
     minWidth: 1120,
     minHeight: 700,
-    title: 'Tesela · Estudio Nativo de Sprites y Pixel Art',
+    title: 'Pixsy · Estudio Nativo de Sprites y Pixel Art',
     icon: !appIcon.isEmpty() ? appIcon : iconPath,
     backgroundColor: '#11131A',
-    show: !isVerifyUi,
+    show: false,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -86,7 +86,15 @@ function createMainWindow(): void {
 
   if (!appIcon.isEmpty() && process.platform === 'win32') {
     mainWindow.setIcon(appIcon);
+    if (app.isPackaged) {
+      mainWindow.setAppDetails({
+        appId: APP_ID, appIconPath: process.execPath, appIconIndex: 0,
+        relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Pixsy'
+      });
+    }
   }
+
+  if (!isVerifyUi) mainWindow.once('ready-to-show', () => mainWindow?.show());
 
   const devUrl = process.env.TESELA_DEV_URL;
   if (devUrl) {
@@ -116,6 +124,8 @@ function createMainWindow(): void {
             await check("document.querySelector('.home-general').innerText.includes('Menu language')");
             await check("document.querySelector('.home-account').click(); true");
             await check("document.querySelector('.home-mini button').click(); true");
+            await check("document.querySelectorAll('.specialty-picker button').length >= 80");
+            await check("document.querySelector('.specialty-picker button').click(); true");
             await check("document.querySelectorAll('.home-tabs button')[4].click(); true");
             await check("document.querySelector('.home-rewards').innerText.includes('Level 1')");
             if (process.argv.includes('--capture-home')) {
@@ -136,6 +146,10 @@ function createMainWindow(): void {
             await check("document.querySelector('.hub-create-launch-btn').click(); true");
             await waitFor('.project-tab');
             await check("document.querySelectorAll('.project-tab').length===1");
+            await check("document.querySelectorAll('.context-switch button')[1].click(); true");
+            await check("Boolean(document.querySelector('.quick-jump-subtool'))");
+            await check("document.querySelectorAll('.context-switch button')[0].click(); true");
+            await check("!document.querySelector('.quick-jump-subtool')");
             await check("document.querySelector('.top-btn-hub-switch').click(); true");
             await waitFor('.home-library-heading');
             await check("!document.querySelector('.project-tab') && Boolean(document.querySelector('.hub-work-card-v2'))");
@@ -200,8 +214,8 @@ function registerIpcHandlers(): void {
   ipcMain.handle('tesela:openProjectDialog', async () => {
     if (!mainWindow) return { opened: false };
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'Abrir proyecto de sprite Tesela',
-      filters: [{ name: 'Proyecto Tesela (.tesela, .json)', extensions: ['tesela', 'json'] }],
+      title: 'Abrir proyecto de sprite Pixsy',
+      filters: [{ name: 'Proyecto Pixsy (.tesela, .json)', extensions: ['tesela', 'json'] }],
       properties: ['openFile']
     });
     if (result.canceled || result.filePaths.length === 0) {
@@ -232,9 +246,9 @@ function registerIpcHandlers(): void {
       if (!mainWindow) return { saved: false };
       const safe = sanitizeFileName(project.name, 'sprite');
       const result = await dialog.showSaveDialog(mainWindow, {
-        title: 'Guardar proyecto de Tesela',
+        title: 'Guardar proyecto de Pixsy',
         defaultPath: `${safe}.tesela`,
-        filters: [{ name: 'Proyecto Tesela (.tesela)', extensions: ['tesela'] }]
+        filters: [{ name: 'Proyecto Pixsy (.tesela)', extensions: ['tesela'] }]
       });
       if (result.canceled || !result.filePath) {
         return { saved: false };
@@ -501,8 +515,9 @@ if (!gotSingleInstanceLock) {
 } else {
   if (!isVerifyUi) {
     app.on('second-instance', () => {
-      if (mainWindow) {
+      if (mainWindow && !mainWindow.isDestroyed()) {
         if (mainWindow.isMinimized()) mainWindow.restore();
+        if (!mainWindow.isVisible()) mainWindow.show();
         mainWindow.focus();
       }
     });

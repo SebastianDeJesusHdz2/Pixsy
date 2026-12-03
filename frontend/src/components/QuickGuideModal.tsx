@@ -17,7 +17,7 @@ export const QuickGuideModal: React.FC<QuickGuideModalProps> = ({
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span className="guide-badge-icon">📖</span>
-            <h3>Guía Rápida de Uso · Domina Tesela en 2 Minutos</h3>
+            <h3>Guía Rápida de Uso · Domina Pixsy en 2 Minutos</h3>
           </div>
           <button className="btn-icon" onClick={onClose} title="Cerrar guía">✕</button>
         </div>
@@ -83,7 +83,7 @@ export const QuickGuideModal: React.FC<QuickGuideModalProps> = ({
                   <li><strong>Rueda del Ratón</strong>: Acerca o aleja el zoom sobre el lienzo (`100%` hasta `4800%`).</li>
                   <li><strong>Clic Central (Rueda) o Herramienta Mano (<kbd>H</kbd>)</strong>: Arrastra para mover la vista del lienzo.</li>
                   <li><strong>Botón Ajustar</strong> (abajo a la derecha): Centra y escala el sprite automáticamente a tu ventana.</li>
-                  <li><strong>Modo Pixel-Perfect</strong>: Actívalo en la barra superior cuando dibujes a 1px para que Tesela elimine automáticamente los escalones dobles en forma de &ldquo;L&rdquo;.</li>
+                  <li><strong>Modo Pixel-Perfect</strong>: Actívalo en la barra superior cuando dibujes a 1px para que Pixsy elimine automáticamente los escalones dobles en forma de &ldquo;L&rdquo;.</li>
                 </ul>
               </div>
 
@@ -132,7 +132,7 @@ export const QuickGuideModal: React.FC<QuickGuideModalProps> = ({
               <div className="guide-card">
                 <h4>🌗 Pincel de Sombreado (<kbd>S</kbd>) y Rampas Hue-Shift</h4>
                 <ul>
-                  <li>Cada vez que eliges un color, Tesela genera una <strong>Rampa Hue-Shift de 7 tonos</strong> (las sombras viran hacia azul/índigo frío y las luces hacia dorado cálido).</li>
+                  <li>Cada vez que eliges un color, Pixsy genera una <strong>Rampa Hue-Shift de 7 tonos</strong> (las sombras viran hacia azul/índigo frío y las luces hacia dorado cálido).</li>
                   <li>Selecciona la herramienta <strong>Pincel de Sombreado (<kbd>S</kbd>)</strong>:
                     <ul>
                       <li><strong>Clic Izquierdo sobre tu dibujo</strong>: Ilumina los píxeles subiendo un escalón en la rampa.</li>

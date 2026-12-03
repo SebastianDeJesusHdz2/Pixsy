@@ -93,7 +93,7 @@ export const COLLECTIBLE_PROFILE_BADGES: Array<{
   { id: 'dragon-tamer', icon: '🐉', title: 'Domador de Jefes', color: '#F97316' },
   { id: 'indie-vanguard', icon: '✨', title: 'Vanguardia Indie', color: '#EC4899' },
   { id: 'night-owl', icon: '🌙', title: 'Artista Nocturno', color: '#6366F1' },
-  { id: 'tesela-founder', icon: '🏆', title: 'Coleccionista Tesela', color: '#FBBF24' }
+  { id: 'tesela-founder', icon: '🏆', title: 'Coleccionista Pixsy', color: '#FBBF24' }
 ];
 
 export const DEFAULT_SPRITE_COLLECTIONS: SpriteCollection[] = [
@@ -398,7 +398,7 @@ export function computeArtistXpInfo(profile: ArtistProfile) {
     'Animador 16-Bits',
     'Maestro del Mosaico',
     'Arquitecto de Mundos',
-    'Gran Maestro Tesela'
+    'Gran Maestro Pixsy'
   ];
   const autoRank = rankNames[Math.min(rankNames.length - 1, Math.floor((level - 1) / 2))];
   return {
@@ -411,13 +411,15 @@ export function computeArtistXpInfo(profile: ArtistProfile) {
 }
 
 export const rewardGroups = [
-  [{id:'royal-gold',label:'Oro real'},{id:'cyber-neon',label:'Neón'},{id:'sakura-dream',label:'Sakura'},{id:'crimson-abyss',label:'Carmesí'},{id:'emerald-sanctuary',label:'Esmeralda'}],
+  [{id:'royal-gold',label:'Oro real'},{id:'cyber-neon',label:'Neón'},{id:'sakura-dream',label:'Sakura'},{id:'crimson-abyss',label:'Carmesí'},{id:'emerald-sanctuary',label:'Esmeralda'},{id:'lunar-atlas',label:'Atlas lunar'},{id:'aurora-prism',label:'Prisma auroral'}],
   AVATAR_SHAPE_OPTIONS, AVATAR_FRAME_EFFECTS, AVATAR_CORNER_ORNAMENTS, BANNER_PARTICLE_EFFECTS,
   COLLECTIBLE_PROFILE_BADGES.map(b => ({id: b.id, label: b.title})),
   ['clean','neon-glow','gold-trim','glass-crystal','pixel-corners'].map(id => ({id,label:id})),
   ['nebula','dots','grid','scanlines','solid'].map(id => ({id,label:id}))
 ];
 export function requiredLevel(id: string) {
+  if (id === 'lunar-atlas') return 16;
+  if (id === 'aurora-prism') return 17;
   const group = rewardGroups.find(items => items.some(item => item.id === id));
   return group ? group.findIndex(item => item.id === id) + 1 : 1;
 }

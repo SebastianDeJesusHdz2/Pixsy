@@ -93,21 +93,6 @@ export async function checkGitHubUpdate(currentVersion: string): Promise<UpdateS
     void 0;
   }
 
-  try {
-    const pkg = await fetchJson<Record<string, unknown>>(
-      `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/package.json`
-    );
-    const branchVer = String(pkg.version || currentVersion).replace(/^v/i, '');
-    if (compareSemver(branchVer, latestReleaseVer) > 0) {
-      latestReleaseVer = branchVer;
-      if (!notes) {
-        notes = `Nueva versión v${branchVer} detectada en la rama main del repositorio.`;
-      }
-    }
-  } catch {
-    void 0;
-  }
-
   const available = compareSemver(latestReleaseVer, currentVersion) > 0;
   if (!notes) {
     notes = available
@@ -198,12 +183,7 @@ export async function downloadAndInstallUpdate(
   });
 
   if (isWin) {
-    const installedExe = path.join(
-      process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'),
-      'Programs',
-      'Tesela',
-      'Tesela.exe'
-    );
+    const installedExe = process.execPath;
     const psCmd = `Start-Sleep -Milliseconds 700; Start-Process -FilePath '${targetFile.replace(/'/g, "''")}' -ArgumentList '/S' -Wait; if (Test-Path '${installedExe.replace(/'/g, "''")}') { Start-Process -FilePath '${installedExe.replace(/'/g, "''")}' }`;
     const child = spawn(
       'powershell.exe',

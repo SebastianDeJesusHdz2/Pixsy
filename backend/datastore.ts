@@ -57,7 +57,7 @@ export const DEFAULT_PROFILE: ArtistProfile = {
   displayName: 'Artista Pixel',
   title: 'Maestro de Sprites & Pixel Art',
   motto: 'Cada píxel cuenta una historia.',
-  bio: 'Estudio personal de creación de personajes animados, escenas retro y tilesets en Tesela.',
+  bio: 'Estudio personal de creación de personajes animados, escenas retro y tilesets en Pixsy.',
   specialtyTags: ['Pixel Art', 'Animación 2D', 'Fantasía & Sci-Fi', 'Game Dev'],
   currentGoal: 'Creando mi colección de sprites y escenas animadas',
   avatarPresetId: 'knight',
