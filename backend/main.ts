@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.3.0.1';
+const APP_VERSION = '0.3.11';
 const APP_ID = 'com.sebastiandejesushdz2.tesela';
 const isVerifyUi = process.argv.includes('--verify-ui');
 

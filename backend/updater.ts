@@ -183,13 +183,14 @@ export async function downloadAndInstallUpdate(
   });
 
   if (isWin) {
-    const installedExe = process.execPath;
-    const psCmd = `Start-Sleep -Milliseconds 700; Start-Process -FilePath '${targetFile.replace(/'/g, "''")}' -ArgumentList '/S' -Wait; if (Test-Path '${installedExe.replace(/'/g, "''")}') { Start-Process -FilePath '${installedExe.replace(/'/g, "''")}' }`;
-    const child = spawn(
-      'powershell.exe',
-      ['-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-Command', psCmd],
-      { detached: true, stdio: 'ignore', windowsHide: true }
-    );
+    // NSIS owns the upgrade and restarts the installed app after the files are in place.
+    const child = spawn(targetFile, ['/S', '--updated', '--force-run'], {
+      detached: true, stdio: 'ignore', windowsHide: true
+    });
+    await new Promise<void>((resolve, reject) => {
+      child.once('error', reject);
+      child.once('spawn', resolve);
+    });
     child.unref();
   } else {
     fs.chmodSync(targetFile, 0o755);
