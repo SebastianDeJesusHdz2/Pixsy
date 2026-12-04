@@ -223,6 +223,9 @@ function runTests(): void {
     assert.strictEqual(savedWs.preferences.uiBorderDecoration, 'gold-trim');
     assert.strictEqual(savedWs.preferences.editorVisibility?.showPixelRulers, true);
 
+    assert.ok(compareSemver('v0.3.2', '0.3.11.1') > 0);
+    assert.ok(compareSemver('0.3.11.1', '0.3.11') > 0);
+    assert.ok(compareSemver('0.3.12', '0.3.2') > 0);
     assert.ok(compareSemver('0.2.0.1', '0.2.0') > 0, 'Debe detectar 0.2.0.1 como versión superior a 0.2.0');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });

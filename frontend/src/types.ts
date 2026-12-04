@@ -400,6 +400,9 @@ export interface EditorVisibilityConfig {
 }
 
 export interface WorkspacePreferences {
+  editorWorkspace?: 'paint' | 'animate' | 'studio';
+  workspaceLayouts?: Partial<Record<'paint' | 'animate' | 'studio', Pick<WorkspacePreferences,
+    'showLeftDock' | 'showRightDock' | 'bottomDockCollapsed' | 'leftDockTab' | 'rightDockTab' | 'showToolLabels'>>>;
   language: 'es' | 'en';
   libraryFirst?: boolean;
   theme: StudioThemeId;

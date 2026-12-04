@@ -10,8 +10,10 @@ const GITHUB_OWNER = 'SebastianDeJesusHdz2';
 const GITHUB_REPO = 'Tesela';
 
 export function compareSemver(a: string, b: string): number {
-  const pa = a.replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
-  const pb = b.replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
+  // The December releases 0.3.11 and 0.3.11.1 preceded 0.3.2.
+  const releaseOrder = (version: string) => version.replace(/^v?0\.3\.11(\.1)?$/i, (_, hotfix) => hotfix ? '0.3.1.2' : '0.3.1.1');
+  const pa = releaseOrder(a).replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
+  const pb = releaseOrder(b).replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
   const len = Math.max(pa.length, pb.length, 4);
   for (let i = 0; i < len; i++) {
     const diff = (pa[i] || 0) - (pb[i] || 0);

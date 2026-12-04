@@ -572,10 +572,10 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
         <div className="home-tools">
         <button data-settings onClick={()=>setHubTab('system')} aria-label={t('Configuración','Settings')}><ActionSvg name="settings" size={20}/></button>
         <button className="home-account" aria-expanded={mini} onClick={()=>setMini(!mini)}><PixelAvatarBadge profile={profile} size={30}/>{profile.displayName}</button>
-        {mini && <div className={'home-mini mini-'+(profile.profileCardTheme || 'royal-gold')}><PixelAvatarBadge profile={profile} size={50}/><strong>{profile.displayName}</strong><span>{profile.title} · {t('Nivel','Level')} {xpInfo.level}</span><small>{xpInfo.xpInCurrentLevel} / 500 XP · {recentProjects.length} {t('obras','works')}</small>
+        {mini && <div className={'home-mini mini-'+(profile.profileCardTheme || 'royal-gold')}><div className="mini-heading"><PixelAvatarBadge profile={profile} size={50}/><div><strong>{profile.displayName}</strong><span>{profile.title} · {t('Nivel','Level')} {xpInfo.level}</span></div></div><small>{xpInfo.xpInCurrentLevel} / 500 XP · {recentProjects.length} {t('obras','works')}</small>
           <div className="mini-specialties">{(profile.specialtyTags||[]).slice(0,4).map(tag=><span key={tag}>#{tag}</span>)}</div>
           {profile.motto && <em>{profile.motto}</em>}
-          <progress value={xpInfo.xpInCurrentLevel} max={500}/><button onClick={()=>{setHubTab('artist');setMini(false)}}>{t('Ver perfil','View profile')} →</button></div>}</div>
+          <progress aria-label={t('Progreso de nivel','Level progress')} value={xpInfo.xpInCurrentLevel} max={500}/><button onClick={()=>{setHubTab('artist');setMini(false)}}>{t('Ver perfil','View profile')} →</button></div>}</div>
       </header>
       <main key={hubTab} className={'hub-content-stage home-stage page-'+hubTab}>
         {hubTab === 'gallery' && (

@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.3.11.1';
+const APP_VERSION = '0.3.2';
 const APP_ID = 'com.sebastiandejesushdz2.tesela';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
@@ -64,6 +64,8 @@ function sanitizeFileName(name: string, fallback = 'sprite'): string {
 }
 
 function createMainWindow(): void {
+  const releasePreview = isVerifyUi && process.argv.includes('--capture-release');
+  if (releasePreview) store.seedLocalShowcaseWorks();
   const iconPath = getIconPath();
   const appIcon = nativeImage.createFromPath(path.join(path.dirname(iconPath), 'icon.png'));
 
@@ -78,6 +80,7 @@ function createMainWindow(): void {
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
+      backgroundThrottling: !isVerifyUi,
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false
@@ -94,6 +97,7 @@ function createMainWindow(): void {
     }
   }
 
+  if (releasePreview) mainWindow.once('ready-to-show', () => mainWindow?.showInactive());
   if (!isVerifyUi) mainWindow.once('ready-to-show', () => mainWindow?.show());
 
   const devUrl = process.env.TESELA_DEV_URL;
@@ -112,6 +116,12 @@ function createMainWindow(): void {
             const check = async (script: string) => {
               if (!await mainWindow!.webContents.executeJavaScript(script)) throw new Error(script);
             };
+            const capture = async (name: string) => {
+              if (!process.argv.includes('--capture-release')) return;
+              await new Promise(resolve => setTimeout(resolve, 300));
+              const shot = await mainWindow!.webContents.capturePage();
+              fs.writeFileSync(path.join(process.cwd(), 'assets', 'showcase', name + '-0.3.2.png'), shot.toPNG());
+            };
             await check("document.querySelector('[data-new-canvas]') && !document.querySelector('.hub-nav-menu')");
             if (process.argv.includes('--capture-home')) {
               await new Promise(resolve=>setTimeout(resolve,200));
@@ -120,10 +130,12 @@ function createMainWindow(): void {
             }
             await check("document.querySelector('[data-settings]').click(); true");
             await check("Boolean(document.querySelector('.home-general select'))");
+            await capture('settings');
             await check("const language = document.querySelector('.home-general select'); language.value='en'; language.dispatchEvent(new Event('change',{bubbles:true})); true");
             await check("document.querySelector('.home-general').innerText.includes('Menu language')");
             await check("document.querySelector('.home-account').click(); true");
             await check("document.querySelector('.home-mini button').click(); true");
+            await capture('artist');
             await check("document.querySelectorAll('.specialty-picker button').length >= 80");
             await check("document.querySelector('.specialty-picker button').click(); true");
             await check("document.querySelectorAll('.home-tabs button')[4].click(); true");
@@ -146,6 +158,16 @@ function createMainWindow(): void {
             await check("document.querySelector('.hub-create-launch-btn').click(); true");
             await waitFor('.project-tab');
             await check("document.querySelectorAll('.project-tab').length===1");
+            await check("document.querySelector('[data-workspace=paint]').getAttribute('aria-pressed')==='true' && !document.querySelector('.dock-right') && !!document.querySelector('.timeline-dock-v3.is-collapsed')");
+
+            await check("document.querySelector('[data-workspace=animate]').click(); true");
+            await check("!!document.querySelector('.dock-right') && !document.querySelector('.dock-left') && !document.querySelector('.timeline-dock-v3.is-collapsed')");
+
+            await check("document.querySelector('.left-ear button').click(); true");
+            await check("document.querySelector('[data-workspace=studio]').click(); true");
+            await check("document.querySelector('[data-workspace=animate]').click(); true");
+            await check("!!document.querySelector('.dock-left')");
+            await check("document.querySelector('.workspace-options').click(); true");
             await check("document.querySelectorAll('.context-switch button')[1].click(); true");
             await check("Boolean(document.querySelector('.quick-jump-subtool'))");
             await check("document.querySelectorAll('.context-switch button')[0].click(); true");
@@ -153,6 +175,19 @@ function createMainWindow(): void {
             await check("document.querySelector('.top-btn-hub-switch').click(); true");
             await waitFor('.home-library-heading');
             await check("!document.querySelector('.project-tab') && Boolean(document.querySelector('.hub-work-card-v2'))");
+            if (releasePreview) {
+              await check("document.querySelector('[data-settings]').click(); true");
+              await check("const lang = document.querySelector('.home-general select'); lang.value='es'; lang.dispatchEvent(new Event('change',{bubbles:true})); true");
+              await check("document.querySelector('.home-brand').click(); true");
+              await check("document.querySelector('.hub-work-thumb-box[title*=Magma]').click(); true");
+              await waitFor('.project-tab');
+              await check("document.querySelector('.workspace-options').click(); true");
+              await check("document.querySelector('[data-workspace=paint]').click(); true");
+              await capture('illustration');
+              await check("document.querySelector('[data-workspace=animate]').click(); true");
+              await check("document.querySelector('.dock-left .dock-tabs-header > button')?.click(); true");
+              await capture('animation');
+            }
           }
           if (fs.existsSync(store.dataDirectory)) {
             fs.rmSync(store.dataDirectory, { recursive: true, force: true });

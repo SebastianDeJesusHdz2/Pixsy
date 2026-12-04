@@ -320,6 +320,24 @@ export const App: React.FC = () => {
   const [bottomDockTab, setBottomDockTab] = useState<'timeline' | 'gallery'>('timeline');
   const [bottomDockCollapsed, setBottomDockCollapsed] = useState<boolean>(false);
 
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  type Workspace = NonNullable<WorkspacePreferences['editorWorkspace']>;
+  const workspace = preferences.editorWorkspace || 'paint';
+  const switchWorkspace = (next: Workspace) => {
+    if (workspace === next) return;
+    const layouts = { ...preferences.workspaceLayouts,
+      [workspace]: { showLeftDock, showRightDock, bottomDockCollapsed, leftDockTab, rightDockTab, showToolLabels: preferences.showToolLabels }
+    };
+    const layout = layouts[next];
+    setShowLeftDock(layout?.showLeftDock ?? next !== 'animate');
+    setShowRightDock(layout?.showRightDock ?? next !== 'paint');
+    setBottomDockCollapsed(layout?.bottomDockCollapsed ?? next === 'paint');
+    setLeftDockTab(layout?.leftDockTab || 'color');
+    setRightDockTab(layout?.rightDockTab || 'preview');
+    if (next === 'animate') setBottomDockTab('timeline');
+    setPreferences(prev => ({ ...prev, editorWorkspace: next, workspaceLayouts: layouts, showToolLabels: layout?.showToolLabels ?? next === 'studio' }));
+  };
+
   const isResizingTimelineRef = useRef<boolean>(false);
   const isResizingLeftRef = useRef<boolean>(false);
   const isResizingRightRef = useRef<boolean>(false);
@@ -450,6 +468,11 @@ export const App: React.FC = () => {
         const level = 1 + Math.floor((saved?.progress?.xp || 0) / 500);
         if (requiredLevel(prefs.uiBorderDecoration || 'clean') > level) prefs.uiBorderDecoration = 'clean';
         if (requiredLevel(prefs.uiBackdropPattern || 'nebula') > level) prefs.uiBackdropPattern = 'nebula';
+        if (!prefs.editorWorkspace) {
+          const {showLeftDock, showRightDock, bottomDockCollapsed, leftDockTab, rightDockTab, showToolLabels} = prefs;
+          prefs.workspaceLayouts = {studio: {showLeftDock, showRightDock, bottomDockCollapsed, leftDockTab, rightDockTab, showToolLabels}};
+          Object.assign(prefs, {editorWorkspace: 'paint', showRightDock: false, bottomDockCollapsed: true, showToolLabels: false});
+        }
         setPreferences(prefs);
         setPixelPerfect(prefs.pixelPerfectDefault);
         setViewMode('hub');
@@ -3261,7 +3284,21 @@ export const App: React.FC = () => {
       ) : (
         <>
 
-          {editorVis.showSubtoolbar && (
+          <div className="workspace-bar">
+            <nav aria-label="Vistas del editor" className="workspace-picker">
+              {(['paint', 'animate', 'studio'] as const).map((id, index) => (
+                <button key={id} data-workspace={id} aria-pressed={workspace === id} onClick={() => switchWorkspace(id)}>
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+                    <path d={['M4 20l5-1 12-12-4-4L5 15z M14 6l4 4', 'M3 5h18v14H3z M9 8l6 4-6 4z', 'M3 4h18v16H3z M8 4v16 M8 15h13'][index]}/>
+                  </svg>
+                  {(preferences.language === 'en' ? ['Illustration','Animation','Full studio'] : ['Ilustración','Animación','Estudio completo'])[index]}
+                </button>
+              ))}
+            </nav>
+            {editorVis.showSubtoolbar && <button className="workspace-options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(open => !open)}>{preferences.language === 'en' ? 'Tool options' : 'Opciones de herramienta'} {optionsOpen ? '▴' : '▾'}</button>}
+            <span className="workspace-document">{project.name} <small>{project.width} × {project.height}</small></span>
+          </div>
+          {editorVis.showSubtoolbar && optionsOpen && (
           <div className="studio-subtoolbar">
         <nav className="context-switch" aria-label="Opciones del editor">
           {(['draw','canvas'] as const).map(tab => <button type="button" key={tab}
@@ -3587,6 +3624,8 @@ export const App: React.FC = () => {
             {TOOL_LIST.map((tool) => (
               <button
                 key={tool.id}
+                aria-label={tool.label}
+                aria-pressed={activeTool === tool.id}
                 className={`tool-btn ${activeTool === tool.id ? 'active' : ''}`}
                 onClick={() => setActiveTool(tool.id)}
                 title={`${tool.label} (${tool.key})\n${tool.tip}`}

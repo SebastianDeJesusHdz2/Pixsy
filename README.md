@@ -1,8 +1,20 @@
-# Pixsy · Versión 0.3.11.1
+# Pixsy · Versión 0.3.2
 
 **Pixsy** (antes Tesela) es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
 
 ---
+
+## Versión 0.3.2 · Vistas del editor
+
+Ilustración abre el lienzo con herramientas y color. Animación reúne la vista previa y la línea de tiempo. Estudio completo recupera la distribución anterior. Cada vista recuerda sus paneles, y el botón **Opciones de herramienta** despliega los controles de dibujo y lienzo.
+
+![Vista de ilustración](assets/showcase/illustration-0.3.2.png)
+
+| Animación | Configuración | Perfil |
+| --- | --- | --- |
+| ![Editor de animación](assets/showcase/animation-0.3.2.png) | ![Ajustes generales](assets/showcase/settings-0.3.2.png) | ![Perfil del artista](assets/showcase/artist-0.3.2.png) |
+
+Si tienes la 0.3.11 o la 0.3.11.1, instala esta transición desde [la descarga de 0.3.2](https://github.com/SebastianDeJesusHdz2/Tesela/releases/tag/v0.3.2). Esas versiones comparan la numeración anterior como superior.
 
 ## Versión 0.3.11.1 · Estado de las actualizaciones
 
