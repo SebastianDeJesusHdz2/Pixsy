@@ -5,6 +5,9 @@ dist-frontend/
 release/
 
 # Trabajos personales del usuario, proyectos locales y datos de perfil
+*.pixsy
+*.pixsy.tmp
+*.pixsy.bak
 *.tesela
 *.tesela.tmp
 *.tesela.bak
