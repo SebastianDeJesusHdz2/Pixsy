@@ -31,7 +31,7 @@ interface TeselaBridge {
     backgroundColor?: string;
     template?: 'blank' | 'guardian';
   }) => Promise<SpriteProject>;
-  openProjectDialog: () => Promise<{
+  openProjectDialog: (recover?:boolean) => Promise<{
     opened: boolean;
     project?: SpriteProject;
     filePath?: string;
@@ -146,7 +146,7 @@ export const api: TeselaBridge = {
         profile: {
           displayName: 'Artista Pixel',
           title: 'Creador de Sprites & Animación 2D',
-          bio: 'Colección personal de sprites creados en Pixsy.',
+          bio: 'Colección personal de sprites creados.',
           avatarPresetId: 'knight',
           bannerColor: '#F59E0B'
         },
@@ -174,8 +174,8 @@ export const api: TeselaBridge = {
       params.backgroundColor
     );
   },
-  async openProjectDialog() {
-    if (window.teselaApi) return window.teselaApi.openProjectDialog();
+  async openProjectDialog(recover=false) {
+    if (window.teselaApi) return window.teselaApi.openProjectDialog(recover);
     return { opened: false };
   },
   async openProjectByPath(filePath) {

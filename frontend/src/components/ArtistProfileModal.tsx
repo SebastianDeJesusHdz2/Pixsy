@@ -93,7 +93,7 @@ export const COLLECTIBLE_PROFILE_BADGES: Array<{
   { id: 'dragon-tamer', icon: '🐉', title: 'Domador de Jefes', color: '#F97316' },
   { id: 'indie-vanguard', icon: '✨', title: 'Vanguardia Indie', color: '#EC4899' },
   { id: 'night-owl', icon: '🌙', title: 'Artista Nocturno', color: '#6366F1' },
-  { id: 'tesela-founder', icon: '🏆', title: 'Coleccionista Pixsy', color: '#FBBF24' }
+  { id: 'tesela-founder', icon: '🏆', title: 'Coleccionista experto', color: '#FBBF24' }
 ];
 
 export const DEFAULT_SPRITE_COLLECTIONS: SpriteCollection[] = [
@@ -398,7 +398,7 @@ export function computeArtistXpInfo(profile: ArtistProfile) {
     'Animador 16-Bits',
     'Maestro del Mosaico',
     'Arquitecto de Mundos',
-    'Gran Maestro Pixsy'
+    'Gran Maestro'
   ];
   const autoRank = rankNames[Math.min(rankNames.length - 1, Math.floor((level - 1) / 2))];
   return {

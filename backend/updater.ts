@@ -7,7 +7,7 @@ import path from 'path';
 import { UpdateStatus } from './types';
 
 const GITHUB_OWNER = 'SebastianDeJesusHdz2';
-const GITHUB_REPO = 'Tesela';
+const GITHUB_REPO = 'Pixsy';
 
 export function compareSemver(a: string, b: string): number {
   // The December releases 0.3.11 and 0.3.11.1 preceded 0.3.2.
@@ -101,7 +101,7 @@ export async function checkGitHubUpdate(currentVersion: string): Promise<UpdateS
   if (!notes) {
     notes = available
       ? `Nueva versión v${latestReleaseVer} lista para descargar e instalar.`
-      : `Estás ejecutando la versión más reciente de Tesela (v${currentVersion}).`;
+      : `Estás ejecutando la versión más reciente (v${currentVersion}).`;
   }
 
   return {

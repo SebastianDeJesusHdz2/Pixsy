@@ -347,6 +347,28 @@ export function blendLayerOntoBuffer(
   }
 }
 
+// Private to the compositor. Drawing tools always receive independent mutable buffers.
+const decoded = new Map<string, Uint8ClampedArray>();
+let cachedBytes = 0;
+function compositePixels(data: string, w: number, h: number) {
+  const hit = decoded.get(data);
+  if (hit && hit.length === w*h*4) {
+    decoded.delete(data);
+    decoded.set(data, hit);
+    return hit;
+  }
+  const pixels = base64ToBytes(data, w, h);
+  if (hit || pixels.length > 8*1024*1024) return pixels;
+  decoded.set(data, pixels);
+  cachedBytes += pixels.byteLength;
+  while (decoded.size > 96 || cachedBytes > 24*1024*1024) {
+    const oldest = decoded.keys().next().value!;
+    cachedBytes -= decoded.get(oldest)!.byteLength;
+    decoded.delete(oldest);
+  }
+  return pixels;
+}
+
 export function compositeFrameClient(
   project: SpriteProject,
   frameIndex: number,
@@ -389,7 +411,7 @@ export function compositeFrameClient(
         oy = Math.round(resolved.offsetY || 0);
       }
     } else if (resolved && resolved.pixelsBase64) {
-      celBytes = base64ToBytes(resolved.pixelsBase64, width, height);
+      celBytes = compositePixels(resolved.pixelsBase64, width, height);
       celOpacity = resolved.opacity;
       ox = Math.round(resolved.offsetX || 0);
       oy = Math.round(resolved.offsetY || 0);
@@ -1503,8 +1525,8 @@ export function cropProjectToBoundsClient(
 export const BUILT_IN_PALETTES: PalettePreset[] = [
   {
     id: 'tesela-32',
-    name: 'Tesela Studio 32',
-    author: 'Tesela Core',
+    name: 'Estudio 32',
+    author: 'Estudio',
     colors: [
       '#0B0D13', '#181C26', '#293040', '#414C63', '#637291', '#92A3C4', '#C7D4EB', '#F5F8FF',
       '#2B0F1C', '#59172A', '#8F2133', '#C9343E', '#F05B4F', '#FA8B60', '#F7C179', '#FFF0A8',
@@ -1537,7 +1559,7 @@ export const BUILT_IN_PALETTES: PalettePreset[] = [
   {
     id: 'retroboy-4',
     name: 'Consola Clásica DMG-4',
-    author: 'Tesela Core',
+    author: 'Estudio',
     colors: ['#0F380F', '#306230', '#8BAC0F', '#9BBC0F'],
     ramps: [
       {
@@ -1550,7 +1572,7 @@ export const BUILT_IN_PALETTES: PalettePreset[] = [
   {
     id: 'cyberneon-16',
     name: 'CyberNeon 16',
-    author: 'Tesela Core',
+    author: 'Estudio',
     colors: [
       '#090714', '#16112E', '#291D54', '#463085', '#FF1E6E', '#FF5C8D', '#FF9EC4', '#FFF0F6',
       '#002B3D', '#005C7A', '#00A3C4', '#00F0FF', '#2D1A0E', '#754116', '#C97B22', '#FFD64D'
@@ -1571,7 +1593,7 @@ export const BUILT_IN_PALETTES: PalettePreset[] = [
   {
     id: 'pico-16',
     name: 'Micro-Arcade 16',
-    author: 'Tesela Core',
+    author: 'Estudio',
     colors: [
       '#000000', '#1D2B53', '#7E2553', '#008751', '#AB5236', '#5F574F', '#C2C3C7', '#FFF1E8',
       '#FF004D', '#FFA300', '#FFEC27', '#00E436', '#29ADFF', '#83769C', '#FF77A8', '#FFCCAA'
@@ -1587,7 +1609,7 @@ export const BUILT_IN_PALETTES: PalettePreset[] = [
   {
     id: 'tierra-24',
     name: 'Tierra & Fantasía 24',
-    author: 'Tesela Core',
+    author: 'Estudio',
     colors: [
       '#141013', '#2B2129', '#453442', '#664E61', '#8F7087', '#C2A3B8', '#EDE1E8', '#FFFFFF',
       '#2E1C14', '#4F3020', '#7A4B31', '#A86D48', '#D1996E', '#F0C79F', '#1B2E28', '#294A3E',
@@ -1695,7 +1717,7 @@ export function createBlankProjectClient(
 }
 
 export function createStarterProjectClient(): SpriteProject {
-  return createBlankProjectClient('Guardián de Tesela', 32, 32);
+  return createBlankProjectClient('Guardián del bosque', 32, 32);
 }
 
 export function autoTrimProjectClient(project: SpriteProject): SpriteProject {

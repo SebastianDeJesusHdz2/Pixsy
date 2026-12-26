@@ -217,7 +217,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
             onClick={() => onChangeTab('color')}
             title="Ver Selector de Color 2D"
           >
-            🎨 <span className="dock-tab-label">Color</span>
+            <span className="dock-tab-label">Color</span>
           </button>
           <button
             type="button"
@@ -225,7 +225,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
             onClick={() => onChangeTab('palette')}
             title="Ver Paleta Completa"
           >
-            ▦ <span className="dock-tab-label">Paleta</span>
+            <span className="dock-tab-label">Paleta</span>
           </button>
           <button
             type="button"
@@ -233,7 +233,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
             onClick={() => onChangeTab('ramps')}
             title="Ver Rampas de Sombreado"
           >
-            ◐ <span className="dock-tab-label">Rampas</span>
+            <span className="dock-tab-label">Rampas</span>
           </button>
           <button
             type="button"
@@ -241,7 +241,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
             onClick={() => onChangeTab('all')}
             title="Ver todas las secciones apiladas (con opción de plegar cada una)"
           >
-            ⊞ <span className="dock-tab-label">Todo</span>
+            <span className="dock-tab-label">Todo</span>
           </button>
         </div>
         <button
@@ -260,11 +260,11 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
             type="button"
             className={`color-target-card ${editTarget === 'primary' ? 'active-target' : ''}`}
             onClick={() => setEditTarget('primary')}
-            title="Clic para editar Color 1° Primario (Clic Izquierdo)"
+            title="Clic para editar Color Primario (Clic Izquierdo)"
           >
             <span className="target-swatch" style={{ backgroundColor: primaryColor }} />
             <div className="target-meta">
-              <strong>1° Primario</strong>
+              <strong>Primario</strong>
               <small>{primaryColor}</small>
             </div>
           </button>
@@ -282,11 +282,11 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
             type="button"
             className={`color-target-card ${editTarget === 'secondary' ? 'active-target' : ''}`}
             onClick={() => setEditTarget('secondary')}
-            title="Clic para editar Color 2° Secundario (Clic Derecho)"
+            title="Clic para editar Color Secundario (Clic Derecho)"
           >
             <span className="target-swatch" style={{ backgroundColor: secondaryColor }} />
             <div className="target-meta">
-              <strong>2° Secundario</strong>
+              <strong>Secundario</strong>
               <small>{secondaryColor}</small>
             </div>
           </button>
@@ -494,13 +494,13 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
                 {activeTab === 'color' && (
                   <div className="mini-palette-drawer">
                     <div className="dock-title-row" style={{ marginTop: '8px', marginBottom: '4px' }}>
-                      <span>Acceso Rápido Paleta</span>
+                      <span>Paleta</span>
                       <button
                         type="button"
                         className="btn-mini"
                         onClick={() => onChangeTab('palette')}
                       >
-                        Editar Paleta »
+                        Editar
                       </button>
                     </div>
                     <div className="palette-grid compact-palette-grid">

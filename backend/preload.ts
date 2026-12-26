@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld('teselaApi', {
     backgroundColor?: string;
     template?: 'blank' | 'guardian';
   }) => ipcRenderer.invoke('tesela:newProject', params),
-  openProjectDialog: () => ipcRenderer.invoke('tesela:openProjectDialog'),
+  openProjectDialog: (recover?:boolean) => ipcRenderer.invoke('tesela:openProjectDialog', recover),
   openProjectByPath: (filePath: string) => ipcRenderer.invoke('tesela:openProjectByPath', filePath),
   saveProjectDialog: (project: SpriteProject, saveAs?: boolean) =>
     ipcRenderer.invoke('tesela:saveProjectDialog', project, saveAs),

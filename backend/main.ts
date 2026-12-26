@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '0.3.2';
+const APP_VERSION = '4.0.0';
 const APP_ID = 'com.sebastiandejesushdz2.tesela';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
@@ -74,7 +74,7 @@ function createMainWindow(): void {
     height: 930,
     minWidth: 1120,
     minHeight: 700,
-    title: 'Pixsy · Estudio Nativo de Sprites y Pixel Art',
+    title: 'Biblioteca',
     icon: !appIcon.isEmpty() ? appIcon : iconPath,
     backgroundColor: '#11131A',
     show: false,
@@ -120,9 +120,10 @@ function createMainWindow(): void {
               if (!process.argv.includes('--capture-release')) return;
               await new Promise(resolve => setTimeout(resolve, 300));
               const shot = await mainWindow!.webContents.capturePage();
-              fs.writeFileSync(path.join(process.cwd(), 'assets', 'showcase', name + '-0.3.2.png'), shot.toPNG());
+              fs.writeFileSync(path.join(process.cwd(), 'assets', 'showcase', name + '-4.0.0.png'), shot.toPNG());
             };
             await check("document.querySelector('[data-new-canvas]') && !document.querySelector('.hub-nav-menu')");
+            await capture('library');
             if (process.argv.includes('--capture-home')) {
               await new Promise(resolve=>setTimeout(resolve,200));
               const shot = await mainWindow.webContents.capturePage();
@@ -160,6 +161,12 @@ function createMainWindow(): void {
             await check("document.querySelectorAll('.project-tab').length===1");
             await check("document.querySelector('[data-workspace=paint]').getAttribute('aria-pressed')==='true' && !document.querySelector('.dock-right') && !!document.querySelector('.timeline-dock-v3.is-collapsed')");
 
+            await check("document.querySelector('.command-trigger').click(); true");
+            await waitFor('.commands[open]');
+            await check("document.querySelectorAll('.commands button').length > 30");
+            await check("document.querySelectorAll('.commands button')[3].click(); true");
+            await waitFor('.sheet-dialog[open]');
+            await check("document.querySelector('.sheet-dialog').close(); true");
             await check("document.querySelector('[data-workspace=animate]').click(); true");
             await check("!!document.querySelector('.dock-right') && !document.querySelector('.dock-left') && !document.querySelector('.timeline-dock-v3.is-collapsed')");
 
@@ -175,6 +182,21 @@ function createMainWindow(): void {
             await check("document.querySelector('.top-btn-hub-switch').click(); true");
             await waitFor('.home-library-heading');
             await check("!document.querySelector('.project-tab') && Boolean(document.querySelector('.hub-work-card-v2'))");
+            await check(`(() => {
+              const data = new DataTransfer();
+              const bytes = Uint8Array.from(atob('R0lGODlhAgACAPAAAP8AAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAgACAAACAoRRACH5BAAPAAAALAAAAAACAAIAgAAA/wAAAAIChFEAOw=='), c=>c.charCodeAt(0));
+              data.items.add(new File([bytes],'animated.gif',{type:'image/gif'}));
+              const input = document.querySelector('input[accept*="image/gif"][hidden]');
+              input.files=data.files;
+              input.dispatchEvent(new Event('change',{bubbles:true}));
+              return true;
+            })()`);
+            await waitFor('.project-tab');
+            await check("document.querySelector('[data-workspace=animate]').click(); true");
+            await waitFor('.frame-ms-v2');
+            await check("Array.from(document.querySelectorAll('.frame-ms-v2')).map(e=>e.textContent).join(',')==='100ms,150ms'");
+            await check("document.querySelector('.top-btn-hub-switch').click(); true");
+            await waitFor('.home-library-heading');
             if (releasePreview) {
               await check("document.querySelector('[data-settings]').click(); true");
               await check("const lang = document.querySelector('.home-general select'); lang.value='es'; lang.dispatchEvent(new Event('change',{bubbles:true})); true");
@@ -246,17 +268,18 @@ function registerIpcHandlers(): void {
     }
   );
 
-  ipcMain.handle('tesela:openProjectDialog', async () => {
+  ipcMain.handle('tesela:openProjectDialog', async (_event, recover = false) => {
     if (!mainWindow) return { opened: false };
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: 'Abrir proyecto de sprite Pixsy',
-      filters: [{ name: 'Proyecto Pixsy (.tesela, .json)', extensions: ['tesela', 'json'] }],
+      title: recover ? 'Recuperar una copia' : 'Abrir proyecto de sprite',
+      defaultPath: recover ? store.autosaveDir : undefined,
+      filters: [{ name: 'Proyecto de dibujo', extensions: ['pixsy', 'tesela', 'json'] }],
       properties: ['openFile']
     });
     if (result.canceled || result.filePaths.length === 0) {
       return { opened: false };
     }
-    const project = store.loadProjectFromFile(result.filePaths[0]);
+    const project = store.loadProjectFromFile(result.filePaths[0], recover);
     const ws = store.loadWorkspace();
     return {
       opened: true,
@@ -281,9 +304,9 @@ function registerIpcHandlers(): void {
       if (!mainWindow) return { saved: false };
       const safe = sanitizeFileName(project.name, 'sprite');
       const result = await dialog.showSaveDialog(mainWindow, {
-        title: 'Guardar proyecto de Pixsy',
-        defaultPath: `${safe}.tesela`,
-        filters: [{ name: 'Proyecto Pixsy (.tesela)', extensions: ['tesela'] }]
+        title: 'Guardar proyecto',
+        defaultPath: `${safe}.pixsy`,
+        filters: [{ name: 'Proyecto comprimido', extensions: ['pixsy'] }, { name: 'Proyecto clásico', extensions: ['tesela'] }]
       });
       if (result.canceled || !result.filePath) {
         return { saved: false };

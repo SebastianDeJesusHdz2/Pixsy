@@ -1,8 +1,29 @@
-# Pixsy · Versión 0.3.2
+# Pixsy · Versión 4.0.0
 
 **Pixsy** (antes Tesela) es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
 
 ---
+
+[Descargar para Windows y Linux](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/tag/v4.0.0)
+
+## Pixsy 4.0.0
+
+En Linux x64 descarga la AppImage y dale permiso de ejecución. En Windows x64 abre el instalador EXE. Cada paquete incluye el motor y el entorno de escritorio de la aplicación. El archivo tar.gz es una alternativa para Linux.
+
+- Biblioteca con las obras primero por defecto, cabecera compacta y editor sin la marca en pantalla.
+- **Ctrl+K** busca herramientas y acciones. Prueba «Dividir hoja» para convertir una cuadrícula uniforme en una animación nueva, de izquierda a derecha y por filas.
+- Importación de PNG, JPEG, WebP y GIF animado con duración por cuadro. Se admiten imágenes de hasta 1024 × 1024, 512 cuadros y 24 megapíxeles en total.
+- Extracción de hasta 64 colores del cuadro, orden por luminosidad y reemplazo del color primario por el secundario en los cuadros de capas desbloqueadas.
+- Proyectos comprimidos `.pixsy`, apertura de archivos clásicos `.tesela` y JSON. **Recuperar** abre una copia independiente del guardado anterior o de la sesión respaldada.
+- Caché limitada de capas, reutilización de superficies de dibujo e historial que evita serializar los píxeles en cada trazo. El modo enfoque restaura los paneles anteriores.
+
+![Biblioteca](assets/showcase/library-4.0.0.png)
+
+![Ilustración](assets/showcase/illustration-4.0.0.png)
+
+![Animación](assets/showcase/animation-4.0.0.png)
+
+## Historial
 
 ## Versión 0.3.2 · Vistas del editor
 
@@ -14,7 +35,7 @@ Ilustración abre el lienzo con herramientas y color. Animación reúne la vista
 | --- | --- | --- |
 | ![Editor de animación](assets/showcase/animation-0.3.2.png) | ![Ajustes generales](assets/showcase/settings-0.3.2.png) | ![Perfil del artista](assets/showcase/artist-0.3.2.png) |
 
-Si tienes la 0.3.11 o la 0.3.11.1, instala esta transición desde [la descarga de 0.3.2](https://github.com/SebastianDeJesusHdz2/Tesela/releases/tag/v0.3.2). Esas versiones comparan la numeración anterior como superior.
+Si tienes la 0.3.11 o la 0.3.11.1, instala esta transición desde [la descarga de 0.3.2](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/tag/v0.3.2). Esas versiones comparan la numeración anterior como superior.
 
 ## Versión 0.3.11.1 · Estado de las actualizaciones
 
@@ -237,7 +258,7 @@ npm run pack:win
 npm run install:win
 ```
 
-Genera el instalador `release/Pixsy Setup 0.3.0.1.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
+Genera el instalador `release/Pixsy Setup 4.0.0.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
 
 ### Empaquetado e instalación en Linux
 
@@ -250,7 +271,7 @@ sh packaging/instalar-linux.sh ./release/Tesela-0.1.5.AppImage
 
 ## Privacidad y Almacenamiento Local
 
-Todos los proyectos (`.tesela`), trabajos personales, autoguardados, paletas personalizadas y preferencias se almacenan de forma 100% local en el equipo del usuario y están excluidos del control de versiones mediante `.gitignore`:
+Todos los proyectos (`.pixsy` y `.tesela`), trabajos personales, autoguardados, paletas personalizadas y preferencias se almacenan de forma 100% local en el equipo del usuario y están excluidos del control de versiones mediante `.gitignore`:
 
 - **Windows**: `%LOCALAPPDATA%\Tesela`
 - **Linux**: `~/.local/share/Tesela`

@@ -1,3 +1,4 @@
+import { gzipSync, gunzipSync } from 'node:zlib';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -57,7 +58,7 @@ export const DEFAULT_PROFILE: ArtistProfile = {
   displayName: 'Artista Pixel',
   title: 'Maestro de Sprites & Pixel Art',
   motto: 'Cada píxel cuenta una historia.',
-  bio: 'Estudio personal de creación de personajes animados, escenas retro y tilesets en Pixsy.',
+  bio: 'Estudio personal de creación de personajes animados, escenas retro y tilesets.',
   specialtyTags: ['Pixel Art', 'Animación 2D', 'Fantasía & Sci-Fi', 'Game Dev'],
   currentGoal: 'Creando mi colección de sprites y escenas animadas',
   avatarPresetId: 'knight',
@@ -217,7 +218,7 @@ export class DataStore {
     };
 
     const tmpFile = `${this.workspaceFilePath}.tmp`;
-    fs.writeFileSync(tmpFile, JSON.stringify(sanitized, null, 2), 'utf8');
+    fs.writeFileSync(tmpFile, JSON.stringify(sanitized), 'utf8');
     fs.renameSync(tmpFile, this.workspaceFilePath);
     return sanitized;
   }
@@ -233,7 +234,15 @@ export class DataStore {
     const dir = path.dirname(targetPath);
     fs.mkdirSync(dir, { recursive: true });
     const tmp = `${targetPath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(updated, null, 2), 'utf8');
+    const json = JSON.stringify(updated);
+    fs.writeFileSync(tmp, /\.pixsy$/i.test(targetPath) ? gzipSync(json, { level: 1 }) : json);
+    if (fs.existsSync(targetPath) && dir !== this.autosaveDir) {
+      const id = updated.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(-32);
+      const label = updated.name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0,80);
+      const previous = path.join(this.autosaveDir, label+'-'+id+'-anterior.pixsy');
+      fs.copyFileSync(targetPath, previous+'.tmp', fs.constants.COPYFILE_FICLONE);
+      fs.renameSync(previous+'.tmp', previous);
+    }
     fs.renameSync(tmp, targetPath);
 
     this.recordRecentProject(updated, targetPath, favorite);
@@ -252,7 +261,7 @@ export class DataStore {
     const targetPath =
       project.filePath && fs.existsSync(path.dirname(project.filePath))
         ? project.filePath
-        : path.join(this.projectsDir, `${safeName}-${project.id.slice(-6)}.tesela`);
+        : path.join(this.projectsDir, `${safeName}-${project.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(-32)}.pixsy`);
 
     const saved = this.saveProjectToFile(project, targetPath, favorite);
     const ws = this.loadWorkspace();
@@ -280,13 +289,18 @@ export class DataStore {
     return ws.recentProjects;
   }
 
-  public loadProjectFromFile(filePath: string): SpriteProject {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const parsed = JSON.parse(raw) as SpriteProject;
+  public loadProjectFromFile(filePath: string, recover = false): SpriteProject {
+    const bytes = fs.readFileSync(filePath);
+    const raw = bytes[0] === 31 && bytes[1] === 139
+      ? gunzipSync(bytes, { maxOutputLength: 512 * 1024 * 1024 }) : bytes;
+    const parsed = JSON.parse(raw.toString('utf8')) as SpriteProject;
     const sanitized = this.sanitizeProject({
       ...parsed,
       filePath
     });
+    if (recover || path.dirname(filePath) === this.autosaveDir) {
+      return {...sanitized, id:'recovered-'+Date.now(), filePath:null, name:sanitized.name+' (recuperado)'};
+    }
     this.recordRecentProject(sanitized, filePath);
     return sanitized;
   }
@@ -337,8 +351,10 @@ export class DataStore {
   public createAutosaveSnapshot(project: SpriteProject): string {
     this.ensureDirectories();
     const safeName = (project.name || 'sprite').replace(/[^a-zA-Z0-9_-]+/g, '_');
-    const filePath = path.join(this.autosaveDir, `${safeName}-autosave.tesela`);
-    fs.writeFileSync(filePath, JSON.stringify(this.sanitizeProject(project), null, 2), 'utf8');
+    const filePath = path.join(this.autosaveDir, `${safeName.slice(0,80)}-${project.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(-32)}-autosave.tesela`);
+    const tmp = filePath + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(this.sanitizeProject(project)));
+    fs.renameSync(tmp, filePath);
     return filePath;
   }
 

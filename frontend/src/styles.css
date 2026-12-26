@@ -5891,3 +5891,37 @@ body,
 .home-mini .mini-specialties span {border-radius:12px;background:var(--bg-panel-alt);padding:4px 8px}
 .home-mini button {justify-content:center}
 @media(max-width:850px){.workspace-document{display:none}.workspace-bar{gap:5px;padding-inline:5px}.workspace-picker button,.workspace-options{padding:6px}}
+
+/* Biblioteca y acciones del editor */
+.home-stage:not(.page-artist) > .hub-hero-banner-v3 {
+  min-height:128px!important;height:clamp(128px,17vh,178px)!important;aspect-ratio:auto!important;
+  border-radius:12px;box-shadow:none;margin:0
+}
+.home-stage .hub-gallery-showcase-section {min-height:0}
+.home-stage .hub-work-card-v2 {border-radius:10px;box-shadow:none}
+.home-stage .hub-library-heading h1,.home-library-heading h1 {font-size:26px}
+.home-bar .home-brand {font-size:18px;letter-spacing:-.04em}
+.mode-editor .topbar-actions {min-width:0;justify-content:flex-start}
+.mode-editor .workspace-picker button,.mode-editor .workspace-options {padding:6px 10px}
+.mode-editor .workspace-bar {gap:8px}
+.mode-editor .workspace-document {margin-left:auto}
+.mode-editor .top-btn,.mode-editor .autosave-pill-badge {box-shadow:none;border-radius:6px}
+.mode-editor .top-btn {font-weight:550}
+.mode-editor .tool-btn.active {box-shadow:inset 2px 0 var(--accent);color:var(--accent)}
+.mode-editor .command-trigger {margin-left:auto}
+.command-trigger kbd,.commands kbd {color:var(--text-muted);font:inherit;font-size:11px}
+.commands,.sheet-dialog {
+  margin:12vh auto auto;padding:0;width:min(520px,90vw);background:var(--bg-panel);
+  color:var(--text-main);border:1px solid var(--border-strong);border-radius:14px;box-shadow:0 18px 60px #0006
+}
+.commands::backdrop,.sheet-dialog::backdrop {background:#06081280}
+.commands input {width:100%;padding:18px;font:inherit;font-size:16px;border:0;outline:none;background:var(--bg-panel-alt);color:inherit}
+.commands section {padding:7px;max-height:52vh;overflow:auto}
+.commands button {display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;padding:11px;font:inherit;border:none;border-radius:7px;background:none;color:inherit;cursor:pointer}
+.commands button:hover {background:var(--bg-panel-alt)}
+.commands button[aria-selected=true] {background:color-mix(in srgb,var(--accent) 17%,var(--bg-panel));box-shadow:inset 3px 0 var(--accent)}
+.commands footer {padding:12px 18px;border-top:1px solid var(--border-subtle);font-size:12px;color:var(--text-muted)}
+.sheet-dialog form {display:grid;gap:16px;padding:22px}
+.sheet-dialog label,.sheet-dialog footer {display:flex;justify-content:space-between;align-items:center}
+.sheet-dialog input {width:100px;padding:7px}
+@media(max-width:1150px){.mode-editor .autosave-pill-badge,.command-trigger kbd{display:none}}

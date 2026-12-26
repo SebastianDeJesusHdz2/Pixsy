@@ -1,4 +1,3 @@
-const pixsyIcon = new URL('../../../assets/icon.png', import.meta.url).href;
 import React, { useMemo, useState } from 'react';
 import { api } from '../api';
 import {
@@ -139,7 +138,7 @@ export interface StudioHubViewProps {
     template: 'blank' | 'guardian';
   }) => void;
   onOpenNewProjectModal: () => void;
-  onOpenFileFromDisk: () => void;
+  onOpenFileFromDisk: (recover?:boolean) => void;
   onImportPngFromDisk: () => void;
   onToggleFavorite: (idOrPath: string) => void;
   onDeleteWork: (idOrPath: string) => void;
@@ -567,8 +566,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
       onClick={() => setOpenCardMenuId(null)}
     >
       <header className="home-bar">
-        <button className="home-brand" onClick={()=>setHubTab('gallery')} aria-label={t('Inicio','Home')}><img className="pixsy-mark" src={pixsyIcon} alt=""/> Pixsy</button>
-        {hubTab !== 'gallery' && <button onClick={()=>setHubTab('gallery')}>← {t('Biblioteca','Library')}</button>}
+        <button className="home-brand" onClick={()=>setHubTab('gallery')} aria-label={t('Inicio','Home')}>{hubTab !== 'gallery' ? '← ' : ''}{t('Inicio','Home')}</button>
         <div className="home-tools">
         <button data-settings onClick={()=>setHubTab('system')} aria-label={t('Configuración','Settings')}><ActionSvg name="settings" size={20}/></button>
         <button className="home-account" aria-expanded={mini} onClick={()=>setMini(!mini)}><PixelAvatarBadge profile={profile} size={30}/>{profile.displayName}</button>
@@ -581,8 +579,9 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
         {hubTab === 'gallery' && (
           <>
               <div className="home-library-heading"><h1>{t('Mi biblioteca','My library')}</h1><div>
-                <button onClick={onOpenFileFromDisk}>{t('Abrir archivo','Open file')}</button>
-                <button onClick={onImportPngFromDisk}>{t('Importar PNG','Import PNG')}</button>
+                <button onClick={()=>onOpenFileFromDisk(true)}>{t('Recuperar','Recover')}</button>
+                <button onClick={()=>onOpenFileFromDisk()}>{t('Abrir archivo','Open file')}</button>
+                <button onClick={onImportPngFromDisk}>{t('Importar imagen','Import image')}</button>
                 <button className="btn-primary" data-new-canvas onClick={()=>setHubTab('create')}>＋ {t('Nuevo lienzo','New canvas')}</button>
               </div></div>
               <section className="hub-hero-banner-v3" style={heroBannerStyle}>
@@ -806,7 +805,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               </section>
             )}
 
-            <section className="hub-gallery-showcase-section" style={{order:preferences.libraryFirst?1:4}}><h2>{t('Mis obras','My artwork')}</h2>
+            <section className="hub-gallery-showcase-section" style={{order:preferences.libraryFirst!==false?1:4}}><h2>{t('Mis obras','My artwork')}</h2>
               <div className="hub-gallery-toolbar-v2">
                 <div className="segmented-group">
                   <button
@@ -2174,7 +2173,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   </div>
 
                   <div className="form-grid-2" style={{ marginTop: '10px' }}>
-                    <label>{t('Orden del inicio','Home order')}<select value={preferences.libraryFirst?'works':'collections'} onChange={e=>onUpdatePreferences({...preferences,libraryFirst:e.target.value==='works'})}><option value="collections">{t('Colecciones primero','Collections first')}</option><option value="works">{t('Obras primero','Artwork first')}</option></select></label>
+                    <label>{t('Orden del inicio','Home order')}<select value={preferences.libraryFirst!==false?'works':'collections'} onChange={e=>onUpdatePreferences({...preferences,libraryFirst:e.target.value==='works'})}><option value="collections">{t('Colecciones primero','Collections first')}</option><option value="works">{t('Obras primero','Artwork first')}</option></select></label>
                     <div className="form-row">
                       <label>{tr("Tamaño de Tarjetas de Obras", "Artwork card size")}</label>
                       <select
@@ -2362,7 +2361,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
             {systemSubTab === 'updates' && (
               <div className="hub-update-status-card">
                 <div className="pixsy-release-heading">
-                  <h2>{t('Actualizaciones de Pixsy','Pixsy updates')}</h2>
+                  <h2>{t('Actualizaciones','Updates')}</h2>
                   {effectiveUpdate?.releaseUrl && <button className="btn-secondary" onClick={()=>api.openExternalUrl(effectiveUpdate.releaseUrl!)}>{t('Ver en GitHub','View on GitHub')} ↗</button>}
                 </div>
                 <div className="update-versions-row">
@@ -2370,7 +2369,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   <div className="update-ver-box latest"><small>GitHub Releases</small><strong>{effectiveUpdate && !effectiveUpdate.checking && !effectiveUpdate.error ? 'v'+effectiveUpdate.latestVersion : '—'}</strong></div>
                 </div>
                 <p role="status" aria-live="polite">{installError || (installBusy
-                  ? t('Descargando la actualización. Pixsy volverá a abrirse al terminar.','Downloading the update. Pixsy will reopen when finished.')
+                  ? t('Descargando la actualización. El editor volverá a abrirse al terminar.','Downloading the update. The editor will reopen when finished.')
                   : effectiveUpdate?.checking ? t('Consultando GitHub…','Checking GitHub…')
                   : effectiveUpdate?.error ? t('No se pudo consultar GitHub. Vuelve a intentarlo.','GitHub could not be reached. Please try again.')
                   : effectiveUpdate?.available ? t('Hay una actualización disponible.','An update is available.')

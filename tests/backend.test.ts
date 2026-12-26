@@ -35,7 +35,7 @@ import { getAllSampleGalleryWorks } from '../backend/sampleWorks';
 import { compareSemver } from '../backend/updater';
 
 function runTests(): void {
-  console.log('Iniciando suite de pruebas automatizadas de Tesela v0.1.5...');
+  console.log('Iniciando suite de pruebas automatizadas de Pixsy...');
 
   const ramp = generateShadingRamp('#F05B4F', 7, 18);
   assert.strictEqual(ramp.length, 7, 'La rampa de sombreado debe generar 7 escalones.');
@@ -175,6 +175,18 @@ function runTests(): void {
     assert.strictEqual(reloaded.width, 24);
     assert.strictEqual(reloaded.name, 'Prueba Guardado');
 
+    const packed = path.join(tmpDir, 'prueba.pixsy');
+    store.saveProjectToFile(blank, packed);
+    assert.ok(fs.statSync(packed).size < fs.statSync(savedFile).size);
+    assert.deepStrictEqual(store.loadProjectFromFile(packed).cels, reloaded.cels);
+    assert.notStrictEqual(store.createAutosaveSnapshot(blank), store.createAutosaveSnapshot({...blank, id:'other'}));
+
+    store.saveProjectToFile({...blank, width:25}, packed);
+    const previous = fs.readdirSync(store.autosaveDir).find(name=>name.endsWith('-anterior.pixsy'))!;
+    const recovery = store.loadProjectFromFile(path.join(store.autosaveDir,previous));
+    assert.strictEqual(recovery.width,24);
+    assert.strictEqual(recovery.filePath,null);
+    assert.notStrictEqual(recovery.id,blank.id);
     const exportedPngPath = path.join(tmpDir, 'frame.png');
     const singlePng = exportProjectSinglePng(reloaded, {
       scale: 1,
@@ -231,7 +243,7 @@ function runTests(): void {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
-  console.log('✔ Todas las pruebas del motor de píxeles, códecs binarios y persistencia de Tesela v0.2.0.1 pasaron con éxito.');
+  console.log('✔ Todas las pruebas del motor de píxeles, códecs binarios y persistencia de Pixsy pasaron con éxito.');
 }
 
 runTests();

@@ -1,4 +1,5 @@
-const pixsyIcon = new URL('../../assets/icon.png', import.meta.url).href;
+import { Commands, type Command } from './components/Commands';
+import { importArtwork, paletteFromPixels, recolor, splitSheet } from './studio';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { ArtistProfileModal, PixelAvatarBadge, allowedProfile, requiredLevel } from './components/ArtistProfileModal';
@@ -79,13 +80,14 @@ import {
   WorkspacePreferences
 } from './types';
 
-interface HistoryEntry {
-  cels: Record<string, SpriteCel>;
-  layers: SpriteLayer[];
-  frames: SpriteFrame[];
-  width: number;
-  height: number;
+function snapshot(p: SpriteProject) {
+  const { width, height, backgroundColor, palette, tags, slices, ramps, layers, frames } = p;
+  return {
+    ...structuredClone({ width, height, backgroundColor, palette, tags, slices, ramps, layers, frames }),
+    cels: Object.fromEntries(Object.entries(p.cels).map(([key, cel]) => [key, {...cel}]))
+  };
 }
+type HistoryEntry = ReturnType<typeof snapshot>;
 
 interface PixelClipboard {
   w: number;
@@ -284,9 +286,9 @@ export const App: React.FC = () => {
     displayName: 'Artista Pixel',
     title: 'Creador de Sprites & Animación 2D',
     motto: 'Cada píxel cuenta una historia.',
-    bio: 'Colección personal de sprites, personajes animados y escenas pixel art creados en Pixsy.',
+    bio: 'Colección personal de sprites, personajes animados y escenas pixel art creados.',
     specialtyTags: ['Pixel Art', 'Sprites RPG', 'Animación 2D', 'Escenarios'],
-    currentGoal: 'Creando mi galería de personajes y mundos en Pixsy',
+    currentGoal: 'Creando mi galería de personajes y mundos',
     avatarPresetId: 'knight',
     bannerColor: '#F59E0B',
     bannerSecondaryColor: '#38BDF8',
@@ -394,7 +396,7 @@ export const App: React.FC = () => {
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoverPixel, setHoverPixel] = useState<{ x: number; y: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>(
-    'Pixsy · Estudio de píxeles'
+    'Estudio de píxeles'
   );
 
   const [undoMap, setUndoMap] = useState<Record<string, HistoryEntry[]>>({});
@@ -586,16 +588,10 @@ export const App: React.FC = () => {
         if (!current) return prevList;
 
         if (recordHistory) {
-          const snap: HistoryEntry = {
-            cels: JSON.parse(JSON.stringify(current.cels)),
-            layers: JSON.parse(JSON.stringify(current.layers)),
-            frames: JSON.parse(JSON.stringify(current.frames)),
-            width: current.width,
-            height: current.height
-          };
+          const snap = snapshot(current);
           setUndoMap((u) => ({
             ...u,
-            [current.id]: [...(u[current.id] || []).slice(-maxHistorySteps), snap]
+            [current.id]: [...(u[current.id] || []), snap].slice(-maxHistorySteps)
           }));
           setRedoMap((r) => ({ ...r, [current.id]: [] }));
         }
@@ -697,7 +693,7 @@ export const App: React.FC = () => {
           hour: '2-digit',
           minute: '2-digit'
         });
-        setAutosaveStatusText(`✓ Guardado ${timeStr}`);
+        setAutosaveStatusText(`Autoguardado ${timeStr}`);
         setStatusMessage(
           markFavorite
             ? `♥ "${project.name}" guardado en tu galería de favoritos.`
@@ -767,13 +763,7 @@ export const App: React.FC = () => {
     const stack = undoMap[project.id] || [];
     if (stack.length === 0) return;
     const prevSnap = stack[stack.length - 1];
-    const currentSnap: HistoryEntry = {
-      cels: JSON.parse(JSON.stringify(project.cels)),
-      layers: JSON.parse(JSON.stringify(project.layers)),
-      frames: JSON.parse(JSON.stringify(project.frames)),
-      width: project.width,
-      height: project.height
-    };
+    const currentSnap = snapshot(project);
     setUndoMap((u) => ({ ...u, [project.id]: stack.slice(0, -1) }));
     setRedoMap((r) => ({
       ...r,
@@ -781,11 +771,7 @@ export const App: React.FC = () => {
     }));
     updateActiveProject((p) => ({
       ...p,
-      width: prevSnap.width,
-      height: prevSnap.height,
-      layers: prevSnap.layers,
-      frames: prevSnap.frames,
-      cels: prevSnap.cels
+      ...prevSnap
     }));
     setStatusMessage('Deshacer aplicado (Ctrl+Z)');
   }, [project, undoMap, updateActiveProject]);
@@ -794,13 +780,7 @@ export const App: React.FC = () => {
     const stack = redoMap[project.id] || [];
     if (stack.length === 0) return;
     const nextSnap = stack[stack.length - 1];
-    const currentSnap: HistoryEntry = {
-      cels: JSON.parse(JSON.stringify(project.cels)),
-      layers: JSON.parse(JSON.stringify(project.layers)),
-      frames: JSON.parse(JSON.stringify(project.frames)),
-      width: project.width,
-      height: project.height
-    };
+    const currentSnap = snapshot(project);
     setRedoMap((r) => ({ ...r, [project.id]: stack.slice(0, -1) }));
     setUndoMap((u) => ({
       ...u,
@@ -808,11 +788,7 @@ export const App: React.FC = () => {
     }));
     updateActiveProject((p) => ({
       ...p,
-      width: nextSnap.width,
-      height: nextSnap.height,
-      layers: nextSnap.layers,
-      frames: nextSnap.frames,
-      cels: nextSnap.cels
+      ...nextSnap
     }));
     setStatusMessage('Rehacer aplicado (Ctrl+Y)');
   }, [project, redoMap, updateActiveProject]);
@@ -898,7 +874,10 @@ export const App: React.FC = () => {
     [effectiveRenderProject, activeFrameIdx]
   );
 
+  const scratch = useRef<HTMLCanvasElement | null>(null);
+  const needsPreview = showProfileModal || (preferences.editorVisibility?.showReferenceWindow && !referenceImageDataUrl);
   const currentSpriteDataUrl = useMemo(() => {
+    if (!needsPreview) return undefined;
     try {
       const off = document.createElement('canvas');
       off.width = project.width;
@@ -912,7 +891,7 @@ export const App: React.FC = () => {
     } catch {
       return undefined;
     }
-  }, [project.width, project.height, currentFrameComposite]);
+  }, [project.width, project.height, currentFrameComposite, needsPreview]);
 
   const hoverColorHex = useMemo(() => {
     if (!hoverPixel) return null;
@@ -982,9 +961,9 @@ export const App: React.FC = () => {
       tint?: { r: number; g: number; b: number },
       alpha = 1
     ) => {
-      const off = document.createElement('canvas');
-      off.width = width;
-      off.height = height;
+      const off = scratch.current ??= document.createElement('canvas');
+      if (off.width !== width) off.width = width;
+      if (off.height !== height) off.height = height;
       const offCtx = off.getContext('2d');
       if (!offCtx) return;
       const imgData = offCtx.createImageData(width, height);
@@ -1039,7 +1018,7 @@ export const App: React.FC = () => {
       }
     }
 
-    const currentComposite = compositeFrameClient(effectiveRenderProject, activeFrameIdx, overrideCel);
+    const currentComposite = overrideCel ? compositeFrameClient(effectiveRenderProject, activeFrameIdx, overrideCel) : currentFrameComposite;
     drawRgbaBuffer(currentComposite, undefined, 1);
 
     const centerOffsetX = (tileMultX === 3 ? 1 : 0) * width * zoom;
@@ -2243,7 +2222,13 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (viewMode !== 'editor') return;
+      if (viewMode !== 'editor' || document.querySelector('.modal-backdrop,dialog[open]')) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k') {
+        e.preventDefault();
+        setOpenTopMenu(null);
+        setCommandsOpen(true);
+        return;
+      }
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
         return;
@@ -2458,11 +2443,17 @@ export const App: React.FC = () => {
     [recentProjects]
   );
 
-  const handleOpenFromDiskDialog = useCallback(async () => {
+  const handleOpenFromDiskDialog = useCallback(async (recover=false) => {
     await flushAutosaveNow();
-    const res = await api.openProjectDialog();
+    const res = await api.openProjectDialog(recover).catch(error=>{
+      window.alert('No se pudo abrir el proyecto. '+String(error));
+      return undefined;
+    });
+    if (!res) return;
     if (res.opened && res.project) {
       const opened = res.project;
+      const existing = projects.findIndex(p=>p.id===opened.id);
+      if (existing>=0) { setActiveTabIdx(existing); setViewMode('editor'); return; }
       setProjects((prev) => [...prev, opened]);
       setActiveTabIdx(projects.length);
       setActiveLayerId(choosePreferredDrawingLayerId(opened));
@@ -2474,24 +2465,23 @@ export const App: React.FC = () => {
       }
       setStatusMessage(`Abierto: ${res.filePath}`);
     }
-  }, [flushAutosaveNow, projects.length, preferences.autoFitOnOpen, fitCanvasToViewport]);
+  }, [flushAutosaveNow, projects, preferences.autoFitOnOpen, fitCanvasToViewport]);
 
-  const handleImportPngDialog = useCallback(async () => {
+  const imageInput = useRef<HTMLInputElement>(null);
+  const handleImportPngDialog = () => imageInput.current?.click();
+  const openArtwork = async (imported:SpriteProject) => {
     await flushAutosaveNow();
-    const res = await api.importPngDialog();
-    if (res.imported && res.project) {
-      const imported = res.project;
-      setProjects((prev) => [...prev, imported]);
-      setActiveTabIdx(projects.length);
-      setActiveLayerId(choosePreferredDrawingLayerId(imported));
-      setActiveFrameIdx(0);
-      setViewMode('editor');
-      if (preferences.autoFitOnOpen !== false) {
-        setTimeout(() => fitCanvasToViewport(imported.width, imported.height), 40);
-      }
-      setStatusMessage(`PNG importado: ${res.filePath}`);
-    }
-  }, [flushAutosaveNow, projects.length, preferences.autoFitOnOpen, fitCanvasToViewport]);
+    setIsPlaying(false);
+    setProjects(prev=>[...prev,imported]);
+    setActiveTabIdx(projects.length);
+    setActiveLayerId(choosePreferredDrawingLayerId(imported));
+    setActiveFrameIdx(0);
+    setSelectionBounds(null);
+    setViewMode('editor');
+    if (preferences.autoFitOnOpen !== false)
+      setTimeout(()=>fitCanvasToViewport(imported.width,imported.height),40);
+    setStatusMessage(imported.name+' · '+imported.frames.length+' cuadros');
+  };
 
   const handleCreateNewProjectAndOpen = useCallback(
     async (params: {
@@ -2558,20 +2548,71 @@ export const App: React.FC = () => {
     []
   );
 
+  const previousDocks = useRef<[boolean, boolean, boolean]>([true, true, false]);
   const handleToggleZenMode = useCallback(() => {
     const isCurrentlyZen = !showLeftDock && !showRightDock && bottomDockCollapsed;
     if (isCurrentlyZen) {
-      setShowLeftDock(true);
-      setShowRightDock(true);
-      setBottomDockCollapsed(false);
+      const [left, right, collapsed] = previousDocks.current;
+      setShowLeftDock(left);
+      setShowRightDock(right);
+      setBottomDockCollapsed(collapsed);
       setStatusMessage('Paneles restaurados.');
     } else {
+      previousDocks.current = [showLeftDock, showRightDock, bottomDockCollapsed];
       setShowLeftDock(false);
       setShowRightDock(false);
       setBottomDockCollapsed(true);
       setStatusMessage('Modo Enfoque / Zen activado (solo lienzo).');
     }
   }, [showLeftDock, showRightDock, bottomDockCollapsed]);
+
+  const [commandsOpen,setCommandsOpen] = useState(false);
+  const sheetDialog = useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    document.title = viewMode==='editor' ? project.name : preferences.language==='en' ? 'Library' : 'Biblioteca';
+  },[viewMode,project.name,preferences.language]);
+
+  const commands:Command[] = commandsOpen ? [
+    ['Ajustar lienzo a la ventana',()=>fitCanvasToViewport()],
+    ['Enfoque · Ocultar o restaurar paneles',handleToggleZenMode],
+    ['Importar imagen · PNG, JPEG, WebP o GIF animado',handleImportPngDialog],
+    ['Dividir hoja de sprites en cuadros',()=>{setIsPlaying(false);sheetDialog.current?.showModal();}],
+    ['Extraer paleta del cuadro · 64 colores frecuentes',()=>{
+      const palette = paletteFromPixels(currentFrameComposite);
+      if (!palette.length) return setStatusMessage('El cuadro está vacío.');
+      updateActiveProject(p=>({...p,palette}),true);
+      setShowLeftDock(true); setLeftDockTab('color');
+      setStatusMessage(palette.length+' colores extraídos');
+    }],
+    ['Ordenar paleta por luminosidad',()=>{
+      const light = (hex:string)=>{const {r,g,b}=hexToRgba(hex);return r*0.2126+g*0.7152+b*0.0722;};
+      updateActiveProject(p=>({...p,palette:[...p.palette].sort((a,b)=>light(a)-light(b))}),true);
+    }],
+    ['Reemplazar '+primaryColor+' por '+secondaryColor+' · Todos los cuadros sin bloqueo',
+      ()=>updateActiveProject(p=>recolor(p,primaryColor,secondaryColor),true)],
+    ['Mosaico · Activar o quitar repetición 3 × 3',()=>updateActiveProject(p=>({...p,tiledMode:p.tiledMode==='both'?'none':'both'}))],
+    ['Referencia · Mostrar u ocultar',()=>toggleEditorVisField('showReferenceWindow')],
+    ['Guías de composición',()=>toggleEditorVisField('showCompositionGuides')],
+    ['Lienzo · Cambiar tamaño',()=>setShowResizeModal(true)],
+    ['Archivo · Nuevo',()=>setShowNewModal(true),'Ctrl N'],
+    ['Archivo · Abrir proyecto',handleOpenFromDiskDialog],
+    ['Archivo · Recuperar una copia',()=>handleOpenFromDiskDialog(true)],
+    ['Exportar PNG, GIF o spritesheet',()=>setShowExportModal(true),'Ctrl E'],
+    ['Efectos',()=>setShowFxModal(true)],
+    ['Preferencias',()=>setShowPrefsModal(true)],
+    ['Personalizar interfaz',()=>setShowVisibilityModal(true)],
+    ['Espacio · Ilustración',()=>switchWorkspace('paint')],
+    ['Espacio · Animación',()=>switchWorkspace('animate')],
+    ['Espacio · Estudio completo',()=>switchWorkspace('studio')],
+    ['Capa · Nueva',handleAddLayer],
+    ['Capa · Duplicar',handleDuplicateLayer],
+    ['Capa · Aislar o restaurar',()=>setSoloLayerId(id=>id===activeLayerId?null:activeLayerId)],
+    ['Cuadro · Duplicar',()=>handleAddFrame(true)],
+    ['Cuadro · Insertar en blanco',()=>handleAddFrame(false)],
+    ['Animación · Reproducir o pausar',()=>setIsPlaying(prev=>!prev)],
+    ['Deshacer',handleUndo,'Ctrl Z'], ['Rehacer',handleRedo,'Ctrl Y'],
+    ...TOOL_LIST.map((tool):Command=>['Herramienta · '+tool.label,()=>setActiveTool(tool.id),tool.key])
+  ] : [];
 
   return (
     <div
@@ -2584,12 +2625,33 @@ export const App: React.FC = () => {
       }}
     >
 
+      <input hidden ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+        onChange={async e=>{
+          const file=e.target.files?.[0]; e.target.value='';
+          if (!file) return;
+          try {await openArtwork(await importArtwork(file));}
+          catch(error){window.alert('No se pudo importar la imagen. '+String(error));}
+        }}/>
+      {commandsOpen && <Commands items={commands} close={()=>setCommandsOpen(false)}/>}
+      <dialog ref={sheetDialog} className="sheet-dialog" onKeyDown={e=>e.stopPropagation()}>
+        <form onSubmit={e=>{
+          e.preventDefault();
+          const data=new FormData(e.currentTarget);
+          try {
+            const animation=splitSheet(project,currentFrameComposite,Number(data.get('w')),Number(data.get('h')));
+            sheetDialog.current?.close();
+            void openArtwork(animation);
+          } catch(error){window.alert(String(error));}
+        }}>
+          <strong>Dividir hoja de sprites</strong>
+          <p>El cuadro visible de {project.width} × {project.height} px se leerá por filas en un proyecto nuevo.</p>
+          <label>Ancho por cuadro <input type="number" name="w" min="1" required defaultValue="16"/></label>
+          <label>Alto por cuadro <input type="number" name="h" min="1" required defaultValue="16"/></label>
+          <footer><button type="button" className="top-btn" onClick={()=>sheetDialog.current?.close()}>Cancelar</button>
+          <button className="top-btn top-btn-accent">Crear animación</button></footer>
+        </form>
+      </dialog>
       {viewMode === 'editor' && <header className="studio-topbar">
-        <div className="brand-pill">
-          <img className="pixsy-mark" src={pixsyIcon} alt=""/>
-          <strong>PIXSY</strong>
-          <span className="version-tag">v{appVersion}</span>
-        </div>
 
         <div className="topbar-actions">
 
@@ -2644,7 +2706,7 @@ export const App: React.FC = () => {
                       handleOpenFromDiskDialog();
                     }}
                   >
-                    <span>📂 Abrir Proyecto .tesela...</span>
+                    <span>📂 Abrir proyecto…</span>
                   </button>
                   <button
                     type="button"
@@ -2653,7 +2715,7 @@ export const App: React.FC = () => {
                       handleImportPngDialog();
                     }}
                   >
-                    <span>🖼 Importar Imagen PNG...</span>
+                    <span>🖼 Importar imagen o GIF…</span>
                   </button>
                   <div className="dropdown-sep" />
                   <button
@@ -2669,7 +2731,7 @@ export const App: React.FC = () => {
                       }
                     }}
                   >
-                    <span>💾 Guardar Proyecto (.tesela)</span>
+                    <span>💾 Guardar proyecto</span>
                     <kbd>Ctrl+S</kbd>
                   </button>
                   <button
@@ -3205,7 +3267,7 @@ export const App: React.FC = () => {
               onClick={() => setShowPrefsModal(true)}
               title="Estado de Autoguardado (Clic para configurar)"
             >
-              {preferences.autosaveEnabled === false ? 'Autoguardado Off' : '✓ Guardado'}
+              {preferences.autosaveEnabled === false ? 'Autoguardado Off' : 'Autoguardado'}
             </button>
 
             {liveUpdateInfo?.available && (
@@ -3235,7 +3297,7 @@ export const App: React.FC = () => {
               onClick={() => setShowVisibilityModal(true)}
               title="Elegir qué barras, reglas y módulos quieres ver u ocultar para una interfaz más limpia"
             >
-              <span>👁 Qué Ver</span>
+              <span>Paneles</span>
             </button>
 
             <button
@@ -3291,12 +3353,15 @@ export const App: React.FC = () => {
                   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
                     <path d={['M4 20l5-1 12-12-4-4L5 15z M14 6l4 4', 'M3 5h18v14H3z M9 8l6 4-6 4z', 'M3 4h18v16H3z M8 4v16 M8 15h13'][index]}/>
                   </svg>
-                  {(preferences.language === 'en' ? ['Illustration','Animation','Full studio'] : ['Ilustración','Animación','Estudio completo'])[index]}
+                  {(preferences.language === 'en' ? ['Illustration','Animation','Full studio'] : ['Ilustración','Animación','Estudio'])[index]}
                 </button>
               ))}
             </nav>
-            {editorVis.showSubtoolbar && <button className="workspace-options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(open => !open)}>{preferences.language === 'en' ? 'Tool options' : 'Opciones de herramienta'} {optionsOpen ? '▴' : '▾'}</button>}
-            <span className="workspace-document">{project.name} <small>{project.width} × {project.height}</small></span>
+            {editorVis.showSubtoolbar && <button className="workspace-options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(open => !open)}>{preferences.language === 'en' ? 'Tool options' : 'Opciones'} {optionsOpen ? '▴' : '▾'}</button>}
+            <button className="workspace-options command-trigger" onClick={()=>setCommandsOpen(true)}>
+              {preferences.language==='en'?'Commands':'Comandos'} <kbd>Ctrl K</kbd>
+            </button>
+
           </div>
           {editorVis.showSubtoolbar && optionsOpen && (
           <div className="studio-subtoolbar">
@@ -3652,17 +3717,29 @@ export const App: React.FC = () => {
               <div
                 key={p.id}
                 className={`project-tab ${idx === activeTabIdx ? 'active' : ''}`}
-                onClick={() => setActiveTabIdx(idx)}
+                onClick={async () => {
+                  if (idx===activeTabIdx) return;
+                  await flushAutosaveNow();
+                  setIsPlaying(false); setSelectionBounds(null); setActiveTabIdx(idx);
+                }}
               >
                 <span className="tab-title">{p.name}</span>
                 <span className="tab-dim">{p.width}×{p.height}</span>
                 {projects.length > 1 && (
                   <button
                     className="tab-close"
-                    onClick={(e) => {
+                    onClick={async (e) => {
                       e.stopPropagation();
+                      if (preferences.autosaveEnabled===false && !window.confirm('¿Cerrar sin guardar los cambios?')) return;
+                      if (preferences.autosaveEnabled!==false) {
+                        const saved = await api.saveToGallery(p);
+                        if (!saved.saved) return;
+                        setRecentProjects(saved.recentProjects);
+                      }
+                      setUndoMap(({[p.id]:removed,...rest})=>rest);
+                      setRedoMap(({[p.id]:removed,...rest})=>rest);
                       setProjects((list) => list.filter((_, i) => i !== idx));
-                      setActiveTabIdx((cur) => Math.max(0, Math.min(projects.length - 2, cur)));
+                      setActiveTabIdx((cur) => Math.max(0, Math.min(projects.length - 2, idx < cur ? cur-1 : cur)));
                     }}
                   >
                     ✕
@@ -4418,7 +4495,7 @@ export const App: React.FC = () => {
                   setBottomDockTab('timeline');
                 }}
               >
-                🎞 Línea de Tiempo ({project.layers.length} capas)
+                Línea de tiempo ({project.layers.length} capas)
               </button>
               <button
                 type="button"
