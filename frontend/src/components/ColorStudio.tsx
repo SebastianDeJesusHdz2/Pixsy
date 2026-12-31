@@ -329,7 +329,7 @@ export const ColorStudio: React.FC<ColorStudioProps> = ({
                   <canvas
                     ref={svCanvasRef}
                     width={216}
-                    height={110}
+                    height={170}
                     className="sv-picker-canvas"
                     onMouseDown={(e) => {
                       isDraggingSvRef.current = true;

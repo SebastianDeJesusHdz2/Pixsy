@@ -175,10 +175,12 @@ function runTests(): void {
     assert.strictEqual(reloaded.width, 24);
     assert.strictEqual(reloaded.name, 'Prueba Guardado');
 
+    blank.layers[0].group = "Personaje";
     const packed = path.join(tmpDir, 'prueba.pixsy');
     store.saveProjectToFile(blank, packed);
     assert.ok(fs.statSync(packed).size < fs.statSync(savedFile).size);
     assert.deepStrictEqual(store.loadProjectFromFile(packed).cels, reloaded.cels);
+    assert.strictEqual(store.loadProjectFromFile(packed).layers[0].group,"Personaje");
     assert.notStrictEqual(store.createAutosaveSnapshot(blank), store.createAutosaveSnapshot({...blank, id:'other'}));
 
     store.saveProjectToFile({...blank, width:25}, packed);

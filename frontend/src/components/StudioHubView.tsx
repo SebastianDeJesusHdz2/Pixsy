@@ -261,8 +261,10 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   const tr = t;
   const localized = (id: string, spanish: string) => preferences.language === 'en'
     ? (englishNames[id] || (/^col-\d+$/.test(id) ? spanish : id.split('-').map(w => w.charAt(0).toUpperCase()+w.slice(1)).join(' '))) : spanish;
+  const [list,setList]=useState(false)
+  const [shelf,setShelf]=useState(false)
   const [galleryFilter, setGalleryFilter] = useState<string>('all');
-  const [sortBy, setSortBy] = useState<'favorites' | 'recent' | 'name' | 'size'>('favorites');
+  const [sortBy, setSortBy] = useState<'favorites' | 'recent' | 'name' | 'size'>('recent');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [tagFilter, setTagFilter] = useState('');
   const [newThemeName, setNewThemeName] = useState<string>(t('Mi tema','My theme'));
@@ -578,6 +580,19 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
       <main key={hubTab} className={'hub-content-stage home-stage page-'+hubTab}>
         {hubTab === 'gallery' && (
           <>
+              <nav className="rail5">
+              <h3>{t('Biblioteca','Library')}</h3>
+              {['all','favorites','animated','scenes'].map((key,i)=><button key={key} aria-current={key===galleryFilter} onClick={()=>setGalleryFilter(key)}>
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d={['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M12 21 4 13C-2 5 7 1 12 7c5-6 14-2 8 6z','M3 4h18v16H3zM10 9l5 3-5 3z','M3 4h18v16H3zM3 17l6-7 5 6 3-3 4 5'][i]}/></svg>
+              {[t('Todas las obras','All artwork'),t('Favoritos','Favorites'),t('Animaciones','Animations'),t('Gran formato','Large canvas')][i]}</button>)}
+              <h3>{t('Colecciones','Collections')}</h3>
+              {collections.map(c=><button key={c.id} aria-current={galleryFilter===c.id} onClick={()=>setGalleryFilter(c.id)} onDragOver={e=>e.preventDefault()} onDrop={e=>{
+                const item=recentProjects.find(w=>w.filePath===e.dataTransfer.getData('work'))
+                if(item&&!getWorkCollectionIds(profile,item).includes(c.id))onUpdateProfile(toggleWorkInCollection(profile,item,c.id))
+              }}><i/>{localized(c.id,c.name)}</button>)}
+              <button onClick={()=>setShelf(!shelf)}>{shelf?'−':'＋'} {t('Gestionar','Manage')}</button>
+              <button className="profile5" onClick={()=>setHubTab('artist')}>{t('Mi perfil','My profile')} ↗</button>
+              </nav>
               <div className="home-library-heading"><h1>{t('Mi biblioteca','My library')}</h1><div>
                 <button onClick={()=>onOpenFileFromDisk(true)}>{t('Recuperar','Recover')}</button>
                 <button onClick={()=>onOpenFileFromDisk()}>{t('Abrir archivo','Open file')}</button>
@@ -647,8 +662,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   </div>
                 </div>
               </section>
-            {visibleSections.showCollectionsBar !== false && (
-              <section className="hub-collections-section">
+            {shelf && (
+              <section className="hub-collections-section" style={{order:0}}>
                 <div className="hub-collections-header">
                   <div>
                     <strong>{t('Colecciones','Collections')}</strong>
@@ -807,7 +822,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
 
             <section className="hub-gallery-showcase-section" style={{order:preferences.libraryFirst!==false?1:4}}><h2>{t('Mis obras','My artwork')}</h2>
               <div className="hub-gallery-toolbar-v2">
-                <div className="segmented-group">
+                <button className="view5" onClick={()=>setList(!list)}>{list?t("Cuadrícula","Grid"):t("Lista","List")}</button><div className="segmented-group">
                   <button
                     type="button"
                     className={galleryFilter === 'all' ? 'active' : ''}
@@ -868,7 +883,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
                   </p>
                 </div>
               ) : (
-                <div className={`hub-works-grid-v2 cards-${cardSize}`}>
+                <div className={`hub-works-grid-v2 ${list?'list5':''} cards-${cardSize}`}>
                   {filteredWorks.map((work) => {
                     const cardKey = work.id + work.filePath;
                     const isFeatured = (profile.featuredWorkIds || []).includes(work.id);
@@ -879,7 +894,9 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
 
                     return (
                       <div
-                        key={cardKey}
+                        key={cardKey} draggable onDragStart={e=>e.dataTransfer.setData('work',work.filePath)}
+                        onContextMenu={e=>{e.preventDefault();setOpenCardMenuId(cardKey)}}
+                        onDoubleClick={e=>{if(!(e.target as HTMLElement).closest('button,.hub-work-thumb-box'))onOpenWork(work.filePath)}}
                         className={`hub-work-card-v2 ${work.favorite ? 'is-fav' : ''} ${
                           isFeatured ? 'is-featured-star' : ''
                         }`}

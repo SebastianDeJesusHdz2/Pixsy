@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '4.0.0';
+const APP_VERSION = '5.0.0';
 const APP_ID = 'com.sebastiandejesushdz2.tesela';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
@@ -120,7 +120,7 @@ function createMainWindow(): void {
               if (!process.argv.includes('--capture-release')) return;
               await new Promise(resolve => setTimeout(resolve, 300));
               const shot = await mainWindow!.webContents.capturePage();
-              fs.writeFileSync(path.join(process.cwd(), 'assets', 'showcase', name + '-4.0.0.png'), shot.toPNG());
+              fs.writeFileSync(path.join(process.cwd(), 'assets', 'showcase', name + '-5.0.0.png'), shot.toPNG());
             };
             await check("document.querySelector('[data-new-canvas]') && !document.querySelector('.hub-nav-menu')");
             await capture('library');
@@ -161,6 +161,14 @@ function createMainWindow(): void {
             await check("document.querySelectorAll('.project-tab').length===1");
             await check("document.querySelector('[data-workspace=paint]').getAttribute('aria-pressed')==='true' && !document.querySelector('.dock-right') && !!document.querySelector('.timeline-dock-v3.is-collapsed')");
 
+            await check("document.querySelector('.layers5') && document.querySelector('.tool-btn[aria-label*=Lazo]')");
+            await check("document.querySelector('.panel5 header button:last-child').click(); true");
+            await waitFor('.floating5');
+            await check("document.querySelector('.floating5 header button:last-child').click(); true");
+            await check("document.querySelector('.context5 button').click();true");
+            await waitFor('.transform5[open]');
+            await check("document.querySelector('.transform5 footer button:last-child').click();true");
+            await check("!document.querySelector('.transform5')");
             await check("document.querySelector('.command-trigger').click(); true");
             await waitFor('.commands[open]');
             await check("document.querySelectorAll('.commands button').length > 30");
@@ -194,6 +202,7 @@ function createMainWindow(): void {
             await waitFor('.project-tab');
             await check("document.querySelector('[data-workspace=animate]').click(); true");
             await waitFor('.frame-ms-v2');
+            await check("document.querySelectorAll('.tl-frame-header-cell canvas').length===2");
             await check("Array.from(document.querySelectorAll('.frame-ms-v2')).map(e=>e.textContent).join(',')==='100ms,150ms'");
             await check("document.querySelector('.top-btn-hub-switch').click(); true");
             await waitFor('.home-library-heading');

@@ -1,14 +1,53 @@
-# Pixsy · Versión 4.0.0
+# Pixsy · Versión 5.0.0
 
-**Pixsy** (antes Tesela) es un estudio nativo de escritorio para **Windows** y **Linux** dedicado a la creación de **sprites, pixel art de gran formato, tilesets y animaciones cuadro a cuadro**, construido desde cero con una arquitectura estrictamente separada en `backend/` y `frontend/`, su propio motor de rasterizado y composición multicapa, línea de tiempo matricial y codificadores binarios (`PNG`, `GIF89a` animado con compresor `LZW` y `Spritesheet + Atlas JSON`) sin depender de bibliotecas de imagen de terceros.
+**Pixsy** es un editor de pixel art y animación cuadro a cuadro para Windows y Linux. Permite dibujar sprites por capas, animarlos en una línea de tiempo y exportarlos como PNG, GIF o spritesheet con atlas JSON.
 
----
+## Descargas para equipos x64
 
-[Descargar para Windows y Linux](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/tag/v4.0.0)
+| Sistema | Archivo | Instalación |
+| --- | --- | --- |
+| Windows | [Instalador EXE](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/Pixsy.Setup.5.0.0.exe) | Abre el instalador. El ejecutable no tiene firma digital. |
+| Linux | [AppImage](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/Pixsy-5.0.0.AppImage) | Dale permiso de ejecución y ábrela con doble clic. |
+| Linux | [Instalador sin conexión](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/Pixsy-5.0.0-linux-x64.run) | Ejecuta `sh Pixsy-5.0.0-linux-x64.run` para añadir Pixsy al menú de aplicaciones. |
+| Linux | [Archivo tar.gz](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/Pixsy-5.0.0.tar.gz) | Extrae el archivo y abre el ejecutable de la carpeta. |
 
-## Pixsy 4.0.0
+Los paquetes incluyen el motor y la interfaz. Funcionan sin instalar Node.js, Electron o un navegador. Consulta las [notas de la versión](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/tag/v5.0.0) y las [sumas SHA-256](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/SHA256SUMS).
 
-En Linux x64 descarga la AppImage y dale permiso de ejecución. En Windows x64 abre el instalador EXE. Cada paquete incluye el motor y el entorno de escritorio de la aplicación. El archivo tar.gz es una alternativa para Linux.
+## Novedades de la versión 5.0.0
+
+El editor adopta una interfaz oscura con acentos violetas. Las herramientas se reúnen en una columna, las opciones cambian según la herramienta activa y el banner del perfil conserva la personalización del artista.
+
+La aplicación conserva las carpetas de datos anteriores. Haz una copia de los proyectos importantes antes de editarlos en una nueva versión.
+
+### Biblioteca
+
+Alterna entre lista y cuadrícula. Arrastra una obra a una colección o haz clic derecho para ver las acciones disponibles. El perfil conserva el banner personalizable.
+
+![Biblioteca](assets/showcase/library-5.0.0.png)
+
+### Ilustración
+
+- Pulsa **Q** para dibujar un lazo, **W** para seleccionar por color o **M** para seleccionar un rectángulo. **Esc** quita la selección.
+- **Ctrl+T** abre la transformación de los píxeles seleccionados en la capa activa. Sin selección transforma toda la celda. Arrastra el interior para desplazar, los vértices para escalar desde el centro y el punto superior para rotar. Al aplicar se recorta lo que quede fuera del lienzo.
+- Usa **Mayús + clic derecho** sobre el lienzo para las acciones de selección. El clic derecho normal conserva la pintura con el segundo color.
+- Arrastra los encabezados para separar los paneles. Las flechas permiten cambiar de lado o volver a acoplarlos.
+- En **Capas**, selecciona una capa y pulsa **Grupo** para asignar un nombre. Arrastra otras capas al encabezado del grupo. La visibilidad y el plegado se controlan desde allí. Los grupos son organizativos y mantienen el orden de composición de las capas.
+
+![Ilustración](assets/showcase/illustration-5.0.0.png)
+
+### Animación
+
+Arrastra los encabezados de los fotogramas para reordenarlos. Las etiquetas mantienen sus intervalos de tiempo. **Edición** muestra las acciones adicionales. La altura compacta omite las miniaturas para ahorrar espacio.
+
+![Animación](assets/showcase/animation-5.0.0.png)
+
+## Historial de versiones
+
+Las versiones más antiguas se publicaron con el nombre Tesela. Las capturas de cada sección muestran cómo era la interfaz en esa versión.
+
+## Versión 4.0.0 · Edición y animación
+
+La versión 4.0.0 incorporó la importación de animaciones, el buscador de comandos y la recuperación de proyectos.
 
 - Biblioteca con las obras primero por defecto, cabecera compacta y editor sin la marca en pantalla.
 - **Ctrl+K** busca herramientas y acciones. Prueba «Dividir hoja» para convertir una cuadrícula uniforme en una animación nueva, de izquierda a derecha y por filas.
@@ -23,7 +62,6 @@ En Linux x64 descarga la AppImage y dale permiso de ejecución. En Windows x64 a
 
 ![Animación](assets/showcase/animation-4.0.0.png)
 
-## Historial
 
 ## Versión 0.3.2 · Vistas del editor
 
@@ -258,13 +296,13 @@ npm run pack:win
 npm run install:win
 ```
 
-Genera el instalador `release/Pixsy Setup 4.0.0.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
+Genera el instalador `release/Pixsy Setup 5.0.0.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
 
 ### Empaquetado e instalación en Linux
 
 ```bash
 npm run pack:linux
-sh packaging/instalar-linux.sh ./release/Tesela-0.1.5.AppImage
+sh release/Pixsy-5.0.0-linux-x64.run
 ```
 
 ---

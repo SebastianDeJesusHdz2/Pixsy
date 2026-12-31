@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-REPO="${1:-SebastianDeJesusHdz2/Tesela}"
+REPO="${1:-SebastianDeJesusHdz2/Pixsy}"
 INSTALL_DIR="$HOME/.local/share/Tesela"
 API_URL="https://api.github.com/repos/$REPO/releases/latest"
 

@@ -31,15 +31,15 @@ export function resolveDefaultDataDirectory(): string {
 export const DEFAULT_PREFERENCES: WorkspacePreferences = {
   language: 'es',
   theme: 'obsidian',
-  accentColor: '#F59E0B',
+  accentColor: '#9875F9',
   openHubOnStartup: true,
   autosaveEnabled: true,
   autosaveIntervalSec: 15,
   autosaveOnCloseOrSwitch: true,
   maxUndoSteps: 50,
   autoFitOnOpen: true,
-  showToolLabels: true,
-  showContextualTips: true,
+  showToolLabels: false,
+  showContextualTips: false,
   showCrosshair: false,
   timelineHeight: 235,
   leftDockWidth: 248,
@@ -62,7 +62,7 @@ export const DEFAULT_PROFILE: ArtistProfile = {
   specialtyTags: ['Pixel Art', 'Animación 2D', 'Fantasía & Sci-Fi', 'Game Dev'],
   currentGoal: 'Creando mi colección de sprites y escenas animadas',
   avatarPresetId: 'knight',
-  bannerColor: '#F59E0B',
+  bannerColor: '#9875F9',
   bannerSecondaryColor: '#38BDF8',
   bannerPattern: 'mosaic'
 };

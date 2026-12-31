@@ -1,3 +1,8 @@
+import {TOOL_LIST} from './tools'
+import {FrameTile} from './components/FrameTile'
+import {polygon,outline,warp} from './selection'
+import {Transform} from './components/Transform'
+import {Layers,Panel} from './components/Panels'
 import { Commands, type Command } from './components/Commands';
 import { importArtwork, paletteFromPixels, recolor, splitSheet } from './studio';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -106,133 +111,7 @@ const LAYER_COLOR_TAGS = [
   '#A855F7'
 ];
 
-const TOOL_LIST: Array<{
-  id: ToolId;
-  shortName: string;
-  label: string;
-  key: string;
-  tip: string;
-}> = [
-  {
-    id: 'pencil',
-    shortName: 'Lápiz',
-    label: 'Lápiz Pixel Art',
-    key: 'B',
-    tip: 'Clic Izq: Pinta Color 1° · Clic Der: Pinta Color 2° · Alt+Clic: Captura color del lienzo.'
-  },
-  {
-    id: 'eraser',
-    shortName: 'Borrador',
-    label: 'Borrador',
-    key: 'E',
-    tip: 'Arrastra sobre los píxeles de la capa activa para borrarlos a transparente.'
-  },
-  {
-    id: 'eyedropper',
-    shortName: 'Gotero',
-    label: 'Cuentagotas',
-    key: 'I',
-    tip: 'Clic Izq: Captura Color 1° Primario · Clic Der: Captura Color 2° Secundario.'
-  },
-  {
-    id: 'bucket',
-    shortName: 'Cubeta',
-    label: 'Cubeta de Relleno',
-    key: 'G',
-    tip: 'Clic Izq: Rellena con Color 1° · Clic Der: Color 2° · Respeta bordes de todas las capas visibles si "Muestrear Todas las Capas" está activo.'
-  },
-  {
-    id: 'gradient',
-    shortName: 'Degradado',
-    label: 'Degradado con Trama',
-    key: 'D',
-    tip: 'Arrastra para crear una transición entre Color 1° y Color 2° con la matriz de Trama (Dither) elegida.'
-  },
-  {
-    id: 'line',
-    shortName: 'Línea',
-    label: 'Línea Recta',
-    key: 'L',
-    tip: 'Haz clic y arrastra para trazar una línea recta pixelada perfecta entre dos puntos.'
-  },
-  {
-    id: 'rect',
-    shortName: 'Rectángulo',
-    label: 'Rectángulo Contorno',
-    key: 'U',
-    tip: 'Arrastra para dibujar el borde de un rectángulo con el grosor del pincel actual.'
-  },
-  {
-    id: 'filledRect',
-    shortName: 'Rect. Relleno',
-    label: 'Rectángulo Relleno',
-    key: '⇧U',
-    tip: 'Arrastra para dibujar una caja sólida rellena con Color 1° (Izq) o Color 2° (Der).'
-  },
-  {
-    id: 'ellipse',
-    shortName: 'Elipse',
-    label: 'Elipse Contorno',
-    key: 'O',
-    tip: 'Arrastra para trazar el contorno de un círculo o elipse pixelada.'
-  },
-  {
-    id: 'filledEllipse',
-    shortName: 'Elipse Rell.',
-    label: 'Elipse Rellena',
-    key: '⇧O',
-    tip: 'Arrastra para dibujar un círculo o elipse completamente rellena.'
-  },
-  {
-    id: 'shading',
-    shortName: 'Sombreado',
-    label: 'Pincel de Sombreado',
-    key: 'S',
-    tip: 'Usa la Rampa Hue-Shift activa · Clic Izq sobre píxeles: Ilumina (+1 tono) · Clic Der: Oscurece (-1 tono).'
-  },
-  {
-    id: 'jumble',
-    shortName: 'Mezclar',
-    label: 'Mezclador (Jumble)',
-    key: 'J',
-    tip: 'Arrastra sobre hojas, tierra o cabello para entremezclar orgánicamente los píxeles vecinos.'
-  },
-  {
-    id: 'selectRect',
-    shortName: 'Selección',
-    label: 'Selección Rectangular',
-    key: 'M',
-    tip: 'Arrastra para delimitar un área · Puedes Copiar (Ctrl+C), Cortar (Ctrl+X), Pegar (Ctrl+V), Rellenar (F) o Recortar.'
-  },
-  {
-    id: 'magicWand',
-    shortName: 'Varita',
-    label: 'Varita Mágica',
-    key: 'W',
-    tip: 'Haz clic sobre cualquier región de color para seleccionarla automáticamente según la Tolerancia.'
-  },
-  {
-    id: 'move',
-    shortName: 'Mover',
-    label: 'Mover Celda',
-    key: 'V',
-    tip: 'Arrastra en el lienzo para desplazar todos los píxeles de la celda activa.'
-  },
-  {
-    id: 'slice',
-    shortName: 'Hitbox',
-    label: 'Definir Slice / Hitbox',
-    key: 'K',
-    tip: 'Arrastra para marcar una región con nombre (ej. hitbox, pivote) que se exportará en el Atlas JSON.'
-  },
-  {
-    id: 'hand',
-    shortName: 'Mano',
-    label: 'Mano (Mover Vista)',
-    key: 'H',
-    tip: 'Arrastra para desplazar la cámara por el lienzo (también con el botón central de la rueda).'
-  }
-];
+
 
 function choosePreferredDrawingLayerId(proj: SpriteProject): string {
   if (!proj.layers || proj.layers.length === 0) return '';
@@ -259,9 +138,9 @@ export const App: React.FC = () => {
   const [preferences, setPreferences] = useState<WorkspacePreferences>({
     language: 'es',
     theme: 'obsidian',
-    accentColor: '#F59E0B',
-    showToolLabels: true,
-    showContextualTips: true,
+    accentColor: '#9875F9',
+    showToolLabels: false,
+    showContextualTips: false,
     showCrosshair: false,
     openHubOnStartup: true,
     autosaveEnabled: true,
@@ -390,6 +269,18 @@ export const App: React.FC = () => {
   }, []);
 
   const [selectionBounds, setSelectionBounds] = useState<SelectionBounds | null>(null);
+  const [transform,setTransform]=useState<Uint8ClampedArray|null>(null)
+  useEffect(()=>setSelectionBounds(null),[project.id,project.width,project.height])
+  const [layerViews,layoutLayers]=useState<Record<string,boolean>>(()=>JSON.parse(localStorage.getItem('layers5')||'{}'))
+  const layersHidden=layerViews[workspace]??workspace!=='paint'
+  function hideLayers(hidden:boolean){
+    const next={...layerViews,[workspace]:hidden}
+    layoutLayers(next);localStorage.setItem('layers5',JSON.stringify(next))
+  }
+  const [toolsAt,setToolsAt]=useState<number|null>(null)
+  const [timelineTools,tools]=useState(false)
+  const [thumbs,showThumbs]=useState(true)
+  const [context,showContext]=useState<{x:number,y:number}|null>(null)
   const [clipboard, setClipboard] = useState<PixelClipboard | null>(null);
 
   const [zoom, setZoom] = useState<number>(14);
@@ -451,14 +342,14 @@ export const App: React.FC = () => {
       }
       if (res.workspace?.preferences) {
         const prefs: WorkspacePreferences = {
-          showToolLabels: true,
-          showContextualTips: true,
+          showToolLabels: false,
+          showContextualTips: false,
           openHubOnStartup: true,
           autosaveEnabled: true,
           autosaveOnCloseOrSwitch: true,
           maxUndoSteps: 60,
           autoFitOnOpen: true,
-          accentColor: '#F59E0B',
+          accentColor: '#9875F9',
           timelineHeight: 235,
           leftDockWidth: 248,
           rightDockWidth: 244,
@@ -467,6 +358,12 @@ export const App: React.FC = () => {
           bottomDockCollapsed: false,
           ...res.workspace.preferences
         };
+        if(!prefs.studioVersion){
+          if(prefs.accentColor?.toLowerCase()==='#f59e0b')prefs.accentColor='#9875F9'
+          prefs.showContextualTips=false
+          prefs.showToolLabels=false
+          prefs.studioVersion=5
+        }
         const level = 1 + Math.floor((saved?.progress?.xp || 0) / 500);
         if (requiredLevel(prefs.uiBorderDecoration || 'clean') > level) prefs.uiBorderDecoration = 'clean';
         if (requiredLevel(prefs.uiBackdropPattern || 'nebula') > level) prefs.uiBackdropPattern = 'nebula';
@@ -1180,18 +1077,8 @@ export const App: React.FC = () => {
     }
 
     if (selectionBounds) {
-      const sx = centerOffsetX + selectionBounds.x * zoom;
-      const sy = centerOffsetY + selectionBounds.y * zoom;
-      const sw = selectionBounds.w * zoom;
-      const sh = selectionBounds.h * zoom;
-      ctx.save();
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = '#0B0D13';
-      ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
-      ctx.restore();
+      outline(ctx,selectionBounds,project.width,zoom,centerOffsetX,centerOffsetY)
+
     }
 
     if (hoverPixel && !isDraggingRef.current && activeTool !== 'hand') {
@@ -1469,6 +1356,10 @@ export const App: React.FC = () => {
     strokePointsRef.current = [{ x: targetX, y: targetY }];
     baseCelBytesRef.current = new Uint8ClampedArray(currentBytes);
     workingCelBytesRef.current = new Uint8ClampedArray(currentBytes);
+    if(activeTool==='lasso'||activeTool==='selectRect'){
+      setSelectionBounds({x:targetX,y:targetY,w:1,h:1})
+      return
+    }
 
     if (
       activeTool === 'pencil' ||
@@ -1664,10 +1555,20 @@ export const App: React.FC = () => {
         dx,
         dy
       );
+      if(selectionBounds){
+        const b=selectionBounds
+        workingCelBytesRef.current=warp(baseCelBytesRef.current,project.width,project.height,b,{x:b.x+b.w/2+dx,y:b.y+b.h/2+dy,width:b.w,height:b.h,angle:0})
+      }
       setLiveBufferTick((t) => t + 1);
       return;
     }
 
+    if(activeTool==='lasso'){
+      const points=strokePointsRef.current
+      if(points.at(-1)?.x!==pt.x||points.at(-1)?.y!==pt.y)points.push(pt)
+      if(points.length>=3)setSelectionBounds(polygon(points,project.width,project.height) || {x:startPt.x,y:startPt.y,w:1,h:1})
+      return
+    }
     if (activeTool === 'selectRect') {
       const minX = Math.max(0, Math.min(startPt.x, pt.x));
       const minY = Math.max(0, Math.min(startPt.y, pt.y));
@@ -1695,6 +1596,7 @@ export const App: React.FC = () => {
     const startPt = dragStartPixelRef.current;
 
     if (activeTool === 'slice') {
+      workingCelBytesRef.current=null; baseCelBytesRef.current=null
       const minX = Math.max(0, Math.min(startPt.x, pt.x));
       const minY = Math.max(0, Math.min(startPt.y, pt.y));
       const maxX = Math.min(project.width - 1, Math.max(startPt.x, pt.x));
@@ -1721,9 +1623,11 @@ export const App: React.FC = () => {
       return;
     }
 
-    if (activeTool === 'selectRect') {
-      return;
+    if(activeTool==='move'&&selectionBounds)setSelectionBounds(null)
+    if(['lasso','selectRect'].includes(activeTool)){
+      workingCelBytesRef.current=null; baseCelBytesRef.current=null; return
     }
+
 
     if (workingCelBytesRef.current) {
       commitWorkingBufferToCel(workingCelBytesRef.current);
@@ -1738,6 +1642,7 @@ export const App: React.FC = () => {
       fn: (bytes: Uint8ClampedArray, w: number, h: number) => Uint8ClampedArray,
       applyAllFrames = false
     ) => {
+      if(project.layers.find(l=>l.id===activeLayerId)?.locked)return
       const targetFrames = applyAllFrames
         ? project.frames
         : [project.frames[activeFrameIdx]].filter(Boolean);
@@ -1773,7 +1678,7 @@ export const App: React.FC = () => {
         return { ...prev, cels: nextCels };
       }, true);
     },
-    [project.frames, activeFrameIdx, activeLayerId, updateActiveProject]
+    [project.layers, project.frames, activeFrameIdx, activeLayerId, updateActiveProject]
   );
 
   const handleCopySelection = useCallback(() => {
@@ -1791,6 +1696,7 @@ export const App: React.FC = () => {
       for (let x = 0; x < bounds.w; x++) {
         const sx = bounds.x + x;
         const sy = bounds.y + y;
+        if(selectionBounds?.mask&&!selectionBounds.mask[sy*project.width+sx])continue
         if (sx < 0 || sy < 0 || sx >= project.width || sy >= project.height) continue;
         const sIdx = (sy * project.width + sx) * 4;
         const dIdx = (y * bounds.w + x) * 4;
@@ -1814,6 +1720,7 @@ export const App: React.FC = () => {
       for (let y = selectionBounds.y; y < selectionBounds.y + selectionBounds.h; y++) {
         for (let x = selectionBounds.x; x < selectionBounds.x + selectionBounds.w; x++) {
           if (x < 0 || y < 0 || x >= w || y >= h) continue;
+          if(selectionBounds.mask&&!selectionBounds.mask[y*w+x])continue
           const idx = (y * w + x) * 4;
           copy[idx] = 0;
           copy[idx + 1] = 0;
@@ -1869,6 +1776,7 @@ export const App: React.FC = () => {
       for (let y = b.y; y < b.y + b.h; y++) {
         for (let x = b.x; x < b.x + b.w; x++) {
           if (x < 0 || y < 0 || x >= w || y >= h) continue;
+          if(selectionBounds?.mask&&!selectionBounds.mask[y*w+x])continue
           const idx = (y * w + x) * 4;
           if (inkMode === 'alphaLock' && out[idx + 3] === 0) continue;
           out[idx] = c.r;
@@ -2146,11 +2054,14 @@ export const App: React.FC = () => {
   };
 
   const handleMoveFrameOrder = (dir: -1 | 1) => {
-    const targetIdx = activeFrameIdx + dir;
+    moveFrame(activeFrameIdx,activeFrameIdx+dir)
+  };
+  const moveFrame=(from:number,targetIdx:number)=>{
+    if(from<0||from>=project.frames.length||from===targetIdx)return
     if (targetIdx < 0 || targetIdx >= project.frames.length) return;
     updateActiveProject((prev) => {
       const copy = [...prev.frames];
-      const [item] = copy.splice(activeFrameIdx, 1);
+      const [item] = copy.splice(from, 1);
       copy.splice(targetIdx, 0, item);
       return { ...prev, frames: copy };
     }, true);
@@ -2234,6 +2145,9 @@ export const App: React.FC = () => {
         return;
       }
 
+      if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='t'){
+        e.preventDefault();beginTransform();return
+      }
       if (e.altKey && e.key === 'ArrowUp') {
         e.preventDefault();
         handleStepActiveLayer(1);
@@ -2320,6 +2234,7 @@ export const App: React.FC = () => {
         case 'd':
           setActiveTool('gradient');
           break;
+        case 'q': setActiveTool('lasso'); break;
         case 'l':
           setActiveTool('line');
           break;
@@ -2373,6 +2288,7 @@ export const App: React.FC = () => {
           setActiveFrameIdx((idx) => (idx + 1) % project.frames.length);
           break;
         case 'escape':
+          showContext(null);setToolsAt(null);
           setSelectionBounds(null);
           break;
         case 'delete':
@@ -2384,7 +2300,7 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    viewMode, project,
+    viewMode, project, activeLayerId, activeFrameIdx,
     primaryColor,
     secondaryColor,
     handleStepActiveLayer,
@@ -2408,6 +2324,12 @@ export const App: React.FC = () => {
     [activeTool]
   );
 
+  function beginTransform(){
+    const cel=resolveCelClient(project,activeLayerId,project.frames[activeFrameIdx].id)
+    if(activeLayerObj?.locked||!cel?.pixelsBase64)return
+    setIsPlaying(false)
+    setTransform(base64ToBytes(cel.pixelsBase64,project.width,project.height))
+  }
   const customThemeStyle = useMemo(() => {
     const vars: Record<string, string> = {};
     if (preferences.accentColor) {
@@ -2591,6 +2513,8 @@ export const App: React.FC = () => {
     ['Reemplazar '+primaryColor+' por '+secondaryColor+' · Todos los cuadros sin bloqueo',
       ()=>updateActiveProject(p=>recolor(p,primaryColor,secondaryColor),true)],
     ['Mosaico · Activar o quitar repetición 3 × 3',()=>updateActiveProject(p=>({...p,tiledMode:p.tiledMode==='both'?'none':'both'}))],
+    ['Transformar selección o capa',beginTransform],
+    ['Capas · Mostrar u ocultar',()=>hideLayers(!layersHidden)],
     ['Referencia · Mostrar u ocultar',()=>toggleEditorVisField('showReferenceWindow')],
     ['Guías de composición',()=>toggleEditorVisField('showCompositionGuides')],
     ['Lienzo · Cambiar tamaño',()=>setShowResizeModal(true)],
@@ -2633,6 +2557,19 @@ export const App: React.FC = () => {
           catch(error){window.alert('No se pudo importar la imagen. '+String(error));}
         }}/>
       {commandsOpen && <Commands items={commands} close={()=>setCommandsOpen(false)}/>}
+      {transform&&<Transform src={transform} w={project.width} h={project.height} box={selectionBounds||{x:0,y:0,w:project.width,h:project.height}} close={result=>{
+        if(result){transformActiveCel(()=>result);setSelectionBounds(null)}setTransform(null)
+      }}/>}
+       {toolsAt!==null&&<div className="veil5" onClick={()=>setToolsAt(null)} onContextMenu={e=>{e.preventDefault();setToolsAt(null)}}>
+        <div className="menu5" style={{left:52,top:toolsAt,width:248,maxHeight:435,overflow:'auto'}}>
+          {TOOL_LIST.map(t=><button key={t.id} onClick={()=>setActiveTool(t.id)}><ToolSvgIcon tool={t.id} size={16}/> {t.shortName} <kbd>{t.key}</kbd></button>)}
+        </div></div>}
+      {context&&<div className="veil5" onClick={()=>showContext(null)} onContextMenu={e=>{e.preventDefault();showContext(null)}}>
+        <div className="menu5" style={{left:context.x,top:context.y}}>
+          <button onClick={beginTransform} title="Ctrl + T">Transformar</button><button onClick={handleCopySelection}>Copiar</button>
+          <button onClick={handlePasteSelection}>Pegar</button><button onClick={handleFillSelectionWithPrimary}>Rellenar</button>
+          <button onClick={()=>setSelectionBounds(null)}>Deseleccionar</button>
+        </div></div>}
       <dialog ref={sheetDialog} className="sheet-dialog" onKeyDown={e=>e.stopPropagation()}>
         <form onSubmit={e=>{
           e.preventDefault();
@@ -2675,7 +2612,7 @@ export const App: React.FC = () => {
               }}
               title="Guardar y cerrar los lienzos abiertos"
             >
-              <span>🏠 Inicio</span>
+              <span>Inicio</span>
             </button>
 
             <div className="top-dropdown-wrap">
@@ -3357,6 +3294,13 @@ export const App: React.FC = () => {
                 </button>
               ))}
             </nav>
+            <div className="context5">
+            <strong>{activeToolObj.shortName}</strong>
+            {['pencil','eraser','line','rect','ellipse','shading','jumble'].includes(activeTool)&&<label>Tamaño <input type="number" min="1" max="64" value={brushSize} onChange={e=>setBrushSize(Math.min(64,Math.max(1,+e.target.value)))}/> px</label>}
+            {['magicWand','bucket'].includes(activeTool)&&<label>Tolerancia <input type="number" min="0" max="255" value={fillTolerance} onChange={e=>setFillTolerance(Math.min(255,Math.max(0,+e.target.value)))}/></label>}
+            <button disabled={activeLayerObj?.locked} onClick={beginTransform} title="Ctrl + T">Transformar</button>
+            <button aria-pressed={!layersHidden} onClick={()=>hideLayers(!layersHidden)}>Capas</button>
+            </div>
             {editorVis.showSubtoolbar && <button className="workspace-options" aria-expanded={optionsOpen} onClick={() => setOptionsOpen(open => !open)}>{preferences.language === 'en' ? 'Tool options' : 'Opciones'} {optionsOpen ? '▴' : '▾'}</button>}
             <button className="workspace-options command-trigger" onClick={()=>setCommandsOpen(true)}>
               {preferences.language==='en'?'Commands':'Comandos'} <kbd>Ctrl K</kbd>
@@ -3600,6 +3544,7 @@ export const App: React.FC = () => {
       <div className="studio-main">
 
         {showLeftDock ? (
+          <Panel name="Color" key={workspace+"color"} space={workspace}>
           <ColorStudio
             collapsedSections={preferences.colorSections || {}}
             onToggleSection={section=>setPreferences(prev=>({...prev,colorSections:{
@@ -3657,6 +3602,7 @@ export const App: React.FC = () => {
               }
             }}
           />
+          </Panel>
         ) : (
           <div className="collapsed-dock-ear left-ear">
             <button
@@ -3665,7 +3611,7 @@ export const App: React.FC = () => {
               title="Desplegar Panel Izquierdo de Color y Paleta"
             >
               <span>▶</span>
-              <span className="ear-vertical-text">🎨 Color y Paleta</span>
+              <span className="ear-vertical-text">Color</span>
             </button>
           </div>
         )}
@@ -3682,7 +3628,7 @@ export const App: React.FC = () => {
             }
             title="Alternar entre barra de herramientas con nombres o modo compacto de iconos"
           >
-            {preferences.showToolLabels !== false ? '« Compactar' : '» Nombres'}
+            {preferences.showToolLabels !== false ? '« Compactar' : '☰'}
           </button>
 
           <div className="tools-scroll-container">
@@ -3692,6 +3638,7 @@ export const App: React.FC = () => {
                 aria-label={tool.label}
                 aria-pressed={activeTool === tool.id}
                 className={`tool-btn ${activeTool === tool.id ? 'active' : ''}`}
+                onContextMenu={e=>{e.preventDefault();setToolsAt(Math.min(innerHeight-450,e.clientY))}}
                 onClick={() => setActiveTool(tool.id)}
                 title={`${tool.label} (${tool.key})\n${tool.tip}`}
               >
@@ -3856,7 +3803,7 @@ export const App: React.FC = () => {
               <canvas
                 ref={mainCanvasRef}
                 className="pixel-main-canvas"
-                onMouseDown={handleCanvasMouseDown}
+                onMouseDown={e=>{if(e.button===2&&e.shiftKey){showContext({x:Math.min(innerWidth-180,e.clientX),y:Math.min(innerHeight-210,e.clientY)});return}handleCanvasMouseDown(e)}}
                 onMouseMove={handleCanvasMouseMove}
                 onMouseUp={handleCanvasMouseUp}
                 onMouseLeave={() => {
@@ -4067,6 +4014,7 @@ export const App: React.FC = () => {
         </main>
 
         {showRightDock ? (
+          <Panel name="Inspector" key={workspace+"preview"} space={workspace}>
           <aside className="dock-right" style={{ width: `${rightDockWidth}px` }}>
 
             <div
@@ -4106,7 +4054,7 @@ export const App: React.FC = () => {
                   onClick={() => setRightDockTab('preview')}
                   title="Vista Previa Animada y Papel Cebolla"
                 >
-                  ▶ <span className="dock-tab-label">Previa</span>
+                  <span className="dock-tab-label">Previa</span>
                 </button>
                 <button
                   type="button"
@@ -4114,7 +4062,7 @@ export const App: React.FC = () => {
                   onClick={() => setRightDockTab('tags')}
                   title="Clips y Etiquetas de Animación"
                 >
-                  🎬 <span className="dock-tab-label">Clips</span>
+                  <span className="dock-tab-label">Clips</span>
                 </button>
                 <button
                   type="button"
@@ -4122,7 +4070,7 @@ export const App: React.FC = () => {
                   onClick={() => setRightDockTab('slices')}
                   title="Slices y Hitboxes"
                 >
-                  ⊞ <span className="dock-tab-label">Hitbox</span>
+                  <span className="dock-tab-label">Hitbox</span>
                 </button>
                 <button
                   type="button"
@@ -4130,7 +4078,7 @@ export const App: React.FC = () => {
                   onClick={() => setRightDockTab('profile')}
                   title="Galería Rápida de Mis Trabajos"
                 >
-                  ♥ <span className="dock-tab-label">Galería</span>
+                  <span className="dock-tab-label">Galería</span>
                 </button>
               </div>
             </div>
@@ -4438,6 +4386,7 @@ export const App: React.FC = () => {
               )}
             </div>
           </aside>
+          </Panel>
         ) : (
           <div className="collapsed-dock-ear right-ear">
             <button
@@ -4446,10 +4395,13 @@ export const App: React.FC = () => {
               title="Desplegar Panel Derecho de Previa y Galería"
             >
               <span>◀</span>
-              <span className="ear-vertical-text">🎬 Previa y Galería</span>
+              <span className="ear-vertical-text">Inspector</span>
             </button>
           </div>
         )}
+        {!layersHidden&&(showLeftDock||showRightDock||!bottomDockCollapsed)&&<Panel name="Capas" space={workspace} key={workspace+"layers"}>
+          <Layers layers={project.layers} id={activeLayerId} activate={setActiveLayerId} change={layers=>updateActiveProject(p=>({...p,layers}),true)} add={handleAddLayer} duplicate={handleDuplicateLayer}/>
+        </Panel>}
       </div>
 
       <section
@@ -4507,7 +4459,7 @@ export const App: React.FC = () => {
                   setBottomDockTab('gallery');
                 }}
               >
-                ♥ Mis Trabajos ({recentProjects.length})
+                Mis obras ({recentProjects.length})
               </button>
             </div>
 
@@ -4603,7 +4555,9 @@ export const App: React.FC = () => {
 
         {!bottomDockCollapsed && bottomDockTab === 'timeline' && (
           <>
-            <div className="timeline-header-split">
+            <div className={'timeline-header-split '+(timelineTools?'':'quiet5')}>
+              <button className="view5" onClick={()=>tools(!timelineTools)}>{timelineTools?'Menos':'Edición'}</button>
+              <button className="view5" onClick={()=>showThumbs(!thumbs)}>{thumbs?'Compactar':'Miniaturas'}</button>
               <div className="layer-studio-toolbar">
                 <div className="layer-crud-btns">
                   <button
@@ -4801,7 +4755,7 @@ export const App: React.FC = () => {
                     onClick={() => handleAddFrame(true)}
                   >
                     <ActionSvg name="copy" size={13} />
-                    <span>Clonar Frame</span>
+                    <span>Duplicar</span>
                   </button>
                   <button
                     type="button"
@@ -4809,7 +4763,7 @@ export const App: React.FC = () => {
                     onClick={() => handleAddFrame(false)}
                   >
                     <ActionSvg name="plus" size={13} />
-                    <span>Frame Vacío</span>
+                    <span>Vacío</span>
                   </button>
                   <button
                     type="button"
@@ -4880,6 +4834,11 @@ export const App: React.FC = () => {
                     return (
                       <div
                         key={frame.id}
+                        draggable title="Arrastra para reordenar · Clic derecho para más acciones"
+                        onContextMenu={e=>{e.preventDefault();setActiveFrameIdx(fIdx);tools(true)}}
+                        onDragStart={e=>e.dataTransfer.setData('frame',frame.id)}
+                        onDragOver={e=>e.preventDefault()}
+                        onDrop={e=>moveFrame(project.frames.findIndex(f=>f.id===e.dataTransfer.getData('frame')),fIdx)}
                         className={`tl-frame-header-cell ${fIdx === activeFrameIdx ? 'active' : ''}`}
                         onClick={() => setActiveFrameIdx(fIdx)}
                       >
@@ -4893,7 +4852,7 @@ export const App: React.FC = () => {
                         ) : (
                           <div className="frame-tag-placeholder" />
                         )}
-                        <div className="frame-num-v2">#{fIdx + 1}</div>
+                        {thumbs&&timelineHeight>195&&<FrameTile project={project} index={fIdx}/>}<div className="frame-num-v2">#{fIdx + 1}</div>
                         <div className="frame-ms-v2">{frame.durationMs}ms</div>
                       </div>
                     );

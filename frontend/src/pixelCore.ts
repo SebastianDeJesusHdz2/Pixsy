@@ -552,7 +552,7 @@ export function stampBrushOnBuffer(
         if (px !== null && py !== null) {
           if (params.selectionBounds) {
             const sb = params.selectionBounds;
-            if (px < sb.x || py < sb.y || px >= sb.x + sb.w || py >= sb.y + sb.h) continue;
+            if (sb.mask && !sb.mask[py*width+px] || px < sb.x || py < sb.y || px >= sb.x + sb.w || py >= sb.y + sb.h) continue;
           }
           validPts.push({ x: px, y: py });
         }
@@ -578,7 +578,7 @@ export function stampBrushOnBuffer(
 
       if (params.selectionBounds) {
         const sb = params.selectionBounds;
-        if (px < sb.x || py < sb.y || px >= sb.x + sb.w || py >= sb.y + sb.h) {
+        if (sb.mask && !sb.mask[py*width+px] || px < sb.x || py < sb.y || px >= sb.x + sb.w || py >= sb.y + sb.h) {
           continue;
         }
       }
@@ -831,6 +831,7 @@ export function renderDitherGradientOnBuffer(
 
   for (let y = minY; y < maxY; y++) {
     for (let x = minX; x < maxX; x++) {
+      if (selectionBounds?.mask && !selectionBounds.mask[y*width+x]) continue;
       let t = 0;
       if (radial) {
         const dist = Math.hypot(x - x0, y - y0);
@@ -882,7 +883,7 @@ export function floodFillClient(
   if (sx < 0 || sy < 0 || sx >= width || sy >= height) return 0;
 
   const sb = options?.selectionBounds;
-  if (sb && (sx < sb.x || sy < sb.y || sx >= sb.x + sb.w || sy >= sb.y + sb.h)) {
+  if (sb?.mask && !sb.mask[sy*width+sx] || sb && (sx < sb.x || sy < sb.y || sx >= sb.x + sb.w || sy >= sb.y + sb.h)) {
     return 0;
   }
 
@@ -899,6 +900,7 @@ export function floodFillClient(
   const ta = refBuf[sIdx + 3];
 
   const matches = (x: number, y: number): boolean => {
+    if (sb?.mask && !sb.mask[y*width+x]) return false;
     const idx = (y * width + x) * 4;
     const pr = refBuf[idx];
     const pg = refBuf[idx + 1];
@@ -1070,6 +1072,7 @@ export function computeMagicWandBounds(
   }
 
   return {
+    mask: visited,
     x: minX,
     y: minY,
     w: maxX - minX + 1,

@@ -1,5 +1,5 @@
 param(
-    [string]$Repo = 'SebastianDeJesusHdz2/Tesela'
+    [string]$Repo = 'SebastianDeJesusHdz2/Pixsy'
 )
 
 $ErrorActionPreference = 'Stop'

@@ -48,6 +48,7 @@ export type ToolId =
   | 'shading'
   | 'jumble'
   | 'selectRect'
+  | 'lasso'
   | 'magicWand'
   | 'move'
   | 'slice'
@@ -75,6 +76,7 @@ export interface PalettePreset {
 }
 
 export interface SpriteLayer {
+  group?: string;
   id: string;
   name: string;
   visible: boolean;
@@ -400,6 +402,7 @@ export interface EditorVisibilityConfig {
 }
 
 export interface WorkspacePreferences {
+  studioVersion?: number;
   editorWorkspace?: 'paint' | 'animate' | 'studio';
   workspaceLayouts?: Partial<Record<'paint' | 'animate' | 'studio', Pick<WorkspacePreferences,
     'showLeftDock' | 'showRightDock' | 'bottomDockCollapsed' | 'leftDockTab' | 'rightDockTab' | 'showToolLabels'>>>;
@@ -471,6 +474,7 @@ export interface UpdateStatus {
 }
 
 export interface SelectionBounds {
+  mask?: Uint8Array;
   x: number;
   y: number;
   w: number;
