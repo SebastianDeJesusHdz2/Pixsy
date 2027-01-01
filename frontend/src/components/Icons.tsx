@@ -98,6 +98,10 @@ export const ToolSvgIcon: React.FC<{ tool: ToolId; size?: number }> = ({ tool, s
           <rect x="15" y="15" width="4" height="4" fill="currentColor" />
         </svg>
       );
+    case 'text':return <svg {...s} stroke="currentColor" strokeWidth={2}><path d="M4 8V4H20V8M12 4V20M8 20H16"/></svg>
+    case 'curve':return <svg {...s} stroke="currentColor" strokeWidth={2}><path d="M3 19C4 5 20 19 21 5M2 16v5h5M17 3h5v5"/></svg>
+    case 'ovalSelect':return <svg {...s} stroke="currentColor" strokeWidth={2} strokeDasharray="3 2"><ellipse cx="12" cy="12" rx="10" ry="7"/></svg>
+    case 'polygonSelect':return <svg {...s} stroke="currentColor" strokeWidth={2} strokeDasharray="3 2"><path d="M3 4L20 8L16 21L4 17Z"/></svg>
     case 'lasso': return <svg {...s} fill="none" stroke="currentColor" strokeWidth="1.7"><ellipse cx="12" cy="10" rx="9" ry="6"/><circle cx="7" cy="16" r="2"/><path d="M8 18q3 5 6 1"/></svg>;
     case 'selectRect':
       return (

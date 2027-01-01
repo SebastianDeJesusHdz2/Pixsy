@@ -1,0 +1,226 @@
+.creative51 {
+  box-sizing: border-box;
+  margin: auto;
+  width: min(730px, 93vw);
+  max-height: 86vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  padding: 0;
+  background: var(--bg-panel);
+  color: var(--text-main);
+  box-shadow: 0 24px 80px #0009;
+  border: 1px solid var(--border-strong);
+  font-size: 14px;
+}
+.creative51::backdrop {
+  background: #06060991;
+}
+.creative51 header,
+.creative51 nav,
+.creative51 label,
+.row51 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.creative51 header {
+  padding: 16px 24px 8px;
+  font-size: 19px;
+}
+.creative51 nav {
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--border-strong);
+  padding: 0 20px 12px;
+}
+.creative51 article {
+  overflow: auto;
+  min-height: 200px;
+  padding: 20px 26px 30px;
+}
+.creative51 button,
+.creative51 input,
+.creative51 textarea,
+.creative51 select,
+.context5 select {
+  background: var(--bg-panel-alt);
+  color: var(--text-main);
+  font: inherit;
+  padding: 8px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  max-width: 100%;
+  margin: 3px 0;
+}
+.creative51 nav button {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+}
+.creative51 button {
+  cursor: pointer;
+  font-size: 13px;
+}
+.creative51 button:hover,
+.creative51 button[aria-pressed='true'] {
+  color: var(--text-main);
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.creative51 button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.creative51 label,
+.row51 {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.creative51 input[readonly] {
+  width: 64px;
+  text-align: center;
+  cursor: pointer;
+}
+.creative51 input[type='color'] {
+  width: 54px;
+  height: 38px;
+  vertical-align: middle;
+}
+.creative51 h3 {
+  font-size: 15px;
+  margin: 8px 0 14px;
+}
+.creative51 p {
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+.creative51 [role='alert'] {
+  color: var(--danger);
+}
+.split51 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+}
+.split51 section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.sample51 {
+  margin: auto;
+  max-width: 300px;
+  max-height: 300px;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  image-rendering: pixelated;
+  background: repeating-conic-gradient(#25252b 0 25%, #303038 0 50%) 0/20px 20px;
+}
+.sample51[width] {
+  width: 100%;
+  object-fit: contain;
+}
+.grid51 {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 2px;
+  align-self: center;
+  width: 220px;
+}
+.grid51 button {
+  margin: 0;
+  padding: 0;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 3px;
+}
+.grid51 button[aria-pressed='true'] {
+  background: var(--accent);
+}
+.swatches51,
+.history51 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.swatches51 button,
+.swatches51 i {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+.swatches51 button {
+  width: 42px;
+  height: 42px;
+}
+.history51 button {
+  display: grid;
+  place-items: center;
+  gap: 6px;
+}
+.history51 canvas {
+  width: 74px;
+  height: 74px;
+  image-rendering: pixelated;
+}
+.layers5 .mini51 {
+  padding: 0;
+  display: flex;
+  align-items: center;
+}
+.mini51 canvas {
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+.mode-editor .layers5 {
+  width: 240px;
+}
+.mode-editor .batch51 {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.context5 .creativeTrigger {
+  max-width: 115px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-main);
+}
+.mode-editor .tool-strip:not(.labeled-mode) .tools-scroll-container {
+  flex: 1;
+  min-height: 0;
+}
+.mode-editor .tool-strip:not(.labeled-mode) .tool-btn {
+  height: clamp(24px, 3.15vh, 34px);
+  min-height: 24px;
+}
+.mode-editor .tool-strip:not(.labeled-mode) .tools-scroll-container {
+  gap: 1px;
+}
+.mode-editor .tool-btn:nth-child(6),
+.mode-editor .tool-btn:nth-child(13) {
+  margin-top: 0;
+}
+@media (max-width: 1390px) {
+  .context5 {
+    padding-left: 3px;
+    gap: 2px;
+  }
+  .mode-editor .context5 button,
+  .mode-editor .workspace-picker button,
+  .mode-editor .workspace-options {
+    padding-inline: 6px;
+  }
+  .mode-editor .workspace-bar {
+    gap: 5px;
+  }
+  .mode-editor .layers5 {
+    width: 210px;
+  }
+}
+.creative51 input{accent-color:var(--accent)}
+.creative51 textarea{resize:vertical;min-height:68px}
+.pixel-main-canvas:focus{outline:none}

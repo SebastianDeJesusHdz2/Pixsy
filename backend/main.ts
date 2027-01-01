@@ -29,7 +29,7 @@ import {
   SpritesheetExportOptions
 } from './types';
 
-const APP_VERSION = '5.0.0';
+const APP_VERSION = '5.1.0';
 const APP_ID = 'com.sebastiandejesushdz2.tesela';
 const isVerifyUi = process.argv.includes('--verify-ui');
 
@@ -120,7 +120,7 @@ function createMainWindow(): void {
               if (!process.argv.includes('--capture-release')) return;
               await new Promise(resolve => setTimeout(resolve, 300));
               const shot = await mainWindow!.webContents.capturePage();
-              fs.writeFileSync(path.join(process.cwd(), 'assets', 'showcase', name + '-5.0.0.png'), shot.toPNG());
+              fs.writeFileSync(path.join(process.cwd(), 'assets', 'showcase', name + '-5.1.0.png'), shot.toPNG());
             };
             await check("document.querySelector('[data-new-canvas]') && !document.querySelector('.hub-nav-menu')");
             await capture('library');
@@ -165,7 +165,31 @@ function createMainWindow(): void {
             await check("document.querySelector('.panel5 header button:last-child').click(); true");
             await waitFor('.floating5');
             await check("document.querySelector('.floating5 header button:last-child').click(); true");
-            await check("document.querySelector('.context5 button').click();true");
+            await check("document.querySelector('.creativeTrigger').click();true");
+            await waitFor('.creative51[open] .grid51');
+            await check("document.querySelectorAll('.grid51 button').length===81");
+            for (const label of ['Atajos','Color','Recursos','Historial','Timelapse']){
+              await check(`Array.from(document.querySelectorAll('.creative51 nav button')).find(b=>b.textContent==='${label}').click();true`);
+              await check(`document.querySelector('.creative51 header strong').textContent==='${label}'`);
+            }
+            await check("document.querySelector('.creative51 header button').click();true");
+            const point=await mainWindow.webContents.executeJavaScript("(()=>{const r=document.querySelector('.pixel-main-canvas').getBoundingClientRect();return {x:Math.floor(r.left+r.width/2),y:Math.floor(r.top+r.height/2)}})()");
+            const clickCanvas=async()=>{
+              mainWindow!.webContents.sendInputEvent({type:'mouseDown',button:'left',clickCount:1,...point});
+              mainWindow!.webContents.sendInputEvent({type:'mouseUp',button:'left',clickCount:1,...point});
+              await new Promise(resolve=>setTimeout(resolve,100));
+            };
+            await clickCanvas();
+            await check("document.querySelector('.tool-btn[aria-label=Texto]').click();true");
+            await clickCanvas();
+            await waitFor('.creative51 textarea');
+            await check("document.querySelector('.creative51 .btn-primary').click();true");
+            await check("document.querySelectorAll('.context5 button')[1].click();true");
+            await waitFor('.history51');
+            await check("document.querySelectorAll('.history51 button').length>=2");
+            await check("document.querySelector('.creative51 header button').click();true");
+            await check("document.querySelector('.tool-btn[aria-label*=Lápiz]').click();true");
+            await check("document.querySelector('.context5 button[title]').click();true");
             await waitFor('.transform5[open]');
             await check("document.querySelector('.transform5 footer button:last-child').click();true");
             await check("!document.querySelector('.transform5')");
@@ -215,6 +239,12 @@ function createMainWindow(): void {
               await check("document.querySelector('.workspace-options').click(); true");
               await check("document.querySelector('[data-workspace=paint]').click(); true");
               await capture('illustration');
+              await check("document.querySelector('.creativeTrigger').click();true");
+              await waitFor('.creative51[open]');
+              await capture('brushes');
+              await check("document.querySelectorAll('.creative51 nav button')[1].click();true");
+              await capture('colors');
+              await check("document.querySelector('.creative51 header button').click();true");
               await check("document.querySelector('[data-workspace=animate]').click(); true");
               await check("document.querySelector('.dock-left .dock-tabs-header > button')?.click(); true");
               await capture('animation');
@@ -346,6 +376,7 @@ function registerIpcHandlers(): void {
     return { recentProjects };
   });
 
+  ipcMain.handle('tesela:trash',(_event,action,key)=>store.trash(action,key));
   ipcMain.handle('tesela:deleteGalleryWork', (_event, idOrPath: string) => {
     const recentProjects = store.deleteRecentProject(idOrPath);
     return { recentProjects };
@@ -561,6 +592,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('tesela:installUpdate', async (_event, downloadUrl: string) => {
     const res = await downloadAndInstallUpdate(downloadUrl);
     if (res.started) {
+      if(process.platform==='linux')app.releaseSingleInstanceLock();
       setTimeout(() => app.quit(), 600);
     }
     return res;

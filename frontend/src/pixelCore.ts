@@ -221,7 +221,7 @@ export function bytesToBase64(bytes: Uint8ClampedArray): string {
   const chunkSize = 0x8000;
   for (let i = 0; i < bytes.length; i += chunkSize) {
     const sub = bytes.subarray(i, i + chunkSize);
-    binary += String.fromCharCode(...Array.from(sub));
+    binary += String.fromCharCode(...sub);
   }
   return btoa(binary);
 }
@@ -311,7 +311,8 @@ export function blendLayerOntoBuffer(
   blendMode: BlendMode,
   totalOpacity: number,
   ox = 0,
-  oy = 0
+  oy = 0,
+  mask?:Uint8Array
 ): void {
   if (totalOpacity <= 0) return;
   for (let y = 0; y < height; y++) {
@@ -322,13 +323,13 @@ export function blendLayerOntoBuffer(
       if (sx < 0 || sx >= width) continue;
       const srcIdx = (sy * width + sx) * 4;
       const rawA = celBytes[srcIdx + 3];
-      if (rawA === 0) continue;
+      if (rawA === 0 || (mask&&!mask[srcIdx/4])) continue;
 
       const srcA = (rawA / 255) * totalOpacity;
       const dstIdx = (y * width + x) * 4;
       const dstA = out[dstIdx + 3] / 255;
 
-      if (dstA <= 0) {
+      if (dstA <= 0 || (srcA===1&&blendMode==='normal')) {
         out[dstIdx] = celBytes[srcIdx];
         out[dstIdx + 1] = celBytes[srcIdx + 1];
         out[dstIdx + 2] = celBytes[srcIdx + 2];
@@ -369,6 +370,26 @@ function compositePixels(data: string, w: number, h: number) {
   return pixels;
 }
 
+const masks=new Map<string,Uint8Array>()
+export function decodedMask(key:string,size:number){
+ const old=masks.get(key)
+ if(old?.length===size)return old
+ const bytes=new Uint8Array(size)
+ try{const str=atob(key);for(let i=0;i<Math.min(size,str.length);i++)bytes[i]=str.charCodeAt(i)}catch{}
+ if(masks.size>=8)masks.delete(masks.keys().next().value!)
+ masks.set(key,bytes);return bytes
+}
+function remapMasks(p:SpriteProject,w:number,h:number,map:(x:number,y:number)=>[number,number]){
+ return p.layers.map(l=>{
+ if(!l.mask)return l
+ const src=decodedMask(l.mask,p.width*p.height),out=new Uint8ClampedArray(w*h)
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const [u,v]=map(x,y)
+ if(u>=0&&v>=0&&u<p.width&&v<p.height)out[y*w+x]=src[v*p.width+u]
+ }
+ return {...l,mask:bytesToBase64(out)}
+ })
+}
 export function compositeFrameClient(
   project: SpriteProject,
   frameIndex: number,
@@ -419,13 +440,20 @@ export function compositeFrameClient(
 
     if (!celBytes) continue;
     const totalOpacity = (layer.opacity / 255) * (celOpacity / 255);
-    blendLayerOntoBuffer(out, celBytes, width, height, layer.blendMode, totalOpacity, ox, oy);
+    blendLayerOntoBuffer(out, celBytes, width, height, layer.blendMode, totalOpacity, ox, oy,layer.mask?decodedMask(layer.mask,width*height):undefined);
   }
 
   return out;
 }
 
-export function getBrushFootprint(size: number, shape: BrushShape): Array<{ dx: number; dy: number }> {
+const tips=new Map<string,Array<{dx:number,dy:number}>>()
+export function getBrushFootprint(size:number,shape:BrushShape){
+ const key=shape+Math.max(1,Math.min(32,Math.round(size)))
+ let value=tips.get(key)
+ if(!value){value=buildTip(size,shape);tips.set(key,value)}
+ return value
+}
+function buildTip(size: number, shape: BrushShape): Array<{ dx: number; dy: number }> {
   const s = Math.max(1, Math.min(32, Math.round(size)));
   if (s === 1) return [{ dx: 0, dy: 0 }];
   const half = Math.floor(s / 2);
@@ -519,6 +547,7 @@ export function stampBrushOnBuffer(
   params: {
     color: RgbaColor;
     secondaryColor: RgbaColor;
+    footprint?:Array<{dx:number,dy:number}>;
     brushSize: number;
     brushShape: BrushShape;
     inkMode: InkMode;
@@ -530,7 +559,7 @@ export function stampBrushOnBuffer(
     selectionBounds?: SelectionBounds | null;
   }
 ): void {
-  const footprint = getBrushFootprint(params.brushSize, params.brushShape);
+  const footprint = params.footprint ?? getBrushFootprint(params.brushSize, params.brushShape);
   const symmetryCenters = expandSymmetryPoints(
     centerX,
     centerY,
@@ -1096,6 +1125,7 @@ export function flipBufferHorizontalClient(
     for (let x = 0; x < rw; x++) {
       const src = ((ry + y) * width + (rx + x)) * 4;
       const dst = ((ry + y) * width + (rx + (rw - 1 - x))) * 4;
+      if(bounds?.mask&&(!bounds.mask[src/4]||!bounds.mask[dst/4]))continue
       out[dst] = bytes[src];
       out[dst + 1] = bytes[src + 1];
       out[dst + 2] = bytes[src + 2];
@@ -1121,6 +1151,7 @@ export function flipBufferVerticalClient(
     for (let x = 0; x < rw; x++) {
       const src = ((ry + y) * width + (rx + x)) * 4;
       const dst = ((ry + (rh - 1 - y)) * width + (rx + x)) * 4;
+      if(bounds?.mask&&(!bounds.mask[src/4]||!bounds.mask[dst/4]))continue
       out[dst] = bytes[src];
       out[dst + 1] = bytes[src + 1];
       out[dst + 2] = bytes[src + 2];
@@ -1371,8 +1402,8 @@ export function scaleProjectNearestClient(
   newWidth: number,
   newHeight: number
 ): SpriteProject {
-  const nw = Math.max(1, Math.min(512, Math.round(newWidth)));
-  const nh = Math.max(1, Math.min(512, Math.round(newHeight)));
+  const nw = Math.max(1, Math.min(1024, Math.round(newWidth)));
+  const nh = Math.max(1, Math.min(1024, Math.round(newHeight)));
   const oldW = project.width;
   const oldH = project.height;
 
@@ -1404,6 +1435,7 @@ export function scaleProjectNearestClient(
 
   return {
     ...project,
+    layers:remapMasks(project,nw,nh,(x,y)=>[Math.floor(x*oldW/nw),Math.floor(y*oldH/nh)]),
     width: nw,
     height: nh,
     cels: newCels,
@@ -1423,8 +1455,8 @@ export function resizeProjectCanvasClient(
   anchorX: -1 | 0 | 1,
   anchorY: -1 | 0 | 1
 ): SpriteProject {
-  const nw = Math.max(1, Math.min(512, Math.round(newWidth)));
-  const nh = Math.max(1, Math.min(512, Math.round(newHeight)));
+  const nw = Math.max(1, Math.min(1024, Math.round(newWidth)));
+  const nh = Math.max(1, Math.min(1024, Math.round(newHeight)));
   const oldW = project.width;
   const oldH = project.height;
 
@@ -1463,6 +1495,7 @@ export function resizeProjectCanvasClient(
 
   return {
     ...project,
+    layers:remapMasks(project,nw,nh,(x,y)=>[x-shiftX,y-shiftY]),
     width: nw,
     height: nh,
     cels: newCels,
@@ -1513,6 +1546,7 @@ export function cropProjectToBoundsClient(
 
   return {
     ...project,
+    layers:remapMasks(project,bw,bh,(x,y)=>[x+bx,y+by]),
     width: bw,
     height: bh,
     cels: newCels,

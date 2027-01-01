@@ -207,6 +207,18 @@ function runTests(): void {
     const favItem = toggledFavs.find((r) => r.id === blank.id);
     assert.strictEqual(favItem?.favorite, true, 'Debe marcar el proyecto con corazón de favorito');
 
+    store.deleteRecentProject(blank.id);
+    const trash=store.trash('list');
+    assert.strictEqual(trash.entries.length,1);
+    assert.ok(!trash.recentProjects.some(r=>r.id===blank.id));
+    assert.ok(fs.existsSync(galRes.project.filePath!));
+    const restored=store.trash('restore',trash.entries[0].key);
+    assert.strictEqual(restored.entries.length,0);
+    assert.notStrictEqual(restored.recentProjects[0].filePath,galRes.project.filePath);
+    const restoredProject=store.loadProjectFromFile(restored.recentProjects[0].filePath);
+    assert.deepStrictEqual(restoredProject.cels,blank.cels);
+    assert.throws(()=>store.trash('forget','../'));
+    assert.ok(compareSemver('5.1.0','5.0.0')>0);
     if (ws.profile) {
       ws.profile.avatarFrameEffect = 'golden-crown';
       ws.profile.bannerParticleEffect = 'stars';

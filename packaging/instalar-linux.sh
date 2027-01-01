@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-source_file=${1:-"$root/release/Pixsy-5.0.0.AppImage"}
+source_file=${1:-"$root/release/Pixsy-5.1.0.AppImage"}
 destination="$HOME/.local/share/Tesela"
 applications="$HOME/.local/share/applications"
 test -s "$source_file" || { echo "No se encontró $source_file" >&2; exit 1; }

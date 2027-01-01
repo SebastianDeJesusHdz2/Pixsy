@@ -345,6 +345,7 @@ export function compositeFrame(
     if (!cel || !cel.pixelsBase64) continue;
 
     const celBuf = base64ToBuffer(cel.pixelsBase64, width, height);
+    const mask = layer.mask ? Buffer.from(layer.mask,'base64') : null;
     const totalOpacity = (layer.opacity / 255) * (cel.opacity / 255);
     if (totalOpacity <= 0) continue;
 
@@ -358,10 +359,14 @@ export function compositeFrame(
         const sx = x - ox;
         if (sx < 0 || sx >= width) continue;
         const srcIdx = (sy * width + sx) * 4;
-        const srcA = celBuf[srcIdx + 3];
+        const srcA = mask && !mask[srcIdx/4] ? 0 : celBuf[srcIdx + 3];
         if (srcA === 0) continue;
 
         const dstIdx = (y * width + x) * 4;
+        if(srcA===255&&totalOpacity===1&&layer.blendMode==='normal'){
+          out[dstIdx]=celBuf[srcIdx];out[dstIdx+1]=celBuf[srcIdx+1];out[dstIdx+2]=celBuf[srcIdx+2];out[dstIdx+3]=255
+          continue
+        }
         const blended = blendRgba(
           { r: out[dstIdx], g: out[dstIdx + 1], b: out[dstIdx + 2], a: out[dstIdx + 3] },
           { r: celBuf[srcIdx], g: celBuf[srcIdx + 1], b: celBuf[srcIdx + 2], a: srcA },

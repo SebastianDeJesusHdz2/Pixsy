@@ -49,6 +49,7 @@ export type ToolId =
   | 'jumble'
   | 'selectRect'
   | 'lasso'
+  | 'curve' | 'text' | 'ovalSelect' | 'polygonSelect'
   | 'magicWand'
   | 'move'
   | 'slice'
@@ -76,6 +77,7 @@ export interface PalettePreset {
 }
 
 export interface SpriteLayer {
+  mask?: string;
   group?: string;
   id: string;
   name: string;

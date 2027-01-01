@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react';
-import { compositeFrameClient } from '../pixelCore';
+import { memo, useEffect, useRef } from 'react';
+import { compositeFrameClient, resolveCelClient } from '../pixelCore';
 import type { SpriteProject } from '../types';
 
 // Only composite visible frames. Keep a 40px thumbnail, not a second full sheet.
-export function FrameTile({ project, index }: { project: SpriteProject; index: number }) {
+function FramePreview({ project, index, layer }: { project: SpriteProject; index: number; layer?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!;
@@ -11,7 +11,18 @@ export function FrameTile({ project, index }: { project: SpriteProject; index: n
       if (!entries.some((e) => e.isIntersecting)) return;
       observer.disconnect();
       const { width: w, height: h } = project;
-      const bytes = compositeFrameClient(project, index);
+      const bytes = compositeFrameClient(
+        layer
+          ? {
+              ...project,
+              backgroundColor: 'transparent',
+              layers: project.layers
+                .filter((l) => l.id === layer)
+                .map((l) => ({ ...l, visible: true, blendMode: 'normal' })),
+            }
+          : project,
+        index,
+      );
       const ctx = canvas.getContext('2d')!,
         tile = ctx.createImageData(40, 40);
       const size = Math.max(w, h);
@@ -27,6 +38,29 @@ export function FrameTile({ project, index }: { project: SpriteProject; index: n
     });
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [project, index]);
+  }, [project, index, layer]);
   return <canvas ref={ref} width="40" height="40" />;
 }
+
+// Ignore other frames' edits, including when the timeline is long.
+export const FrameTile = memo(FramePreview, (a, b) => {
+  const x = a.project,
+    y = b.project;
+  if (
+    a.index !== b.index ||
+    a.layer !== b.layer ||
+    x.width !== y.width ||
+    x.height !== y.height ||
+    x.backgroundColor !== y.backgroundColor ||
+    x.layers !== y.layers
+  )
+    return false;
+  if (x === y) return true;
+  const frame = x.frames[a.index];
+  if (!frame || frame.id !== y.frames[b.index]?.id) return false;
+  return x.layers.every(
+    (l) =>
+      (a.layer && a.layer !== l.id) ||
+      resolveCelClient(x, l.id, frame.id) === resolveCelClient(y, l.id, frame.id),
+  );
+});

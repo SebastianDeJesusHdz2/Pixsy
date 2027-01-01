@@ -280,8 +280,35 @@ export class DataStore {
     return ws.recentProjects;
   }
 
+  public trash(action:'list'|'restore'|'forget',key=''){
+    const dir=path.join(this.dataDirectory,'trash')
+    fs.mkdirSync(dir,{recursive:true})
+    if(action!=='list'){
+      if(!/^[0-9]+-[0-9]+$/.test(key))throw new Error('Entrada inválida')
+      const file=path.join(dir,key+'.pixsy')
+      if(action==='restore'){
+        const recovered=this.loadProjectFromFile(file,true)
+        this.saveProjectToGallery(recovered)
+      } else if(action!=='forget')throw new Error('Operación inválida')
+      fs.rmSync(file,{force:true})
+      fs.rmSync(path.join(dir,key+'.json'),{force:true})
+    }
+    const entries=fs.readdirSync(dir).filter(f=>/^[0-9]+-[0-9]+[.]json$/.test(f)).sort().reverse().flatMap(f=>{
+      try{return [{key:f.slice(0,-5),name:String(JSON.parse(fs.readFileSync(path.join(dir,f),'utf8')).name)}]}catch{return []}
+    })
+    return {entries,recentProjects:this.loadWorkspace().recentProjects}
+  }
+
   public deleteRecentProject(idOrPath: string): RecentProjectItem[] {
     const ws = this.loadWorkspace();
+    const item=ws.recentProjects.find(r=>r.id===idOrPath||r.filePath===idOrPath)
+    if(item&&fs.existsSync(item.filePath)){
+      const dir=path.join(this.dataDirectory,'trash')
+      fs.mkdirSync(dir,{recursive:true})
+      const key=path.join(dir,Date.now()+'-'+Math.floor(Math.random()*1e8))
+      fs.copyFileSync(item.filePath,key+'.pixsy',fs.constants.COPYFILE_EXCL)
+      fs.writeFileSync(key+'.json',JSON.stringify({name:item.name}))
+    }
     ws.recentProjects = ws.recentProjects.filter(
       (item) => item.id !== idOrPath && item.filePath !== idOrPath
     );

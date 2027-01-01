@@ -62,6 +62,7 @@ export interface PalettePreset {
 }
 
 export interface SpriteLayer {
+  mask?: string;
   group?: string;
   id: string;
   name: string;

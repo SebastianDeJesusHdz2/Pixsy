@@ -62,6 +62,7 @@ interface TeselaBridge {
     recentProjects: RecentProjectItem[];
   }>;
   toggleFavoriteWork: (idOrPath: string) => Promise<{ recentProjects: RecentProjectItem[] }>;
+  trash:(action:'list'|'restore'|'forget',key?:string)=>Promise<{entries:{key:string,name:string}[],recentProjects:RecentProjectItem[]}>,
   deleteGalleryWork: (idOrPath: string) => Promise<{ recentProjects: RecentProjectItem[] }>;
   pickAvatarImageDialog: () => Promise<{ picked: boolean; dataUrl?: string }>;
   importPngDialog: () => Promise<{ imported: boolean; project?: SpriteProject; filePath?: string }>;
@@ -194,6 +195,7 @@ export const api: TeselaBridge = {
     if (window.teselaApi) return window.teselaApi.toggleFavoriteWork(idOrPath);
     return { recentProjects: [] };
   },
+  async trash(action,key){return window.teselaApi?.trash(action,key)??{entries:[],recentProjects:[]}},
   async deleteGalleryWork(idOrPath) {
     if (window.teselaApi) return window.teselaApi.deleteGalleryWork(idOrPath);
     return { recentProjects: [] };

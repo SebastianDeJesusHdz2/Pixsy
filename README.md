@@ -1,4 +1,4 @@
-# Pixsy · Versión 5.0.0
+# Pixsy · Versión 5.1.0
 
 **Pixsy** es un editor de pixel art y animación cuadro a cuadro para Windows y Linux. Permite dibujar sprites por capas, animarlos en una línea de tiempo y exportarlos como PNG, GIF o spritesheet con atlas JSON.
 
@@ -6,14 +6,74 @@
 
 | Sistema | Archivo | Instalación |
 | --- | --- | --- |
-| Windows | [Instalador EXE](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/Pixsy.Setup.5.0.0.exe) | Abre el instalador. El ejecutable no tiene firma digital. |
-| Linux | [AppImage](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/Pixsy-5.0.0.AppImage) | Dale permiso de ejecución y ábrela con doble clic. |
-| Linux | [Instalador sin conexión](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/Pixsy-5.0.0-linux-x64.run) | Ejecuta `sh Pixsy-5.0.0-linux-x64.run` para añadir Pixsy al menú de aplicaciones. |
-| Linux | [Archivo tar.gz](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/Pixsy-5.0.0.tar.gz) | Extrae el archivo y abre el ejecutable de la carpeta. |
+| Windows | [Instalador EXE](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.1.0/Pixsy.Setup.5.1.0.exe) | Abre el instalador. El ejecutable no tiene firma digital. |
+| Linux | [AppImage](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.1.0/Pixsy-5.1.0.AppImage) | Dale permiso de ejecución y ábrela con doble clic. |
+| Linux | [Instalador sin conexión](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.1.0/Pixsy-5.1.0-linux-x64.run) | Ejecuta `sh Pixsy-5.1.0-linux-x64.run` para añadir Pixsy al menú de aplicaciones. |
+| Linux | [Archivo tar.gz](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.1.0/Pixsy-5.1.0.tar.gz) | Extrae el archivo y abre el ejecutable de la carpeta. |
 
-Los paquetes incluyen el motor y la interfaz. Funcionan sin instalar Node.js, Electron o un navegador. Consulta las [notas de la versión](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/tag/v5.0.0) y las [sumas SHA-256](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.0.0/SHA256SUMS).
+Los paquetes incluyen el motor y la interfaz. Funcionan sin instalar Node.js, Electron o un navegador. Consulta las [notas de la versión](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/tag/v5.1.0) y las [sumas SHA-256](https://github.com/SebastianDeJesusHdz2/Pixsy/releases/download/v5.1.0/SHA256SUMS).
 
-## Novedades de la versión 5.0.0
+## Versión 5.1.0 · Herramientas creativas
+
+Abre **Pinceles** en la barra del editor para acceder a las seis secciones del panel creativo. También puedes buscarlas con **Ctrl + K**. Pulsa **Tab** sobre el lienzo para ocultar o recuperar los paneles.
+
+![Editor de ilustración con miniaturas de capas](assets/showcase/illustration-5.1.0.png)
+
+### Dibujo y selección
+
+| Tecla inicial | Herramienta | Uso |
+| --- | --- | --- |
+| T | Texto | Haz clic en la capa, escribe y ajusta la posición en la vista previa. Al aplicar, el texto se rasteriza. |
+| C | Curva Bézier | Marca inicio, final y dos puntos de control, en ese orden. Esc cancela. |
+| A | Selección elíptica | Arrastra de una esquina a la opuesta. |
+| P | Selección poligonal | Marca los vértices y pulsa Enter para cerrar. |
+| M, Q, W | Rectángulo, lazo o varita | Elige Reemplazar, Sumar o Restar para combinar regiones. |
+
+En **Atajos** puedes cambiar las teclas de las herramientas. Si eliges una tecla ocupada, ambas herramientas intercambian sus atajos.
+
+### Pinceles y recursos
+
+Dibuja una punta en la cuadrícula de 9 × 9 o selecciona una silueta de hasta 64 × 64 píxeles en el lienzo. Guarda el pincel y reutilízalo con el color activo. El estabilizador suaviza el movimiento. Con una tableta compatible, la presión controla el tamaño de la punta estándar. Las puntas personalizadas mantienen sus dimensiones.
+
+![Diseñador de pinceles y controles de trazo](assets/showcase/brushes-5.1.0.png)
+
+**Recursos** guarda pinceles y paletas en el equipo. **Papelera** conserva una copia de las obras retiradas de la biblioteca cuando el archivo está disponible. Restaurar crea un proyecto independiente. Eliminar la copia de la papelera conserva el archivo original.
+
+![Biblioteca y accesos a recursos y papelera](assets/showcase/library-5.1.0.png)
+
+### Color y variantes
+
+Genera colores análogos, complementarios, tríadas o tétradas. Guarda la armonía o añádela a la paleta. Para explorar otra combinación, ajusta el tono y pulsa **Crear variante**. Se abrirá una copia con los fotogramas recoloreados. Las capas bloqueadas conservan sus píxeles.
+
+![Armonías y vista previa de una variante](assets/showcase/colors-5.1.0.png)
+
+### Capas y animación
+
+- Pulsa las miniaturas para seleccionar varias capas. Puedes ajustar su visibilidad, agruparlas o aplicarles una máscara desde la selección. Quitar la máscara recupera las zonas ocultas.
+- Usa una ruta como `Personaje/Cabeza` para anidar grupos. Las carpetas organizan las capas sin modificar el orden de composición.
+- En la línea de tiempo, usa **Ctrl + clic** para marcar fotogramas o **Mayús + clic** para un intervalo. Ajusta la duración del fotograma activo y pulsa el botón de igualdad para aplicarla a los marcados.
+
+![Línea de tiempo con miniaturas](assets/showcase/animation-5.1.0.png)
+
+### Historial y timelapse
+
+El historial visual permite recuperar un estado anterior de la sesión y deshacer esa recuperación. En **Timelapse**, pulsa **Grabar**, dibuja y vuelve al panel para pausar o exportar un GIF. La grabación recoge el fotograma visible después de cada edición, omite las pausas y espacia las capturas al alcanzar su límite de memoria. Expórtala antes de cerrar el proyecto o cambiar el tamaño del lienzo.
+
+### Rendimiento y correcciones
+
+- El dibujo procesa los segmentos nuevos y conserva el extremo del trazo para corregir las esquinas de Pixel Perfect.
+- El editor reutiliza puntas, fondos de transparencia y fotogramas de referencia. Las miniaturas omiten los cambios de otras celdas.
+- El zoom máximo se ajusta al tamaño del lienzo y al modo mosaico para limitar la memoria necesaria.
+- Al borrar fotogramas se conservan los píxeles vinculados y se corrigen los intervalos de las etiquetas. La combinación de capas tiene en cuenta las máscaras.
+- El actualizador verifica la suma SHA-256 publicada en GitHub. En Linux conserva la ruta de la AppImage en uso.
+
+Los proyectos anteriores se pueden abrir en la versión nueva. Guarda una copia antes de editar con versiones antiguas, ya que no representan las máscaras de la 5.1.0.
+
+## Historial de versiones
+
+Las versiones más antiguas se publicaron con el nombre Tesela. Las capturas de cada sección muestran cómo era la interfaz en esa versión.
+
+## Versión 5.0.0 · Renovación del editor
 
 El editor adopta una interfaz oscura con acentos violetas. Las herramientas se reúnen en una columna, las opciones cambian según la herramienta activa y el banner del perfil conserva la personalización del artista.
 
@@ -40,10 +100,6 @@ Alterna entre lista y cuadrícula. Arrastra una obra a una colección o haz clic
 Arrastra los encabezados de los fotogramas para reordenarlos. Las etiquetas mantienen sus intervalos de tiempo. **Edición** muestra las acciones adicionales. La altura compacta omite las miniaturas para ahorrar espacio.
 
 ![Animación](assets/showcase/animation-5.0.0.png)
-
-## Historial de versiones
-
-Las versiones más antiguas se publicaron con el nombre Tesela. Las capturas de cada sección muestran cómo era la interfaz en esa versión.
 
 ## Versión 4.0.0 · Edición y animación
 
@@ -296,13 +352,13 @@ npm run pack:win
 npm run install:win
 ```
 
-Genera el instalador `release/Pixsy Setup 5.0.0.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
+Genera el instalador `release/Pixsy Setup 5.1.0.exe` y el ejecutable `release/win-unpacked/Tesela.exe`, instalándolo en el directorio local de programas del usuario (`%LOCALAPPDATA%\Programs\Tesela`) con accesos directos en el Escritorio y el Menú Inicio.
 
 ### Empaquetado e instalación en Linux
 
 ```bash
 npm run pack:linux
-sh release/Pixsy-5.0.0-linux-x64.run
+sh release/Pixsy-5.1.0-linux-x64.run
 ```
 
 ---

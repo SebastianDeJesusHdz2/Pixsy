@@ -1,3 +1,5 @@
+import {Creative} from './components/Creative'
+import {Brush,Library,Dot,readLibrary,libraryKey,region,combine,bezier,maskFrom,removeFrame} from './creative'
 import {TOOL_LIST} from './tools'
 import {FrameTile} from './components/FrameTile'
 import {polygon,outline,warp} from './selection'
@@ -88,8 +90,8 @@ import {
 function snapshot(p: SpriteProject) {
   const { width, height, backgroundColor, palette, tags, slices, ramps, layers, frames } = p;
   return {
-    ...structuredClone({ width, height, backgroundColor, palette, tags, slices, ramps, layers, frames }),
-    cels: Object.fromEntries(Object.entries(p.cels).map(([key, cel]) => [key, {...cel}]))
+    width,height,backgroundColor,palette,tags,slices,ramps,layers,frames,cels:p.cels,symmetry:p.symmetry
+
   };
 }
 type HistoryEntry = ReturnType<typeof snapshot>;
@@ -177,7 +179,7 @@ export const App: React.FC = () => {
   const [dataDirectory, setDataDirectory] = useState<string>('');
   const [appVersion, setAppVersion] = useState<string>('0.2.1');
   const [liveUpdateInfo, setLiveUpdateInfo] = useState<UpdateStatus | null>(null);
-  const celHasPixelsCacheRef = useRef<Map<string, boolean>>(new Map());
+  const celHasPixelsCacheRef = useRef(new WeakMap<SpriteCel,boolean>());
 
   const [viewMode, setViewMode] = useState<'hub' | 'editor'>('hub');
   const [openTopMenu, setOpenTopMenu] = useState<
@@ -269,8 +271,34 @@ export const App: React.FC = () => {
   }, []);
 
   const [selectionBounds, setSelectionBounds] = useState<SelectionBounds | null>(null);
+  const [page,openPage]=useState('')
+  const [library,setLibrary]=useState(readLibrary)
+  function saveLibrary(next:Library){
+    try{localStorage.setItem(libraryKey,JSON.stringify(next));setLibrary(next)}catch{alert('No hay espacio disponible para guardar el recurso.')}
+  }
+  const [brush,chooseBrush]=useState<Brush|null>(null)
+  const [smooth,stabilize]=useState(Number(localStorage.getItem('smoothing'))||0)
+  const [pressure,pen]=useState(localStorage.getItem('pen')!=='off')
+  const [mode,setMode]=useState('replace')
+  const [nodes,setNodes]=useState<Dot[]>([])
+  const [textPoint,positionText]=useState({x:0,y:0})
+  const [selectedFrames,markFrames]=useState<string[]>([])
+  const prior=useRef<SelectionBounds|null>(null)
+  const [running,record]=useState(false)
+  const [film,setFilm]=useState<string[]>([])
+  const recordings=useRef(new Map<string,string[]>())
+  const filmKey=project.id+'/'+project.width+'x'+project.height
   const [transform,setTransform]=useState<Uint8ClampedArray|null>(null)
   useEffect(()=>setSelectionBounds(null),[project.id,project.width,project.height])
+  useEffect(()=>{
+    record(false);setFilm(recordings.current.get(filmKey)||[]);markFrames([])
+  },[filmKey])
+  useEffect(()=>{
+    if(!projects.length){recordings.current.clear();return}
+    for(const key of recordings.current.keys())if(!projects.some(p=>key===p.id+'/'+p.width+'x'+p.height))recordings.current.delete(key)
+  },[projects])
+  useEffect(()=>setNodes([]),[project.id,activeTool,activeFrameIdx,activeLayerId,project.width,project.height])
+  useEffect(()=>{if(page)setIsPlaying(false)},[page])
   const [layerViews,layoutLayers]=useState<Record<string,boolean>>(()=>JSON.parse(localStorage.getItem('layers5')||'{}'))
   const layersHidden=layerViews[workspace]??workspace!=='paint'
   function hideLayers(hidden:boolean){
@@ -283,7 +311,12 @@ export const App: React.FC = () => {
   const [context,showContext]=useState<{x:number,y:number}|null>(null)
   const [clipboard, setClipboard] = useState<PixelClipboard | null>(null);
 
-  const [zoom, setZoom] = useState<number>(14);
+  const [requestedZoom, setZoom] = useState<number>(14);
+  // Bound backing-store memory to about 64 MiB, including repeated tiles.
+  const tileWidth=project.width*(['x','both'].includes(project.tiledMode)?3:1)
+  const tileHeight=project.height*(['y','both'].includes(project.tiledMode)?3:1)
+  const zoomLimit=Math.max(1,Math.floor(Math.min(48,8192/tileWidth,8192/tileHeight,Math.sqrt(16777216/(tileWidth*tileHeight)))))
+  const zoom=Math.min(zoomLimit,requestedZoom)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoverPixel, setHoverPixel] = useState<{ x: number; y: number } | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>(
@@ -475,23 +508,19 @@ export const App: React.FC = () => {
     [project.width, project.height, project.tiledMode]
   );
 
-  const maxHistorySteps = preferences.maxUndoSteps || 60;
+  const maxHistorySteps = Math.max(3,Math.min(preferences.maxUndoSteps||60,Math.floor(96*1024*1024/(project.width*project.height*6))));
 
   const updateActiveProject = useCallback(
     (updater: (prev: SpriteProject) => SpriteProject, recordHistory = false) => {
+      if(recordHistory){
+        const snap=snapshot(project)
+        setUndoMap(u=>({...u,[project.id]:[...(u[project.id]||[]),snap].slice(-maxHistorySteps)}))
+        setRedoMap(r=>({...r,[project.id]:[]}))
+      }
       setProjects((prevList) => {
         const idx = Math.min(activeTabIdx, prevList.length - 1);
         const current = prevList[idx];
         if (!current) return prevList;
-
-        if (recordHistory) {
-          const snap = snapshot(current);
-          setUndoMap((u) => ({
-            ...u,
-            [current.id]: [...(u[current.id] || []), snap].slice(-maxHistorySteps)
-          }));
-          setRedoMap((r) => ({ ...r, [current.id]: [] }));
-        }
 
         const nextProj = updater(current);
         const copy = [...prevList];
@@ -505,7 +534,7 @@ export const App: React.FC = () => {
       });
       setDirtyRevision((rev) => rev + 1);
     },
-    [activeTabIdx, maxHistorySteps, project.id]
+    [activeTabIdx, maxHistorySteps, project]
   );
 
   useEffect(() => {
@@ -529,6 +558,7 @@ export const App: React.FC = () => {
   }, [ready, projects.length, project, preferences, profile, recentProjects, leftDockTab, rightDockTab, bottomDockCollapsed, showLeftDock, showRightDock, leftDockWidth, rightDockWidth, timelineHeight]);
 
   useEffect(() => {
+    if(!projects.length)return;
     if (preferences.autosaveEnabled === false) {
       setAutosaveStatusText('⏸ Autoguardado desactivado');
       return;
@@ -613,13 +643,14 @@ export const App: React.FC = () => {
           (r) => r.id === idOrPath || r.filePath === idOrPath
         );
         const ok = window.confirm(
-          `¿Quitar "${target?.name || 'este trabajo'}" de tu galería de proyectos?`
+          `¿Enviar "${target?.name || 'este trabajo'}" a la papelera?`
         );
         if (!ok) return;
       }
-      const res = await api.deleteGalleryWork(idOrPath);
+      const res = await api.deleteGalleryWork(idOrPath).catch(()=>null);
+      if(!res){alert('No fue posible crear una copia en la papelera. Se conservó la obra.');return}
       setRecentProjects(res.recentProjects);
-      setStatusMessage('Trabajo quitado del historial de la galería.');
+      setStatusMessage('Obra enviada a la papelera.');
     },
     [preferences.confirmBeforeDelete, recentProjects]
   );
@@ -771,6 +802,32 @@ export const App: React.FC = () => {
     [effectiveRenderProject, activeFrameIdx]
   );
 
+  const lastCapture=useRef(-1)
+  useEffect(()=>{
+   if(!running||viewMode!=='editor'||lastCapture.current===dirtyRevision)return
+   lastCapture.current=dirtyRevision
+   const image=bytesToBase64(currentFrameComposite)
+   setFilm(prev=>{
+    if(prev.at(-1)===image)return prev
+    const limit=Math.max(3,Math.min(512,Math.floor(8*1024*1024/(project.width*project.height))))
+    const samples=prev.length>=limit?prev.filter((_,i)=>i%2===0):prev
+    return [...samples,image]
+   })
+  },[dirtyRevision,running,currentFrameComposite,viewMode,project.width,project.height])
+  useEffect(()=>{
+    if(film.length&&film[0].length===4*Math.ceil(project.width*project.height*4/3))recordings.current.set(filmKey,film)
+  },[film])
+  const neighbors=useMemo(()=>{
+   const {onionSkin:o,frames}=effectiveRenderProject
+   const cache=new Map<number,Uint8ClampedArray>()
+   if(o.enabled&&frames.length>1){
+    for(let i=Math.max(0,activeFrameIdx-o.prevFrames);i<=Math.min(frames.length-1,activeFrameIdx+o.nextFrames);i++)
+     if(i!==activeFrameIdx)cache.set(i,compositeFrameClient(effectiveRenderProject,i))
+   }
+   return cache
+  },[effectiveRenderProject,activeFrameIdx])
+  const previewScratch=useRef<HTMLCanvasElement|null>(null)
+  const checker=useRef<{key:string,pattern:CanvasPattern}|null>(null)
   const scratch = useRef<HTMLCanvasElement | null>(null);
   const needsPreview = showProfileModal || (preferences.editorVisibility?.showReferenceWindow && !referenceImageDataUrl);
   const currentSpriteDataUrl = useMemo(() => {
@@ -831,13 +888,18 @@ export const App: React.FC = () => {
     ctx.clearRect(0, 0, displayW, displayH);
 
     const chk = Math.max(1, grid.checkerSize || 4) * zoom;
-    for (let y = 0; y < displayH; y += chk) {
-      for (let x = 0; x < displayW; x += chk) {
-        const isEven = (Math.floor(x / chk) + Math.floor(y / chk)) % 2 === 0;
-        ctx.fillStyle = isEven ? grid.checkerColorA || '#1E222D' : grid.checkerColorB || '#151821';
-        ctx.fillRect(x, y, chk, chk);
-      }
+    const key=[chk,grid.checkerColorA,grid.checkerColorB].join('/')
+    if(checker.current?.key!==key){
+      const tile=document.createElement('canvas')
+      tile.width=tile.height=2
+      const t=tile.getContext('2d')!
+      t.fillStyle=grid.checkerColorA||'#1E222D';t.fillRect(0,0,2,2)
+      t.fillStyle=grid.checkerColorB||'#151821';t.fillRect(1,0,1,1);t.fillRect(0,1,1,1)
+      const pattern=ctx.createPattern(tile,'repeat')!
+      pattern.setTransform(new DOMMatrix().scale(chk))
+      checker.current={key,pattern}
     }
+    ctx.fillStyle=checker.current.pattern;ctx.fillRect(0,0,displayW,displayH)
 
     const activeFrame = effectiveRenderProject.frames[activeFrameIdx];
     const effectiveFrameId = activeFrame
@@ -900,7 +962,7 @@ export const App: React.FC = () => {
       for (let p = onionSkin.prevFrames; p >= 1; p--) {
         const idx = activeFrameIdx - p;
         if (idx >= 0) {
-          const buf = compositeFrameClient(effectiveRenderProject, idx);
+          const buf = neighbors.get(idx); if(!buf)continue;
           const fade = (onionSkin.maxOpacity || 0.35) * (1 - (p - 1) / Math.max(1, onionSkin.prevFrames));
           drawRgbaBuffer(buf, onionSkin.tintModes ? { r: 244, g: 63, b: 94 } : undefined, fade);
         }
@@ -908,7 +970,7 @@ export const App: React.FC = () => {
       for (let n = onionSkin.nextFrames; n >= 1; n--) {
         const idx = activeFrameIdx + n;
         if (idx < effectiveRenderProject.frames.length) {
-          const buf = compositeFrameClient(effectiveRenderProject, idx);
+          const buf = neighbors.get(idx); if(!buf)continue;
           const fade = (onionSkin.maxOpacity || 0.35) * (1 - (n - 1) / Math.max(1, onionSkin.nextFrames));
           drawRgbaBuffer(buf, onionSkin.tintModes ? { r: 56, g: 189, b: 248 } : undefined, fade);
         }
@@ -1081,6 +1143,15 @@ export const App: React.FC = () => {
 
     }
 
+    if(nodes.length){
+      ctx.save();ctx.fillStyle='#bda6ff';ctx.strokeStyle='#bda6ff';ctx.beginPath()
+      const dots=[...nodes,...(hoverPixel?[hoverPixel]:[])]
+      const path=activeTool==='curve'&&dots.length===4?bezier(dots):dots
+      for(const d of path)ctx.lineTo(centerOffsetX+(d.x+.5)*zoom,centerOffsetY+(d.y+.5)*zoom)
+      ctx.stroke()
+      for(const d of nodes)ctx.fillRect(centerOffsetX+(d.x+.5)*zoom-3,centerOffsetY+(d.y+.5)*zoom-3,6,6)
+      ctx.restore()
+    }
     if (hoverPixel && !isDraggingRef.current && activeTool !== 'hand') {
       const hx = centerOffsetX + hoverPixel.x * zoom;
       const hy = centerOffsetY + hoverPixel.y * zoom;
@@ -1107,7 +1178,10 @@ export const App: React.FC = () => {
         activeTool === 'slice';
       const effSize = isSinglePxTool ? 1 : brushSize;
       const half = Math.floor(effSize / 2);
-      ctx.strokeRect(
+      if(brush&&['pencil','eraser','shading','jumble'].includes(activeTool)){
+       ctx.globalAlpha=.55;ctx.fillStyle=primaryColor
+       for(const d of brush.points)ctx.fillRect(hx+d.dx*zoom,hy+d.dy*zoom,zoom,zoom)
+      }else ctx.strokeRect(
         hx - half * zoom + 0.5,
         hy - half * zoom + 0.5,
         effSize * zoom - 1,
@@ -1120,7 +1194,7 @@ export const App: React.FC = () => {
     activeFrameIdx,
     activeLayerId,
     zoom,
-    hoverPixel,
+    hoverPixel,nodes,brush,primaryColor,
     brushSize,
     activeTool,
     selectionBounds,
@@ -1156,10 +1230,10 @@ export const App: React.FC = () => {
       }
     }
 
-    const buf = compositeFrameClient(project, previewFrameIdx);
-    const off = document.createElement('canvas');
-    off.width = width;
-    off.height = height;
+    const buf = previewFrameIdx===activeFrameIdx&&project===effectiveRenderProject?currentFrameComposite:compositeFrameClient(project, previewFrameIdx);
+    const off = previewScratch.current??=document.createElement('canvas');
+    if(off.width!==width)off.width = width;
+    if(off.height!==height)off.height = height;
     const offCtx = off.getContext('2d');
     if (offCtx) {
       const imgData = offCtx.createImageData(width, height);
@@ -1167,7 +1241,7 @@ export const App: React.FC = () => {
       offCtx.putImageData(imgData, 0, 0);
       ctx.drawImage(off, 0, 0, pw, ph);
     }
-  }, [project, previewFrameIdx, previewScale, liveBufferTick, rightDockTab, showRightDock, viewMode]);
+  }, [project, previewFrameIdx, previewScale, rightDockTab, showRightDock, viewMode]);
 
   const getCanvasPixelCoords = useCallback(
     (clientX: number, clientY: number): { x: number; y: number } => {
@@ -1194,6 +1268,7 @@ export const App: React.FC = () => {
       const key = celKey(activeLayerId, effectiveFrameId);
       const encoded = bytesToBase64(finalBytes);
 
+      if(project.cels[key]?.pixelsBase64===encoded)return
       updateActiveProject((prev) => {
         const existingCel = prev.cels[key];
         return {
@@ -1219,6 +1294,10 @@ export const App: React.FC = () => {
     [project, activeFrameIdx, activeLayerId, updateActiveProject]
   );
 
+  function tip(e:React.MouseEvent<HTMLCanvasElement>){
+   const pointer=e.nativeEvent as PointerEvent
+   return {footprint:brush?.points,brushSize:pressure&&pointer.pointerType==='pen'?Math.max(1,Math.round(brushSize*pointer.pressure)):brushSize}
+  }
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     const pt = getCanvasPixelCoords(e.clientX, e.clientY);
@@ -1285,6 +1364,17 @@ export const App: React.FC = () => {
     const sRgba = { ...hexToRgba(secondaryColor), a: colorAlpha };
     pushRecentColor(isRight ? secondaryColor : primaryColor);
 
+    prior.current=selectionBounds
+    if(activeTool==='text'){positionText({x:targetX,y:targetY});openPage('Texto');return}
+    if(activeTool==='polygonSelect'||activeTool==='curve'){
+     const next=[...nodes,{x:targetX,y:targetY}]
+     if(activeTool==='curve'&&next.length===4){
+      for(const dot of bezier(next))stampBrushOnBuffer(currentBytes,project.width,project.height,dot.x,dot.y,{
+      color:pRgba,secondaryColor:sRgba,brushShape,brushSize,inkMode,isRightButton:isRight,rampColors:activeRamp,symmetry:project.symmetry,tiledMode:project.tiledMode,selectionBounds})
+      commitWorkingBufferToCel(currentBytes);setNodes([])
+     }else setNodes(next)
+     return
+    }
     if (activeTool === 'bucket') {
       const nextBytes = new Uint8ClampedArray(currentBytes);
       const sampleBuf = sampleAllLayers
@@ -1343,7 +1433,7 @@ export const App: React.FC = () => {
         targetY,
         fillTolerance
       );
-      setSelectionBounds(bounds);
+      setSelectionBounds(combine(selectionBounds,bounds,mode,project.width,project.height));
       if (bounds) {
         setStatusMessage(`Varita mágica: área ${bounds.w}×${bounds.h} px seleccionada en (${bounds.x}, ${bounds.y})`);
       }
@@ -1354,9 +1444,9 @@ export const App: React.FC = () => {
     dragButtonRef.current = e.button;
     dragStartPixelRef.current = { x: targetX, y: targetY };
     strokePointsRef.current = [{ x: targetX, y: targetY }];
-    baseCelBytesRef.current = new Uint8ClampedArray(currentBytes);
+    baseCelBytesRef.current = currentBytes;
     workingCelBytesRef.current = new Uint8ClampedArray(currentBytes);
-    if(activeTool==='lasso'||activeTool==='selectRect'){
+    if(['lasso','selectRect','ovalSelect'].includes(activeTool)){
       setSelectionBounds({x:targetX,y:targetY,w:1,h:1})
       return
     }
@@ -1383,7 +1473,7 @@ export const App: React.FC = () => {
         {
           color: pRgba,
           secondaryColor: sRgba,
-          brushSize,
+          ...tip(e),
           brushShape,
           inkMode: effectiveInk,
           isRightButton: isRight,
@@ -1400,7 +1490,10 @@ export const App: React.FC = () => {
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const pt = getCanvasPixelCoords(e.clientX, e.clientY);
-    setHoverPixel(pt);
+    if(isDraggingRef.current&&dragButtonRef.current!==1&&activeTool!=='hand'&&project.tiledMode==='none'){
+      pt.x=Math.max(0,Math.min(project.width-1,pt.x));pt.y=Math.max(0,Math.min(project.height-1,pt.y))
+    }
+    setHoverPixel(last=>last?.x===pt.x&&last?.y===pt.y?last:pt);
 
     if (!isDraggingRef.current) return;
 
@@ -1426,7 +1519,9 @@ export const App: React.FC = () => {
       activeTool === 'jumble'
     ) {
       const prevPt = strokePointsRef.current[strokePointsRef.current.length - 1] || pt;
-      const lineSegment = getBresenhamLine(prevPt.x, prevPt.y, pt.x, pt.y);
+      const ease=(start:number,end:number)=>start+Math.sign(end-start)*Math.ceil(Math.abs(end-start)*(1-smooth/100))
+      const lineSegment = getBresenhamLine(prevPt.x,prevPt.y,ease(prevPt.x,pt.x),ease(prevPt.y,pt.y))
+      if(lineSegment.length<2)return
       for (let i = 1; i < lineSegment.length; i++) {
         strokePointsRef.current.push(lineSegment[i]);
       }
@@ -1438,13 +1533,17 @@ export const App: React.FC = () => {
           ? 'jumble'
           : inkMode;
 
-      const pointsToPaint =
-        pixelPerfect && brushSize === 1 && activeTool === 'pencil'
-          ? filterPixelPerfectStroke(strokePointsRef.current)
-          : strokePointsRef.current;
-
-      workingCelBytesRef.current = new Uint8ClampedArray(baseCelBytesRef.current);
-      for (const sp of pointsToPaint) {
+      const perfect=pixelPerfect&&brushSize===1&&!brush&&activeTool==='pencil'
+      // Only the trailing corner can change when the next pointer sample arrives.
+      const pointsToPaint=perfect?filterPixelPerfectStroke(strokePointsRef.current):lineSegment.slice(1)
+      if(perfect){
+        workingCelBytesRef.current.set(baseCelBytesRef.current)
+        const stable=Math.max(0,pointsToPaint.length-2)
+        strokePointsRef.current=pointsToPaint.slice(stable)
+      }else strokePointsRef.current=[lineSegment[lineSegment.length-1]]
+      for (let index=0;index<pointsToPaint.length;index++) {
+        const sp=pointsToPaint[index]
+        if(perfect&&index===pointsToPaint.length-2)baseCelBytesRef.current.set(workingCelBytesRef.current)
         stampBrushOnBuffer(
           workingCelBytesRef.current,
           project.width,
@@ -1454,7 +1553,7 @@ export const App: React.FC = () => {
           {
             color: pRgba,
             secondaryColor: sRgba,
-            brushSize,
+            ...tip(e),
             brushShape,
             inkMode: effectiveInk,
             isRightButton: isRight,
@@ -1548,7 +1647,7 @@ export const App: React.FC = () => {
     if (activeTool === 'move') {
       const dx = pt.x - startPt.x;
       const dy = pt.y - startPt.y;
-      workingCelBytesRef.current = shiftBufferWrapClient(
+      if(!selectionBounds)workingCelBytesRef.current = shiftBufferWrapClient(
         baseCelBytesRef.current,
         project.width,
         project.height,
@@ -1569,7 +1668,7 @@ export const App: React.FC = () => {
       if(points.length>=3)setSelectionBounds(polygon(points,project.width,project.height) || {x:startPt.x,y:startPt.y,w:1,h:1})
       return
     }
-    if (activeTool === 'selectRect') {
+    if (activeTool === 'selectRect'||activeTool==='ovalSelect') {
       const minX = Math.max(0, Math.min(startPt.x, pt.x));
       const minY = Math.max(0, Math.min(startPt.y, pt.y));
       const maxX = Math.min(project.width - 1, Math.max(startPt.x, pt.x));
@@ -1624,7 +1723,13 @@ export const App: React.FC = () => {
     }
 
     if(activeTool==='move'&&selectionBounds)setSelectionBounds(null)
-    if(['lasso','selectRect'].includes(activeTool)){
+    if(['lasso','selectRect','ovalSelect'].includes(activeTool)){
+      let b=selectionBounds
+      if(b&&activeTool==='ovalSelect'){
+       const box=b
+       b=region(project.width,project.height,(x,y)=>((x+.5-box.x)*2/box.w-1)**2+((y+.5-box.y)*2/box.h-1)**2<=1)
+      }
+      setSelectionBounds(combine(prior.current,b,mode,project.width,project.height))
       workingCelBytesRef.current=null; baseCelBytesRef.current=null; return
     }
 
@@ -1889,31 +1994,15 @@ export const App: React.FC = () => {
     const topLayer = project.layers[idx];
     const bottomLayer = project.layers[idx - 1];
 
+    if(topLayer.locked||bottomLayer.locked||!topLayer.visible||!bottomLayer.visible){
+      alert('Muestra y desbloquea ambas capas antes de combinarlas.');return
+    }
     updateActiveProject((prev) => {
       const nextCels = { ...prev.cels };
-      for (const frame of prev.frames) {
-        const botResolved = resolveCelClient(prev, bottomLayer.id, frame.id);
-        const topResolved = resolveCelClient(prev, topLayer.id, frame.id);
-
-        const merged = botResolved?.pixelsBase64
-          ? base64ToBytes(botResolved.pixelsBase64, prev.width, prev.height)
-          : new Uint8ClampedArray(prev.width * prev.height * 4);
-
-        if (topResolved?.pixelsBase64) {
-          const topBytes = base64ToBytes(topResolved.pixelsBase64, prev.width, prev.height);
-          const totalOp = (topLayer.opacity / 255) * (topResolved.opacity / 255);
-          blendLayerOntoBuffer(
-            merged,
-            topBytes,
-            prev.width,
-            prev.height,
-            topLayer.blendMode,
-            totalOp,
-            topResolved.offsetX || 0,
-            topResolved.offsetY || 0
-          );
-        }
-
+      const pair={...prev,backgroundColor:'transparent',layers:[bottomLayer,topLayer]}
+      for (const [index,frame] of prev.frames.entries()) {
+        const merged=compositeFrameClient(pair,index)
+        delete nextCels[celKey(topLayer.id,frame.id)]
         nextCels[celKey(bottomLayer.id, frame.id)] = {
           id: `cel-${Date.now()}-${frame.id}`,
           layerId: bottomLayer.id,
@@ -1928,7 +2017,7 @@ export const App: React.FC = () => {
 
       return {
         ...prev,
-        layers: prev.layers.filter((l) => l.id !== topLayer.id),
+        layers: prev.layers.filter((l) => l.id !== topLayer.id).map(l=>l.id===bottomLayer.id?{...l,opacity:255,mask:undefined,blendMode:'normal' as const}:l),
         cels: nextCels
       };
     }, true);
@@ -1939,6 +2028,7 @@ export const App: React.FC = () => {
 
   const handleFlattenVisibleLayers = () => {
     if (project.layers.length <= 1) return;
+    if(project.layers.some(l=>l.locked||!l.visible)){alert('Muestra y desbloquea las capas antes de aplanar.');return}
     const flatLayerId = `layer-flat-${Date.now()}`;
     updateActiveProject((prev) => {
       const nextCels: Record<string, SpriteCel> = {};
@@ -1984,7 +2074,7 @@ export const App: React.FC = () => {
     if (soloLayerId === layerId) setSoloLayerId(null);
     updateActiveProject((prev) => {
       const filtered = prev.layers.filter((l) => l.id !== layerId);
-      return { ...prev, layers: filtered };
+      return { ...prev, layers: filtered,cels:Object.fromEntries(Object.entries(prev.cels).filter(([,c])=>c.layerId!==layerId)) };
     }, true);
   };
 
@@ -2021,13 +2111,13 @@ export const App: React.FC = () => {
     updateActiveProject((prev) => {
       const nextCels = { ...prev.cels };
       for (const layer of prev.layers) {
-        const srcCel = curFrame ? prev.cels[celKey(layer.id, curFrame.id)] : undefined;
+        const srcCel = curFrame ? resolveCelClient(prev,layer.id,curFrame.id) : undefined;
         nextCels[celKey(layer.id, newFrameId)] = {
           id: `cel-${Date.now()}-${layer.id}`,
           layerId: layer.id,
           frameId: newFrameId,
           linkedFrameId:
-            layer.continuous && curFrame
+            cloneCurrent && layer.continuous && curFrame
               ? srcCel?.linkedFrameId || curFrame.id
               : null,
           opacity: 255,
@@ -2046,10 +2136,11 @@ export const App: React.FC = () => {
       return {
         ...prev,
         frames: nextFrames,
+        tags:prev.tags.map(t=>({...t,fromFrame:t.fromFrame+Number(t.fromFrame>=insertAt),toFrame:t.toFrame+Number(t.toFrame>=insertAt)})),
         cels: nextCels
       };
     }, true);
-    setActiveFrameIdx((idx) => idx + 1);
+    markFrames([]);setActiveFrameIdx((idx) => idx + 1);
     setStatusMessage(cloneCurrent ? 'Fotograma clonado.' : 'Fotograma en blanco añadido.');
   };
 
@@ -2073,9 +2164,9 @@ export const App: React.FC = () => {
     const curMs = project.frames[activeFrameIdx]?.durationMs || 100;
     updateActiveProject((prev) => ({
       ...prev,
-      frames: prev.frames.map((f) => ({ ...f, durationMs: curMs }))
+      frames: prev.frames.map(f=>!selectedFrames.length||selectedFrames.includes(f.id)?{...f,durationMs:curMs}:f)
     }), true);
-    setStatusMessage(`Duración de ${curMs} ms aplicada a todos los fotogramas.`);
+    setStatusMessage(`Duración de ${curMs} ms aplicada a ${selectedFrames.length||project.frames.length} fotogramas.`);
   };
 
   const handleDeleteFrame = (frameIdx: number) => {
@@ -2083,10 +2174,7 @@ export const App: React.FC = () => {
       setStatusMessage('El proyecto debe tener al menos un fotograma.');
       return;
     }
-    updateActiveProject((prev) => {
-      const nextFrames = prev.frames.filter((_, i) => i !== frameIdx);
-      return { ...prev, frames: nextFrames };
-    }, true);
+    updateActiveProject(prev=>removeFrame(prev,frameIdx),true);markFrames([])
     setActiveFrameIdx((idx) => Math.max(0, Math.min(project.frames.length - 2, idx)));
   };
 
@@ -2218,53 +2306,15 @@ export const App: React.FC = () => {
         return;
       }
 
+      if(e.ctrlKey||e.metaKey||e.altKey)return
+      if(e.key==='Enter'&&activeTool==='polygonSelect'){
+        if(nodes.length>=3)setSelectionBounds(combine(selectionBounds,polygon(nodes,project.width,project.height),mode,project.width,project.height))
+        setNodes([]);return
+      }
+      const hot=(e.shiftKey?'⇧':'')+e.key.toUpperCase()
+      const mapped=TOOL_LIST.find(t=>(library.keys[t.id]||t.key)===hot)
+      if(mapped){setActiveTool(mapped.id);return}
       switch (e.key.toLowerCase()) {
-        case 'b':
-          setActiveTool('pencil');
-          break;
-        case 'e':
-          setActiveTool('eraser');
-          break;
-        case 'i':
-          setActiveTool('eyedropper');
-          break;
-        case 'g':
-          setActiveTool('bucket');
-          break;
-        case 'd':
-          setActiveTool('gradient');
-          break;
-        case 'q': setActiveTool('lasso'); break;
-        case 'l':
-          setActiveTool('line');
-          break;
-        case 'u':
-          setActiveTool(e.shiftKey ? 'filledRect' : 'rect');
-          break;
-        case 'o':
-          setActiveTool(e.shiftKey ? 'filledEllipse' : 'ellipse');
-          break;
-        case 's':
-          setActiveTool('shading');
-          break;
-        case 'j':
-          setActiveTool('jumble');
-          break;
-        case 'm':
-          setActiveTool('selectRect');
-          break;
-        case 'w':
-          setActiveTool('magicWand');
-          break;
-        case 'v':
-          setActiveTool('move');
-          break;
-        case 'k':
-          setActiveTool('slice');
-          break;
-        case 'h':
-          setActiveTool('hand');
-          break;
         case 'f':
           handleFillSelectionWithPrimary();
           break;
@@ -2288,7 +2338,7 @@ export const App: React.FC = () => {
           setActiveFrameIdx((idx) => (idx + 1) % project.frames.length);
           break;
         case 'escape':
-          showContext(null);setToolsAt(null);
+          showContext(null);setToolsAt(null);setNodes([]);
           setSelectionBounds(null);
           break;
         case 'delete':
@@ -2300,7 +2350,7 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    viewMode, project, activeLayerId, activeFrameIdx,
+    viewMode, project, activeLayerId, activeFrameIdx,library,nodes,mode,activeTool,selectionBounds,
     primaryColor,
     secondaryColor,
     handleStepActiveLayer,
@@ -2488,6 +2538,15 @@ export const App: React.FC = () => {
     }
   }, [showLeftDock, showRightDock, bottomDockCollapsed]);
 
+  useEffect(()=>{
+    const onKey=(e:KeyboardEvent)=>{
+      if(viewMode==='editor'&&e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&(e.target===document.body||e.target===mainCanvasRef.current)&&!document.querySelector('dialog[open],.modal-backdrop')){
+        e.preventDefault();handleToggleZenMode()
+      }
+    }
+    window.addEventListener('keydown',onKey)
+    return ()=>window.removeEventListener('keydown',onKey)
+  },[handleToggleZenMode,viewMode])
   const [commandsOpen,setCommandsOpen] = useState(false);
   const sheetDialog = useRef<HTMLDialogElement>(null);
   useEffect(()=>{
@@ -2535,7 +2594,8 @@ export const App: React.FC = () => {
     ['Cuadro · Insertar en blanco',()=>handleAddFrame(false)],
     ['Animación · Reproducir o pausar',()=>setIsPlaying(prev=>!prev)],
     ['Deshacer',handleUndo,'Ctrl Z'], ['Rehacer',handleRedo,'Ctrl Y'],
-    ...TOOL_LIST.map((tool):Command=>['Herramienta · '+tool.label,()=>setActiveTool(tool.id),tool.key])
+    ...['Pinceles','Color','Recursos','Historial','Timelapse','Atajos'].map((name):Command=>[name,()=>openPage(name)]),
+    ...TOOL_LIST.map((tool):Command=>['Herramienta · '+tool.label,()=>setActiveTool(tool.id),library.keys[tool.id]||tool.key])
   ] : [];
 
   return (
@@ -2556,13 +2616,19 @@ export const App: React.FC = () => {
           try {await openArtwork(await importArtwork(file));}
           catch(error){window.alert('No se pudo importar la imagen. '+String(error));}
         }}/>
+      {page&&<Creative page={page} open={openPage} editor={viewMode==='editor'} project={project} frame={activeFrameIdx} layer={activeLayerId} primary={primaryColor} color={setPrimaryColor} selection={selectionBounds} lib={library} store={saveLibrary}
+      brush={brush} choose={b=>{chooseBrush(b);setActiveTool('pencil')}} change={p=>updateActiveProject(()=>p,true)} recent={setRecentProjects}
+      history={(undoMap[project.id]||[]).map(h=>({...project,...h}))} restore={p=>{updateActiveProject(()=>p,true);setSelectionBounds(null)}}
+      film={film} running={running} record={v=>{lastCapture.current=-1;record(v)}} clear={()=>{recordings.current.delete(filmKey);record(false);setFilm([])}}
+      smooth={smooth} stabilize={n=>{stabilize(n);localStorage.setItem('smoothing',String(n))}} pressure={pressure} pen={v=>{pen(v);localStorage.setItem('pen',v?'on':'off')}}
+      textPoint={textPoint} commit={commitWorkingBufferToCel} createVariant={p=>void openArtwork({...p,id:crypto.randomUUID(),name:p.name+' · Variante',filePath:null})}/>}
       {commandsOpen && <Commands items={commands} close={()=>setCommandsOpen(false)}/>}
       {transform&&<Transform src={transform} w={project.width} h={project.height} box={selectionBounds||{x:0,y:0,w:project.width,h:project.height}} close={result=>{
         if(result){transformActiveCel(()=>result);setSelectionBounds(null)}setTransform(null)
       }}/>}
        {toolsAt!==null&&<div className="veil5" onClick={()=>setToolsAt(null)} onContextMenu={e=>{e.preventDefault();setToolsAt(null)}}>
         <div className="menu5" style={{left:52,top:toolsAt,width:248,maxHeight:435,overflow:'auto'}}>
-          {TOOL_LIST.map(t=><button key={t.id} onClick={()=>setActiveTool(t.id)}><ToolSvgIcon tool={t.id} size={16}/> {t.shortName} <kbd>{t.key}</kbd></button>)}
+          {TOOL_LIST.map(t=><button key={t.id} onClick={()=>setActiveTool(t.id)}><ToolSvgIcon tool={t.id} size={16}/> {t.shortName} <kbd>{library.keys[t.id]||t.key}</kbd></button>)}
         </div></div>}
       {context&&<div className="veil5" onClick={()=>showContext(null)} onContextMenu={e=>{e.preventDefault();showContext(null)}}>
         <div className="menu5" style={{left:context.x,top:context.y}}>
@@ -2604,7 +2670,7 @@ export const App: React.FC = () => {
                     if (!result.saved) throw new Error('No se pudo guardar la obra.');
                     setRecentProjects(result.recentProjects);
                   }
-                  setProjects([]); setActiveTabIdx(0); setIsPlaying(false);
+                  setProjects([]);setUndoMap({});setRedoMap({}); setActiveTabIdx(0); setIsPlaying(false);
                   setUndoMap({}); setRedoMap({}); setDirtyRevision(0);
                   lastSavedRevisionRef.current = 0;
                   setViewMode('hub');
@@ -3260,7 +3326,7 @@ export const App: React.FC = () => {
       </header>}
 
       {viewMode === 'hub' ? (
-        <StudioHubView
+        <StudioHubView openLibrary={openPage}
           profile={profile}
           recentProjects={recentProjects}
           palettes={palettes}
@@ -3295,8 +3361,12 @@ export const App: React.FC = () => {
               ))}
             </nav>
             <div className="context5">
-            <strong>{activeToolObj.shortName}</strong>
-            {['pencil','eraser','line','rect','ellipse','shading','jumble'].includes(activeTool)&&<label>Tamaño <input type="number" min="1" max="64" value={brushSize} onChange={e=>setBrushSize(Math.min(64,Math.max(1,+e.target.value)))}/> px</label>}
+            <button className="creativeTrigger" onClick={()=>openPage('Pinceles')}>{brush?.name||'Pinceles'}</button>
+            <button onClick={()=>openPage('Historial')}>{running?'● Grabando':'Historial'}</button>
+            {['lasso','magicWand','selectRect','ovalSelect','polygonSelect'].includes(activeTool)&&<select value={mode} onChange={e=>setMode(e.target.value)}><option value="replace">Reemplazar</option><option value="add">Sumar</option><option value="subtract">Restar</option></select>}
+            {activeTool==='polygonSelect'&&<span>Enter para cerrar</span>}
+            {activeTool==='curve'&&<span>{['Inicio','Final','Control 1','Control 2'][nodes.length]}</span>}
+            {['pencil','eraser','line','rect','ellipse','shading','jumble'].includes(activeTool)&&<label>Tamaño <input type="number" min="1" max="32" value={brushSize} onChange={e=>setBrushSize(Math.min(32,Math.max(1,+e.target.value)))}/> px</label>}
             {['magicWand','bucket'].includes(activeTool)&&<label>Tolerancia <input type="number" min="0" max="255" value={fillTolerance} onChange={e=>setFillTolerance(Math.min(255,Math.max(0,+e.target.value)))}/></label>}
             <button disabled={activeLayerObj?.locked} onClick={beginTransform} title="Ctrl + T">Transformar</button>
             <button aria-pressed={!layersHidden} onClick={()=>hideLayers(!layersHidden)}>Capas</button>
@@ -3640,7 +3710,7 @@ export const App: React.FC = () => {
                 className={`tool-btn ${activeTool === tool.id ? 'active' : ''}`}
                 onContextMenu={e=>{e.preventDefault();setToolsAt(Math.min(innerHeight-450,e.clientY))}}
                 onClick={() => setActiveTool(tool.id)}
-                title={`${tool.label} (${tool.key})\n${tool.tip}`}
+                title={`${tool.label} (${library.keys[tool.id]||tool.key})\n${tool.tip}`}
               >
                 <div className="tool-icon-wrap">
                   <ToolSvgIcon tool={tool.id} size={16} />
@@ -3648,10 +3718,10 @@ export const App: React.FC = () => {
                 {preferences.showToolLabels !== false ? (
                   <div className="tool-label-col">
                     <span className="tool-friendly-name">{tool.shortName}</span>
-                    <span className="tool-shortcut">{tool.key}</span>
+                    <span className="tool-shortcut">{library.keys[tool.id]||tool.key}</span>
                   </div>
                 ) : (
-                  <span className="tool-shortcut">{tool.key}</span>
+                  <span className="tool-shortcut">{library.keys[tool.id]||tool.key}</span>
                 )}
               </button>
             ))}
@@ -3667,7 +3737,7 @@ export const App: React.FC = () => {
                 onClick={async () => {
                   if (idx===activeTabIdx) return;
                   await flushAutosaveNow();
-                  setIsPlaying(false); setSelectionBounds(null); setActiveTabIdx(idx);
+                  setIsPlaying(false); setSelectionBounds(null); setActiveTabIdx(idx);setActiveFrameIdx(0);setActiveLayerId(choosePreferredDrawingLayerId(p));
                 }}
               >
                 <span className="tab-title">{p.name}</span>
@@ -3716,7 +3786,7 @@ export const App: React.FC = () => {
             <div className="contextual-tip-bar">
               <span className="tip-tool-pill">
                 <ToolSvgIcon tool={activeToolObj.id} size={13} />
-                <strong>{activeToolObj.label} ({activeToolObj.key})</strong>
+                <strong>{activeToolObj.label} ({library.keys[activeTool]||activeToolObj.key})</strong>
               </span>
               <span className="tip-description">{activeToolObj.tip}</span>
               <button
@@ -3738,7 +3808,7 @@ export const App: React.FC = () => {
             onWheel={(e) => {
               e.preventDefault();
               const delta = e.deltaY < 0 ? 2 : -2;
-              setZoom((z) => Math.max(1, Math.min(48, z + delta)));
+              setZoom(Math.max(1, Math.min(zoomLimit,zoom + delta)));
             }}
           >
 
@@ -3802,19 +3872,13 @@ export const App: React.FC = () => {
             >
               <canvas
                 ref={mainCanvasRef}
-                className="pixel-main-canvas"
-                onMouseDown={e=>{if(e.button===2&&e.shiftKey){showContext({x:Math.min(innerWidth-180,e.clientX),y:Math.min(innerHeight-210,e.clientY)});return}handleCanvasMouseDown(e)}}
-                onMouseMove={handleCanvasMouseMove}
-                onMouseUp={handleCanvasMouseUp}
-                onMouseLeave={() => {
-                  setHoverPixel(null);
-                  if (isDraggingRef.current && workingCelBytesRef.current) {
-                    isDraggingRef.current = false;
-                    commitWorkingBufferToCel(workingCelBytesRef.current);
-                    workingCelBytesRef.current = null;
-                    baseCelBytesRef.current = null;
-                  }
-                }}
+                className="pixel-main-canvas" tabIndex={-1}
+                style={{touchAction:'none'}}
+                onPointerDown={e=>{if(!e.isPrimary)return;e.currentTarget.focus();if(e.button===2&&e.shiftKey){showContext({x:Math.min(innerWidth-180,e.clientX),y:Math.min(innerHeight-210,e.clientY)});return}e.currentTarget.setPointerCapture(e.pointerId);handleCanvasMouseDown(e)}}
+                onPointerMove={e=>{if(e.isPrimary)handleCanvasMouseMove(e)}}
+                onPointerUp={e=>{if(e.isPrimary)handleCanvasMouseUp(e)}}
+                onPointerCancel={()=>{isDraggingRef.current=false;workingCelBytesRef.current=null;baseCelBytesRef.current=null;setLiveBufferTick(t=>t+1)}}
+                onPointerLeave={()=>setHoverPixel(null)}
                 onContextMenu={(e) => e.preventDefault()}
               />
             </div>
@@ -3980,14 +4044,14 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 className="action-icon-btn"
-                onClick={() => setZoom((z) => Math.max(1, z - 2))}
+                onClick={() => setZoom(Math.max(1,zoom-2))}
               >
                 −
               </button>
               <input
                 type="range"
                 min={1}
-                max={48}
+                max={zoomLimit}
                 value={zoom}
                 onChange={(e) => setZoom(Number(e.target.value))}
                 className="zoom-slider"
@@ -3996,7 +4060,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 className="action-icon-btn"
-                onClick={() => setZoom((z) => Math.min(48, z + 2))}
+                onClick={() => setZoom(Math.min(zoomLimit,zoom+2))}
               >
                 ＋
               </button>
@@ -4400,7 +4464,7 @@ export const App: React.FC = () => {
           </div>
         )}
         {!layersHidden&&(showLeftDock||showRightDock||!bottomDockCollapsed)&&<Panel name="Capas" space={workspace} key={workspace+"layers"}>
-          <Layers layers={project.layers} id={activeLayerId} activate={setActiveLayerId} change={layers=>updateActiveProject(p=>({...p,layers}),true)} add={handleAddLayer} duplicate={handleDuplicateLayer}/>
+          <Layers key={project.id} project={project} frame={activeFrameIdx} selection={selectionBounds} layers={project.layers} id={activeLayerId} activate={setActiveLayerId} change={layers=>updateActiveProject(p=>({...p,layers}),true)} add={handleAddLayer} duplicate={handleDuplicateLayer}/>
         </Panel>}
       </div>
 
@@ -4743,7 +4807,7 @@ export const App: React.FC = () => {
                       className="btn-apply-all-ms"
                       onClick={handleApplyDurationToAllFrames}
                     >
-                      = Todos
+                      {selectedFrames.length?"= "+selectedFrames.length:"= Todos"}
                     </button>
                   </div>
                 </div>
@@ -4839,8 +4903,12 @@ export const App: React.FC = () => {
                         onDragStart={e=>e.dataTransfer.setData('frame',frame.id)}
                         onDragOver={e=>e.preventDefault()}
                         onDrop={e=>moveFrame(project.frames.findIndex(f=>f.id===e.dataTransfer.getData('frame')),fIdx)}
-                        className={`tl-frame-header-cell ${fIdx === activeFrameIdx ? 'active' : ''}`}
-                        onClick={() => setActiveFrameIdx(fIdx)}
+                        className={`tl-frame-header-cell ${selectedFrames.includes(frame.id)?'batch51':''} ${fIdx === activeFrameIdx ? 'active' : ''}`}
+                        onClick={e=>{
+                         if(e.ctrlKey||e.metaKey)markFrames(list=>list.includes(frame.id)?list.filter(id=>id!==frame.id):[...new Set([...list,project.frames[activeFrameIdx].id,frame.id])])
+                         else if(e.shiftKey)markFrames(project.frames.slice(Math.min(fIdx,activeFrameIdx),Math.max(fIdx,activeFrameIdx)+1).map(f=>f.id))
+                         else{markFrames([]);setActiveFrameIdx(fIdx)}
+                        }}
                       >
                         {matchingTag ? (
                           <div
@@ -4983,7 +5051,7 @@ export const App: React.FC = () => {
 
                         let hasPixels = false;
                         if (resolved?.pixelsBase64) {
-                          const cached = celHasPixelsCacheRef.current.get(resolved.pixelsBase64);
+                          const cached = celHasPixelsCacheRef.current.get(resolved);
                           if (cached !== undefined) {
                             hasPixels = cached;
                           } else {
@@ -4998,10 +5066,7 @@ export const App: React.FC = () => {
                                 break;
                               }
                             }
-                            if (celHasPixelsCacheRef.current.size > 800) {
-                              celHasPixelsCacheRef.current.clear();
-                            }
-                            celHasPixelsCacheRef.current.set(resolved.pixelsBase64, hasPixels);
+                            celHasPixelsCacheRef.current.set(resolved, hasPixels);
                           }
                         }
 

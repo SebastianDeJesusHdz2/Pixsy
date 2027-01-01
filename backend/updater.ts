@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import { spawn } from 'child_process';
 import fs from 'fs';
 import https from 'https';
@@ -81,7 +82,7 @@ export async function checkGitHubUpdate(currentVersion: string): Promise<UpdateS
       const name = String(a.name || '').toLowerCase();
       return isWin
         ? name.endsWith('.exe') && !name.includes('uninstaller')
-        : name.endsWith('.appimage') || name.endsWith('.tar.gz') || name.endsWith('.deb');
+        : name.endsWith('.appimage');
     });
 
     latestReleaseVer = tagName;
@@ -142,9 +143,8 @@ async function installRelease(
   }
 
   const isWin = process.platform === 'win32';
-  const isDirectBinary = /\.(exe|appimage)$/i.test(downloadUrl);
-
-  if (!isDirectBinary) {
+  let digest='';
+  {
 
     try {
       const release = await fetchJson<Record<string, unknown>>(
@@ -159,6 +159,8 @@ async function installRelease(
       });
       if (found && found.browser_download_url) {
         downloadUrl = String(found.browser_download_url);
+        digest=String(found.digest||'')
+        if(!/^sha256:[a-f0-9]{64}$/.test(digest))throw new Error('Falta la suma de verificación.')
       } else {
         return {
           started: false,
@@ -199,6 +201,9 @@ async function installRelease(
       };
       download(downloadUrl);
     });
+    const hash=createHash('sha256')
+    for await(const chunk of fs.createReadStream(targetFile))hash.update(chunk)
+    if('sha256:'+hash.digest('hex')!==digest)throw new Error('La descarga no coincide con la versión publicada.')
   } catch (error) {
     await fs.promises.rm(targetFile, { force: true });
     throw error;
@@ -218,16 +223,18 @@ async function installRelease(
     fs.chmodSync(targetFile, 0o755);
     const installDir = path.join(os.homedir(), '.local', 'share', 'Tesela');
     fs.mkdirSync(installDir, { recursive: true });
-    const installedAppImage = path.join(installDir, 'Tesela.AppImage');
+    const current = process.env.APPIMAGE;
+    const installed = current && path.isAbsolute(current) && /[.]AppImage$/i.test(current)
+      ? current : path.join(installDir,'Tesela.AppImage');
+    const tmp = installed+'.new-'+process.pid;
     try {
-      fs.copyFileSync(targetFile, installedAppImage);
-      fs.chmodSync(installedAppImage, 0o755);
-      const child = spawn(installedAppImage, [], { detached: true, stdio: 'ignore' });
-      child.unref();
-    } catch {
-      const child = spawn(targetFile, [], { detached: true, stdio: 'ignore' });
-      child.unref();
-    }
+      fs.copyFileSync(targetFile,tmp,fs.constants.COPYFILE_EXCL);
+      fs.chmodSync(tmp,0o755);
+      fs.renameSync(tmp,installed);
+    } finally { fs.rmSync(tmp,{force:true}); }
+    const child=spawn(installed, ['--class=Pixsy'], { detached:true,stdio:'ignore' });
+    await new Promise<void>((resolve,reject)=>{child.once('error',reject);child.once('spawn',resolve)});
+    child.unref();
   }
   return { started: true };
 }

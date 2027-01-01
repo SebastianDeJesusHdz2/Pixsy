@@ -141,6 +141,7 @@ export interface StudioHubViewProps {
   onOpenFileFromDisk: (recover?:boolean) => void;
   onImportPngFromDisk: () => void;
   onToggleFavorite: (idOrPath: string) => void;
+  openLibrary:(page:string)=>void;
   onDeleteWork: (idOrPath: string) => void;
   onOpenPreferencesModal: () => void;
   onOpenGuideModal: () => void;
@@ -249,7 +250,7 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
   onOpenFileFromDisk,
   onImportPngFromDisk,
   onToggleFavorite,
-  onDeleteWork,
+  openLibrary,onDeleteWork,
   onOpenPreferencesModal
 }) => {
   const [profileTab, setProfileTab] = useState(0);
@@ -585,6 +586,8 @@ export const StudioHubView: React.FC<StudioHubViewProps> = ({
               {['all','favorites','animated','scenes'].map((key,i)=><button key={key} aria-current={key===galleryFilter} onClick={()=>setGalleryFilter(key)}>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d={['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','M12 21 4 13C-2 5 7 1 12 7c5-6 14-2 8 6z','M3 4h18v16H3zM10 9l5 3-5 3z','M3 4h18v16H3zM3 17l6-7 5 6 3-3 4 5'][i]}/></svg>
               {[t('Todas las obras','All artwork'),t('Favoritos','Favorites'),t('Animaciones','Animations'),t('Gran formato','Large canvas')][i]}</button>)}
+              <button onClick={()=>openLibrary('Recursos')}>{t('Recursos','Resources')}</button>
+              <button onClick={()=>openLibrary('Papelera')}>{t('Papelera','Trash')}</button>
               <h3>{t('Colecciones','Collections')}</h3>
               {collections.map(c=><button key={c.id} aria-current={galleryFilter===c.id} onClick={()=>setGalleryFilter(c.id)} onDragOver={e=>e.preventDefault()} onDrop={e=>{
                 const item=recentProjects.find(w=>w.filePath===e.dataTransfer.getData('work'))

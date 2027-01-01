@@ -1,7 +1,7 @@
 {
   "name": "tesela",
   "productName": "Pixsy",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "description": "Editor de pixel art y animación con capas, selecciones y exportación de sprites.",
   "main": "dist-backend/backend/main.js",
   "author": "SebastianDeJesusHdz2",
@@ -23,12 +23,12 @@
     "pack:linux": "npm run build && electron-builder --linux --x64",
     "install:win": "powershell -NoProfile -ExecutionPolicy Bypass -File packaging/instalar-windows.ps1",
     "postpack:linux": "sh packaging/build-installer.sh",
-    "test:editor": "tsc --target es2022 --module commonjs --skipLibCheck --outDir dist-backend/editor frontend/src/pixelCore.ts frontend/src/selection.ts && node tests/editor.cjs"
+    "test:editor": "tsc --target es2022 --module commonjs --skipLibCheck --outDir dist-backend/editor frontend/src/pixelCore.ts frontend/src/selection.ts frontend/src/creative.ts && node tests/editor.cjs"
   },
   "build": {
     "appId": "com.sebastiandejesushdz2.tesela",
     "productName": "Pixsy",
-    "buildVersion": "5.0.0",
+    "buildVersion": "5.1.0",
     "artifactName": "${productName} Setup ${version}.${ext}",
     "asarUnpack": [
       "assets/icon.*"

@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('teselaApi', {
     ipcRenderer.invoke('tesela:saveToGallery', project, favorite),
   toggleFavoriteWork: (idOrPath: string) =>
     ipcRenderer.invoke('tesela:toggleFavoriteWork', idOrPath),
+  trash:(action:string,key?:string)=>ipcRenderer.invoke('tesela:trash',action,key),
   deleteGalleryWork: (idOrPath: string) =>
     ipcRenderer.invoke('tesela:deleteGalleryWork', idOrPath),
   pickAvatarImageDialog: () => ipcRenderer.invoke('tesela:pickAvatarImageDialog'),
